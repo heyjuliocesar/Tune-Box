@@ -135,3 +135,17 @@ Um protótipo pequeno: uma janela que abre, mostra o uso de RAM, roda o fundo Hi
 Antes: instalar o SDK do .NET, com autorização do Júlio.
 
 **Feito em 07/12/2026.** Resultado em `docs/prototipo.md`. O próximo passo é a entrega 0.1 Olhar.
+
+## 13. Andamento
+
+Atualizado em 07/12/2026. O Júlio delegou as decisões de desenho até a 1.0.
+
+| Entrega | Código e testes | Conferido neste PC | Falta |
+|---|---|---|---|
+| 0.1 Olhar | Pronto | Telas, teclado, dois fundos, preferência gravada | Medir de novo com `scripts/medir.ps1` (PC parado por uns 7 min) |
+| 0.2 Limpar | Pronto (148 testes) | Telas com dados reais só de leitura; confirmação cancelada não muda nada | Executar limpeza, liga/desliga, desfazer e UAC na máquina virtual |
+| 0.3 Atualizar | — | — | Tudo |
+| 1.0 Ajustar e reparar | — | — | Tudo |
+
+Desenho de cada entrega em `docs/superpowers/specs/`. Nenhuma ação que altera o sistema foi
+executada no PC do Júlio: só nos testes automáticos, em pastas e chaves de teste.

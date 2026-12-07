@@ -172,6 +172,7 @@ public sealed class CleanupTests : IDisposable
     [InlineData(1, 2097152, 0, "Apagou 1 arquivo (2 MB).")]
     [InlineData(30, 2097152, 0, "Apagou 30 arquivos (2 MB).")]
     [InlineData(30, 2097152, 1, "Apagou 30 arquivos (2 MB). 1 item em uso foi mantido.")]
+    [InlineData(19659, 2097152, 1200, "Apagou 19.659 arquivos (2 MB). 1.200 itens em uso foram mantidos.")]
     [InlineData(0, 0, 4, "Nada foi apagado. 4 itens em uso foram mantidos.")]
     public void Descreve_o_resultado(int arquivos, long bytes, int pulados, string esperado)
     {

@@ -45,13 +45,16 @@ public sealed partial class LauncherView : UserControl
     // Põe o foco do teclado num cartão (ao abrir o app e ao voltar de uma ferramenta).
     internal void FocusCard(string toolId)
     {
+        // O Histórico não tem cartão na fileira: ao voltar dele, o foco vai para o último cartão escolhido.
+        if (!_cards.ContainsKey(toolId)) toolId = _selected.Id;
         _cards[toolId].Focus(FocusState.Programmatic);
         Select((ToolInfo)_cards[toolId].Tag);
     }
 
-    // Relê o que é lento (discos e segurança) fora da thread da interface.
+    // Relê o que é lento (discos, segurança, inicialização e limpeza) fora da thread da interface.
+    // leftTool é a ferramenta de onde o usuário acabou de voltar (null ao abrir o app).
     // "async void" porque ninguém espera o resultado; a tela se atualiza quando a leitura chega.
-    internal async void RefreshStatus()
+    internal async void RefreshStatus(string? leftTool = null)
     {
         _status["disco"] = await Task.Run(() =>
         {
@@ -74,16 +77,40 @@ public sealed partial class LauncherView : UserControl
             return (Summaries.Security(report), Summaries.SecurityNeedsAttention(report) ? Ui.Warn : Ui.Ok);
         });
         ShowSelected();
+
+        _status["inicializacao"] = await Task.Run(() =>
+        {
+            try { return (Summaries.Startup(StartupApps.Read(Places.Startup)), Ui.Info); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                return ("Não foi possível ler a inicialização", Ui.Unknown);
+            }
+        });
+        ShowSelected();
+
+        // Medir a limpeza percorre milhares de arquivos: só ao abrir o app e ao voltar da Limpeza.
+        if (leftTool is null or "limpeza")
+        {
+            _status["limpeza"] = await Task.Run(() =>
+            {
+                DateTime cutoff = DateTime.UtcNow - Cleanup.MinAge;
+                long bytes = (RecycleBin.Query()?.Bytes ?? 0) + Cleanup.Targets
+                    .Where(t => t.ActionId != Cleanup.WindowsTemp) // esta só abre para administrador
+                    .Sum(t => Cleanup.Sweep(t.Folder, cutoff, delete: false).Bytes);
+                return (Summaries.Cleanup(bytes), Ui.Info);
+            });
+            ShowSelected();
+        }
     }
 
     private Button CreateCard(ToolInfo tool)
     {
         var content = new StackPanel { Spacing = 18 };
-        content.Children.Add(new FontIcon { Glyph = tool.Glyph, FontSize = 56 });
+        content.Children.Add(new FontIcon { Glyph = tool.Glyph, FontSize = 52 });
         content.Children.Add(new TextBlock
         {
             Text = tool.Title,
-            FontSize = 20,
+            FontSize = 18,
             FontWeight = FontWeights.SemiBold,
             HorizontalAlignment = HorizontalAlignment.Center,
         });
@@ -93,8 +120,8 @@ public sealed partial class LauncherView : UserControl
             Style = (Style)Application.Current.Resources["TuneBoxCardStyle"],
             Content = content,
             Tag = tool,
-            // CenterPoint é o ponto em torno do qual o cartão cresce: o meio dele (200 x 240).
-            CenterPoint = new Vector3(100, 120, 0),
+            // CenterPoint é o ponto em torno do qual o cartão cresce: o meio dele (176 x 220).
+            CenterPoint = new Vector3(88, 110, 0),
             // ScaleTransition faz a mudança de tamanho ser animada, sem escrever a animação.
             ScaleTransition = new Vector3Transition(),
         };
@@ -119,6 +146,8 @@ public sealed partial class LauncherView : UserControl
         DetailTitle.Text = tool.Title;
         DetailWhat.Text = tool.What;
         DetailRisk.Text = tool.Risk;
+        // Cadeado para o que só lê; triângulo de aviso para o que pode alterar o PC.
+        DetailRiskIcon.Glyph = tool.Alters ? Ui.Warn : "";
         ShowSelected();
     }
 

@@ -15,8 +15,14 @@
 
         <!-- A fileira. Os cartões são criados no código, um por ferramenta do ToolCatalog.
              XYFocusKeyboardNavigation liga a troca de foco pelas setas do teclado. -->
-        <StackPanel x:Name="CardRow" Orientation="Horizontal" Spacing="28" Padding="0,22"
-                    HorizontalAlignment="Center" XYFocusKeyboardNavigation="Enabled" />
+        <!-- O ScrollViewer deixa a fileira rolar para os lados quando os cartões não cabem na
+             janela; o cartão que recebe o foco é trazido para a vista sozinho. -->
+        <ScrollViewer HorizontalAlignment="Center" HorizontalScrollMode="Auto"
+                      HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled"
+                      VerticalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="CardRow" Orientation="Horizontal" Spacing="20" Padding="24,22"
+                        XYFocusKeyboardNavigation="Enabled" />
+        </ScrollViewer>
 
         <!-- Resumo do cartão em foco. -->
         <Border Width="640" Background="{ThemeResource TuneBoxPanelBrush}" CornerRadius="12" Padding="24,20">
@@ -24,7 +30,7 @@
                 <TextBlock x:Name="DetailTitle" Style="{StaticResource SubtitleTextBlockStyle}" />
                 <TextBlock x:Name="DetailWhat" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                    <FontIcon Glyph="&#xE72E;" FontSize="14" VerticalAlignment="Center" />
+                    <FontIcon x:Name="DetailRiskIcon" FontSize="14" VerticalAlignment="Center" />
                     <TextBlock x:Name="DetailRisk" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="10">

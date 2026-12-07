@@ -28,8 +28,8 @@
 
             <!-- Cartão do launcher: um botão grande com cantos arredondados. -->
             <Style x:Key="TuneBoxCardStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
-                <Setter Property="Width" Value="200" />
-                <Setter Property="Height" Value="240" />
+                <Setter Property="Width" Value="176" />
+                <Setter Property="Height" Value="220" />
                 <Setter Property="CornerRadius" Value="12" />
                 <Setter Property="Background" Value="{ThemeResource TuneBoxCardBrush}" />
             </Style>

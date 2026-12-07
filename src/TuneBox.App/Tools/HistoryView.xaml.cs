@@ -1,0 +1,101 @@
+using System.Security;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using TuneBox.Core;
+
+namespace TuneBox.App.Tools;
+
+// Tela "Histórico": o que o TuneBox já alterou, com o botão Desfazer onde há volta.
+public sealed partial class HistoryView : UserControl
+{
+    public HistoryView()
+    {
+        InitializeComponent();
+        Loaded += (_, _) => Load();
+    }
+
+    private void Load()
+    {
+        // Junta o histórico do usuário com o do ajudante (ações de administrador).
+        IReadOnlyList<HistoryEntry> all = History.Read(History.UserPath, History.MachinePath);
+
+        List.Children.Clear();
+        if (all.Count == 0)
+        {
+            State.Text = "O TuneBox ainda não alterou nada neste PC.";
+            return;
+        }
+        foreach (HistoryEntry entry in all)
+            List.Children.Add(CreateRow(entry, all));
+    }
+
+    private FrameworkElement CreateRow(HistoryEntry entry, IReadOnlyList<HistoryEntry> all)
+    {
+        // ToLocalTime converte do horário universal (como é gravado) para o horário do PC.
+        string when = entry.WhenUtc.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm");
+        bool undone = History.IsUndone(all, entry);
+        // Só tem Desfazer o que guardou o valor anterior, ainda não foi desfeito e é de um tipo
+        // que esta versão sabe desfazer (hoje: liga/desliga da inicialização).
+        bool canUndo = entry.UndoData is not null && !undone && entry.ActionId == ActionCatalog.StartupToggle;
+
+        var texts = new StackPanel { Spacing = 2 };
+        texts.Children.Add(new TextBlock
+        {
+            Text = entry.Title,
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            TextWrapping = TextWrapping.Wrap,
+        });
+        texts.Children.Add(new TextBlock
+        {
+            Text = entry.Detail,
+            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
+            TextWrapping = TextWrapping.NoWrap,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        texts.Children.Add(new TextBlock
+        {
+            Text = undone ? $"{when} · Desfeito" : when,
+            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
+        });
+
+        var row = new Grid { ColumnSpacing = 16 };
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(texts);
+
+        if (canUndo)
+        {
+            var button = new Button { Content = "Desfazer", VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(button, "Desfazer: " + entry.Title);
+            button.Click += (_, _) => Undo(entry);
+            Grid.SetColumn(button, 1);
+            row.Children.Add(button);
+        }
+        return row;
+    }
+
+    private async void Undo(HistoryEntry entry)
+    {
+        if (!await Ui.ConfirmAsync(XamlRoot, "Desfazer esta alteração?",
+                $"\"{entry.Title}\" será desfeito: o interruptor de inicialização volta ao valor que tinha antes.",
+                "Seguro. O programa não é instalado nem removido.",
+                "Mude o interruptor de novo na tela Inicialização.",
+                "Desfazer"))
+            return;
+
+        try
+        {
+            StartupApps.Restore(Places.Startup, entry.UndoData!);
+            // O registro "desfez" aponta para o original (Undoes), que passa a aparecer como desfeito.
+            History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
+                "O interruptor voltou ao valor anterior.", undoes: entry.Id));
+            State.Text = "Desfeito.";
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or SecurityException)
+        {
+            State.Text = "Não foi possível desfazer: " + e.Message;
+        }
+        Load();
+    }
+}

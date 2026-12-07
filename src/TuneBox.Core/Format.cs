@@ -24,6 +24,9 @@ public static class Format
 
     public static string Percent(double value) => string.Format(PtBr, "{0:F0}%", value);
 
+    // Quantidade com ponto de milhar: 19659 vira "19.659".
+    public static string Count(int n) => n.ToString("N0", PtBr);
+
     // Tempo ligado, mostrando só as duas maiores unidades: ninguém precisa dos segundos.
     public static string Uptime(TimeSpan t)
     {

@@ -26,18 +26,30 @@ function Tecla([byte]$vk, [int]$esperaMs = 900) {
 }
 function Foto([string]$nome) { [Win32]::Snapshot($h, (Join-Path $Pasta "$nome.png")); "foto: $nome" }
 
+# As telas, na ordem da fileira: nome para a foto e quanto esperar a leitura terminar (ms).
+$telas = @(
+    @('desempenho', 1500), @('disco', 2500), @('seguranca', 2500),
+    @('limpeza', 8000), @('inicializacao', 2000)
+)
+
 try {
     [Win32]::Focus($h) | Out-Null; Start-Sleep -Seconds 2
-    Foto '1-launcher-desempenho'
-    Tecla ([Win32]::VK_RETURN) 1500; Foto '2-desempenho'
-    Tecla ([Win32]::VK_ESCAPE);      Foto '3-voltou-ao-launcher'
-    Tecla ([Win32]::VK_RIGHT);       Foto '4-launcher-disco'
-    Tecla ([Win32]::VK_RETURN) 2500; Foto '5-disco'
-    Tecla ([Win32]::VK_ESCAPE)
-    Tecla ([Win32]::VK_RIGHT);       Foto '6-launcher-seguranca'
-    Tecla ([Win32]::VK_RETURN) 2500; Foto '7-seguranca'
-    Tecla ([Win32]::VK_ESCAPE)
-    Tecla ([Win32]::VK_LEFT);        Foto '8-launcher-voltou-para-disco'
+    $n = 1
+    foreach ($tela in $telas) {
+        Foto "$n-launcher-$($tela[0])"
+        Tecla ([Win32]::VK_RETURN) $tela[1]; Foto "$n-$($tela[0])"
+        Tecla ([Win32]::VK_ESCAPE)
+        Tecla ([Win32]::VK_RIGHT)
+        $n++
+    }
+    # O Historico nao e um cartao: e um botao no canto. Aciona pelo nome, como um leitor de tela.
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $A = [System.Windows.Automation.AutomationElement]
+    $cond = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, 'HistoryButton')
+    $botao = $A::FromHandle($h).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    $botao.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 1500; Foto "$n-historico"
+    Tecla ([Win32]::VK_ESCAPE); Foto "$($n + 1)-voltou-ao-launcher"
     '-- registro do app --'
     Get-Content $log
 }

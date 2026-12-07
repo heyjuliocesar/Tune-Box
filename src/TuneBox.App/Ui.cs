@@ -55,4 +55,39 @@ internal static class Ui
         row.Children.Add(texts);
         return row;
     }
+
+    // A confirmação que toda alteração mostra ANTES de mexer no PC (regra 1 do projeto):
+    // o que vai acontecer, o risco e como desfazer. Devolve true só se o usuário confirmar.
+    // "root" diz em qual janela a caixa aparece; toda tela tem o seu em this.XamlRoot.
+    public static async Task<bool> ConfirmAsync(XamlRoot root, string title, string what, string risk,
+        string undo, string confirmText)
+    {
+        var body = new StackPanel { Spacing = 6, MaxWidth = 460 };
+        void Section(string heading, string text)
+        {
+            body.Children.Add(new TextBlock
+            {
+                Text = heading,
+                Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+                Margin = new Thickness(0, 8, 0, 0),
+            });
+            body.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
+        }
+        Section("O que vai acontecer", what);
+        Section("Risco", risk);
+        Section("Como desfazer", undo);
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"],
+            Title = title,
+            Content = body,
+            PrimaryButtonText = confirmText,
+            CloseButtonText = "Cancelar",
+            // Enter sem pensar cancela: confirmar exige escolher o botão de propósito.
+            DefaultButton = ContentDialogButton.Close,
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
 }

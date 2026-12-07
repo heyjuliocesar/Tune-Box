@@ -123,12 +123,12 @@ public static class Cleanup
         {
             0 => "",
             1 => " 1 item em uso foi mantido.",
-            _ => $" {r.Skipped} itens em uso foram mantidos.",
+            _ => $" {Format.Count(r.Skipped)} itens em uso foram mantidos.",
         };
         if (r.Files == 0)
             return r.Skipped == 0 ? "Nada para apagar." : "Nada foi apagado." + kept;
 
-        string files = r.Files == 1 ? "1 arquivo" : $"{r.Files} arquivos";
+        string files = r.Files == 1 ? "1 arquivo" : $"{Format.Count(r.Files)} arquivos";
         return $"Apagou {files} ({Format.Bytes(r.Bytes)})." + kept;
     }
 }

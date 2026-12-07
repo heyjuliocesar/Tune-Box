@@ -5,12 +5,12 @@ using TuneBox.Core;
 namespace TuneBox.App;
 
 // A ficha de uma ferramenta do launcher. Glyph é o código do ícone na fonte de ícones do
-// Windows 11 (Segoe Fluent Icons). CreateView é uma função que cria a tela da ferramenta
-// só na hora de abrir.
+// Windows 11 (Segoe Fluent Icons), escrito como "\uXXXX". CreateView é uma função que cria a
+// tela da ferramenta só na hora de abrir. Alters diz se a ferramenta pode alterar o PC.
 internal sealed record ToolInfo(string Id, string Title, string Glyph, string What, string Risk,
-    Func<UserControl> CreateView);
+    Func<UserControl> CreateView, bool Alters = false);
 
-// As ferramentas da versão 0.1, na ordem em que aparecem na fileira.
+// As ferramentas, na ordem em que aparecem na fileira.
 internal static class ToolCatalog
 {
     private const string ReadOnly = "Só leitura: não altera nada no PC.";
@@ -26,7 +26,28 @@ internal static class ToolCatalog
         new("seguranca", "Segurança", "",
             "Mostra se o antivírus e o firewall do Windows estão ligados.",
             ReadOnly, () => new SecurityView()),
+        new("limpeza", "Limpeza", "",
+            "Apaga arquivos temporários, sobras de erros e a lixeira para liberar espaço.",
+            "Apaga arquivos de vez. Mostra antes o que vai apagar e pede sua confirmação.",
+            () => new CleanupView(), Alters: true),
+        new("inicializacao", "Inicialização", "",
+            "Escolhe quais programas abrem sozinhos quando o Windows liga.",
+            "Muda o que abre com o Windows. Dá para desfazer pelo Histórico.",
+            () => new StartupView(), Alters: true),
     ];
+
+    // O Histórico não fica na fileira: tem um botão próprio, sempre visível no canto da janela.
+    public static readonly ToolInfo History = new("historico", "Histórico", "",
+        "Lista tudo o que o TuneBox alterou neste PC.",
+        "Só desfaz o que o próprio TuneBox mudou.",
+        () => new HistoryView(), Alters: true);
+}
+
+// Os lugares de verdade onde o Windows guarda os programas da inicialização.
+// Criado uma vez só e reaproveitado pelas telas.
+internal static class Places
+{
+    public static readonly StartupPlaces Startup = StartupPlaces.Real();
 }
 
 // O "pulso" do app: um evento que dispara uma vez por segundo enquanto a janela está visível.

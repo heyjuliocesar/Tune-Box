@@ -40,4 +40,13 @@ public class FormatTests
     {
         Assert.Equal(esperado, Format.Uptime(new TimeSpan(d, h, m, s)));
     }
+
+    [Theory]
+    [InlineData(0, "0")]
+    [InlineData(999, "999")]
+    [InlineData(19659, "19.659")]
+    public void Count_usa_ponto_de_milhar(int n, string esperado)
+    {
+        Assert.Equal(esperado, Format.Count(n));
+    }
 }

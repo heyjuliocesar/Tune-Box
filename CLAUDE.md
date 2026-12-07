@@ -16,6 +16,9 @@ dotnet build -c Release                      # compilar tudo
 dotnet test                                  # rodar os testes
 dotnet run --project src/TuneBox.App -c Release   # compilar e abrir o app
 powershell -ExecutionPolicy Bypass -File scripts\medir.ps1   # medir abertura, memória, CPU e GPU
+powershell -ExecutionPolicy Bypass -File scripts\conferir-telas.ps1 -Pasta C:\fotos    # percorrer as telas pelo teclado e fotografar
+powershell -ExecutionPolicy Bypass -File scripts\conferir-fundos.ps1 -Pasta C:\fotos   # trocar o fundo pelo menu e fotografar
+powershell -ExecutionPolicy Bypass -File scripts\conferir-confirmacao.ps1 -Pasta C:\fotos   # abrir uma confirmação, cancelar e provar que nada mudou
 ```
 
 O executável fica em `src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\TuneBox.App.exe`.
@@ -33,5 +36,10 @@ O executável fica em `src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\w
   comandos, caminhos ou chaves de registro. `HelperTests` prova a recusa: mantenha esses testes.
 - O App nunca pede administrador para si; só o ajudante é elevado, e só quando a ação exige.
 - Teste primeiro: escreva o teste, veja falhar, depois escreva o código.
+- Ação que altera o sistema (apagar arquivos, mudar o registro) nunca é executada no PC do Júlio
+  antes da máquina virtual. Os testes usam pastas temporárias e a chave `HKCU\Software\TuneBox.Tests`.
+  Os scripts `conferir-*.ps1` só leem ou cancelam.
+- Toda alteração passa por `Ui.ConfirmAsync` (o que vai acontecer, risco, como desfazer) e grava
+  no histórico; o que é reversível grava o valor anterior **antes** de aplicar.
 - Não instale nem baixe nada sem autorização do Júlio. Os pacotes vêm só do nuget.org (`nuget.config`).
 - Não crie repositório no GitHub nem publique nada sem ele pedir.

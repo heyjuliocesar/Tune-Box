@@ -150,6 +150,7 @@ public sealed partial class MainWindow : Window
             await ZoomFromAsync(card);
 
         Launcher.Visibility = Visibility.Collapsed;
+        HistoryButton.Visibility = Visibility.Collapsed; // só há uma ferramenta aberta por vez
         ToolTitle.Text = tool.Title;
         ToolLayer.Visibility = Visibility.Visible;
         ToolContent.Content = tool.CreateView();
@@ -171,9 +172,13 @@ public sealed partial class MainWindow : Window
         ToolLayer.Visibility = Visibility.Collapsed;
         Launcher.Visibility = Visibility.Visible;
         Launcher.FocusCard(id);     // o foco volta para o mesmo cartão
-        Launcher.RefreshStatus();
+        Launcher.RefreshStatus(id);
+        HistoryButton.Visibility = Visibility.Visible;
         Diag.Log("tela: launcher");
     }
+
+    // O Histórico abre como qualquer ferramenta; a animação parte do próprio botão.
+    private void HistoryButton_Click(object sender, RoutedEventArgs e) => OpenTool(ToolCatalog.History, HistoryButton);
 
     // Faz o retângulo ZoomLayer crescer da posição do cartão até ocupar a janela, em 450 ms.
     // Devolve uma Task que termina quando a animação acaba, para o chamador poder dar "await".
