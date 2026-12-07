@@ -10,6 +10,35 @@
                 <!-- Estilos padrão dos controles do WinUI (botão, barra de progresso...). -->
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Cores próprias do TuneBox. Cada tema tem a sua versão: quando o usuário liga o
+                 alto contraste do Windows, o app troca sozinho para as cores do sistema. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="TuneBoxBackdropBrush" Color="#05060A" />
+                    <SolidColorBrush x:Key="TuneBoxPanelBrush" Color="#E60B0D14" />
+                    <SolidColorBrush x:Key="TuneBoxCardBrush" Color="#F2141829" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="TuneBoxBackdropBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="TuneBoxPanelBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="TuneBoxCardBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Cartão do launcher: um botão grande com cantos arredondados. -->
+            <Style x:Key="TuneBoxCardStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Width" Value="200" />
+                <Setter Property="Height" Value="240" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Background" Value="{ThemeResource TuneBoxCardBrush}" />
+            </Style>
+
+            <!-- Texto de explicação, mais apagado que o texto principal. -->
+            <Style x:Key="TuneBoxHintStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

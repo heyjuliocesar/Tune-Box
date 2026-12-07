@@ -1,22 +1,32 @@
-using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using TuneBox.App.Backgrounds;
 using TuneBox.Core;
+using Windows.Foundation;
+using Windows.UI.ViewManagement;
 
 namespace TuneBox.App;
 
-// A janela do protótipo. "partial" porque a outra metade da classe é gerada a partir do
-// MainWindow.xaml (é de lá que vêm RamText, RamBar, AdminButton, AdminResult e StarHost).
+// A janela principal: a "casca" que segura o fundo, o launcher e a ferramenta aberta.
+// "partial" porque a outra metade da classe é gerada a partir do MainWindow.xaml
+// (é de lá que vêm Root, Launcher, ToolLayer, BackButton e os demais nomes).
 public sealed partial class MainWindow : Window
 {
-    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+    private readonly DispatcherQueueTimer _pulseTimer;
+    private readonly UISettings _uiSettings = new();                   // animações do Windows ligadas?
+    private readonly AccessibilitySettings _accessibility = new();     // alto contraste ligado?
 
-    private readonly DispatcherQueueTimer _ramTimer;
-    private readonly Hyperspace _background;
+    private AppSettings _settings = SettingsStore.Load(SettingsStore.DefaultPath);
+    private AnimatedBackground? _background;
+    private BackgroundMode _backgroundMode = BackgroundMode.Hidden;
+
+    private ToolInfo? _openTool; // null = o launcher está na tela
+    private bool _opening;       // true enquanto a animação de abrir roda
 
     public MainWindow()
     {
@@ -24,23 +34,24 @@ public sealed partial class MainWindow : Window
         Title = "TuneBox";
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1100, 700));
 
-        _background = new Hyperspace(StarHost);
+        Launcher.ToolRequested += OpenTool;
 
-        // Timer da RAM: dispara na própria thread da interface, uma vez por segundo.
-        // ponytail: ler a RAM leva microssegundos, então não precisa de thread separada.
-        // Leituras lentas (saúde do disco, por exemplo) devem ir para Task.Run na 0.1.
-        _ramTimer = DispatcherQueue.CreateTimer();
-        _ramTimer.Interval = TimeSpan.FromSeconds(1);
-        _ramTimer.Tick += (_, _) =>
+        // Marca no menu o fundo gravado e cria o fundo.
+        RadioMenuFlyoutItem selected = _settings.Background switch
         {
-            ShowRam();
-            // Rede de segurança: se o app abrir sem receber o foco (iniciado por outro programa,
-            // por exemplo), o WinUI avisa "ativado" mesmo assim e nunca avisa "desativado".
-            // Conferir o foco real aqui corrige o fundo em no máximo 1 segundo.
-            _background.SetRunning(GetForegroundWindow() == WinRT.Interop.WindowNative.GetWindowHandle(this));
+            BackgroundKind.Particles => MenuParticles,
+            BackgroundKind.Off => MenuOff,
+            _ => MenuHyperspace,
         };
-        ShowRam();
-        _ramTimer.Start();
+        selected.IsChecked = true;
+        CreateBackground();
+
+        // O pulso: uma vez por segundo, na própria thread da interface.
+        // As leituras feitas aqui (memória e processador) levam microssegundos.
+        _pulseTimer = DispatcherQueue.CreateTimer();
+        _pulseTimer.Interval = TimeSpan.FromSeconds(1);
+        _pulseTimer.Tick += (_, _) => OnPulse();
+        _pulseTimer.Start();
 
         VisibilityChanged += OnVisibilityChanged; // minimizou / restaurou
         Activated += OnActivated;                 // ganhou / perdeu o foco
@@ -48,91 +59,189 @@ public sealed partial class MainWindow : Window
         LogFirstFrame();
     }
 
-    private void ShowRam()
+    // ---------- Pulso ----------
+
+    private void OnPulse()
     {
-        MemoryStatus memory = SystemMemory.Read();
-        const double GiB = 1024.0 * 1024 * 1024;
-        RamText.Text = string.Format(PtBr, "RAM em uso: {0:F1} GB de {1:F1} GB ({2:F0}%)",
-            memory.UsedBytes / GiB, memory.TotalBytes / GiB, memory.UsedPercent);
-        // Porcentagem inteira de propósito: a barra do WinUI anima a cada mudança de valor, e
-        // mandar um número quebrado diferente todo segundo custava ~6% de um núcleo (medido).
-        // Com o valor arredondado, atribuir o mesmo número de novo não faz nada.
-        RamBar.Value = Math.Round(memory.UsedPercent);
+        Live.Update();
+        Pulse.Raise();
+        // Rede de segurança: se o app abrir sem receber o foco (iniciado por outro programa,
+        // por exemplo), o WinUI avisa "ativado" mesmo assim e nunca avisa "desativado".
+        // Conferir o foco real aqui corrige o fundo em no máximo 1 segundo. De quebra, o mesmo
+        // ponto percebe mudanças de bateria, de animações e de alto contraste.
+        UpdateBackground(GetForegroundWindow() == WinRT.Interop.WindowNative.GetWindowHandle(this));
     }
 
-    // Janela minimizada não é visível: para o timer. Ao voltar, atualiza na hora e religa.
+    // Janela minimizada não é visível: para o pulso. Ao voltar, atualiza na hora e religa.
     private void OnVisibilityChanged(object sender, WindowVisibilityChangedEventArgs e)
     {
         if (e.Visible)
         {
-            ShowRam();
-            _ramTimer.Start();
+            OnPulse();
+            _pulseTimer.Start();
         }
         else
         {
-            _ramTimer.Stop();
+            _pulseTimer.Stop();
         }
-        Diag.Log(e.Visible ? "ram: timer ligado" : "ram: timer parado");
+        Diag.Log(e.Visible ? "pulso: ligado" : "pulso: parado");
     }
 
-    // O fundo só anima com a janela em foco. Minimizar também tira o foco, então cobre os dois casos.
-    private void OnActivated(object sender, WindowActivatedEventArgs e)
+    private void OnActivated(object sender, WindowActivatedEventArgs e) =>
+        UpdateBackground(e.WindowActivationState != WindowActivationState.Deactivated);
+
+    // ---------- Fundo ----------
+
+    private void CreateBackground()
     {
-        Diag.Log($"foco: {e.WindowActivationState}");
-        _background.SetRunning(e.WindowActivationState != WindowActivationState.Deactivated);
+        _background?.Detach();
+        _background = _settings.Background switch
+        {
+            BackgroundKind.Hyperspace => new HyperspaceBackground(BackgroundHost),
+            BackgroundKind.Particles => new ParticlesBackground(BackgroundHost),
+            _ => null,
+        };
+        _backgroundMode = BackgroundMode.Hidden; // um fundo novo nasce escondido
     }
 
-    // "async void" só é aceitável em tratadores de evento como este: permite usar "await"
-    // para esperar o ajudante sem congelar a janela.
-    private async void AdminButton_Click(object sender, RoutedEventArgs e)
+    // Pergunta ao BackgroundPolicy (no Core) o que fazer e aplica. A regra em si não mora aqui.
+    private void UpdateBackground(bool focused)
     {
-        AdminButton.IsEnabled = false;
-        AdminResult.Text = "Aguardando a confirmação do Windows…";
+        BackgroundMode mode = BackgroundPolicy.Decide(_settings.Background, focused,
+            _uiSettings.AnimationsEnabled, IsOnBattery(), _accessibility.HighContrast);
+        if (mode == _backgroundMode) return;
+
+        _backgroundMode = mode;
+        _background?.Apply(mode);
+        Diag.Log($"fundo: {mode}");
+    }
+
+    private void BackgroundMenu_Click(object sender, RoutedEventArgs e)
+    {
+        // A Tag de cada item do menu é o nome do valor do enum (ver o XAML).
+        var kind = Enum.Parse<BackgroundKind>((string)((FrameworkElement)sender).Tag);
+        if (kind == _settings.Background) return;
+
+        _settings = _settings with { Background = kind }; // "with" copia o record trocando um campo
         try
         {
-            // Task.Run joga a espera para outra thread; a interface continua respondendo.
-            int exitCode = await Task.Run(() => RunHelperElevated(ActionCatalog.TestIsElevated));
-            AdminResult.Text = exitCode switch
-            {
-                HelperExit.Yes => "Funcionou: o ajudante rodou como administrador. Nada foi alterado no PC.",
-                HelperExit.No => "O ajudante rodou, mas sem privilégio de administrador.",
-                HelperExit.Refused => "O ajudante recusou o pedido: a ação não está no catálogo.",
-                _ => $"O ajudante terminou com um código inesperado ({exitCode}).",
-            };
+            SettingsStore.Save(SettingsStore.DefaultPath, _settings);
         }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) // 1223 = o usuário clicou "Não" no UAC
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            AdminResult.Text = "Você cancelou o pedido de administrador. Nada foi alterado.";
+            // Não conseguiu gravar: o fundo troca agora, só não será lembrado na próxima abertura.
+            Diag.Log("configuração: não gravou (" + ex.Message + ")");
         }
-        catch (Exception ex)
-        {
-            AdminResult.Text = "Não foi possível iniciar o ajudante: " + ex.Message;
-        }
-        finally
-        {
-            AdminButton.IsEnabled = true;
-        }
+
+        CreateBackground();
+        UpdateBackground(focused: true); // o usuário acabou de clicar aqui
     }
 
-    // Inicia o TuneBox.Helper.exe que está na mesma pasta do app, pedindo administrador.
-    // Só o identificador da ação é passado: nenhum comando, caminho ou chave.
-    private static int RunHelperElevated(string actionId)
+    // ---------- Abrir e fechar ferramenta ----------
+
+    // "async void" só é aceitável em tratadores de evento como este: permite usar "await"
+    // para esperar a animação sem congelar a janela.
+    private async void OpenTool(ToolInfo tool, FrameworkElement card)
     {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = Path.Combine(AppContext.BaseDirectory, "TuneBox.Helper.exe"),
-            Arguments = actionId,
-            UseShellExecute = true, // necessário para o Verb funcionar
-            Verb = "runas",         // "runas" = executar como administrador (abre o UAC)
-        };
-        using Process helper = Process.Start(startInfo)!;
-        helper.WaitForExit();
-        return helper.ExitCode;
+        if (_opening || _openTool is not null) return;
+        _opening = true;
+
+        if (_uiSettings.AnimationsEnabled)
+            await ZoomFromAsync(card);
+
+        Launcher.Visibility = Visibility.Collapsed;
+        ToolTitle.Text = tool.Title;
+        ToolLayer.Visibility = Visibility.Visible;
+        ToolContent.Content = tool.CreateView();
+        ZoomLayer.Visibility = Visibility.Collapsed;
+
+        _openTool = tool;
+        _opening = false;
+        BackButton.Focus(FocusState.Programmatic);
+        Diag.Log($"tela: {tool.Id}");
     }
 
-    // Função da API do Windows: devolve a janela que está com o foco agora.
+    private void BackButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_openTool is null) return;
+        string id = _openTool.Id;
+        _openTool = null;
+
+        ToolContent.Content = null; // tira a tela da ferramenta; ela se desinscreve do pulso
+        ToolLayer.Visibility = Visibility.Collapsed;
+        Launcher.Visibility = Visibility.Visible;
+        Launcher.FocusCard(id);     // o foco volta para o mesmo cartão
+        Launcher.RefreshStatus();
+        Diag.Log("tela: launcher");
+    }
+
+    // Faz o retângulo ZoomLayer crescer da posição do cartão até ocupar a janela, em 450 ms.
+    // Devolve uma Task que termina quando a animação acaba, para o chamador poder dar "await".
+    private Task ZoomFromAsync(FrameworkElement card)
+    {
+        // Onde o cartão está, em coordenadas da janela.
+        Rect from = card.TransformToVisual(Root).TransformBounds(new Rect(0, 0, card.ActualWidth, card.ActualHeight));
+
+        // ZoomLayer tem o tamanho da janela; começamos com ele encolhido e deslocado para
+        // coincidir com o cartão, e animamos até escala 1 e deslocamento 0.
+        ZoomTransform.ScaleX = from.Width / Root.ActualWidth;
+        ZoomTransform.ScaleY = from.Height / Root.ActualHeight;
+        ZoomTransform.TranslateX = from.X;
+        ZoomTransform.TranslateY = from.Y;
+        ZoomLayer.Visibility = Visibility.Visible;
+
+        var storyboard = new Storyboard();
+        void Animate(string property, double to)
+        {
+            var animation = new DoubleAnimation
+            {
+                To = to,
+                Duration = TimeSpan.FromMilliseconds(450),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, // rápido no início, suave no fim
+            };
+            Storyboard.SetTarget(animation, ZoomTransform);
+            Storyboard.SetTargetProperty(animation, property);
+            storyboard.Children.Add(animation);
+        }
+        Animate("ScaleX", 1);
+        Animate("ScaleY", 1);
+        Animate("TranslateX", 0);
+        Animate("TranslateY", 0);
+
+        var finished = new TaskCompletionSource();
+        storyboard.Completed += (_, _) =>
+        {
+            storyboard.Stop(); // solta os valores, para a próxima abertura poder defini-los de novo
+            finished.SetResult();
+        };
+        storyboard.Begin();
+        return finished.Task;
+    }
+
+    // ---------- API do Windows ----------
+
+    // Devolve a janela que está com o foco agora.
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    // Cópia da struct SYSTEM_POWER_STATUS do <windows.h>.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SYSTEM_POWER_STATUS
+    {
+        public byte ACLineStatus; // 0 = na bateria, 1 = na tomada, 255 = desconhecido
+        public byte BatteryFlag;
+        public byte BatteryLifePercent;
+        public byte SystemStatusFlag;
+        public uint BatteryLifeTime;
+        public uint BatteryFullLifeTime;
+    }
+
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
+
+    private static bool IsOnBattery() =>
+        GetSystemPowerStatus(out SYSTEM_POWER_STATUS status) && status.ACLineStatus == 0;
 
     // Só para as medições: anota quanto tempo passou do início do processo até o primeiro quadro desenhado.
     private void LogFirstFrame()

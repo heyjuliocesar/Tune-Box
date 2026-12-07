@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TuneBox.App.Tools.SecurityView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <StackPanel Spacing="22">
+        <TextBlock Style="{StaticResource TuneBoxHintStyle}"
+                   Text="O TuneBox só mostra o estado das proteções do Windows. Ele não liga nem desliga nada." />
+        <TextBlock x:Name="State" Text="Lendo as proteções..." AutomationProperties.LiveSetting="Polite" />
+
+        <StackPanel Spacing="12">
+            <TextBlock Text="Antivírus" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <StackPanel x:Name="AntivirusList" Spacing="14" />
+            <TextBlock Style="{StaticResource TuneBoxHintStyle}"
+                       Text="Basta um antivírus ligado e atualizado. Ter um segundo programa parado ao lado não é problema." />
+        </StackPanel>
+
+        <StackPanel Spacing="12">
+            <TextBlock Text="Firewall do Windows" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <StackPanel x:Name="FirewallList" Spacing="14" />
+            <TextBlock Style="{StaticResource TuneBoxHintStyle}"
+                       Text="O firewall controla o que entra e sai pela rede. Há uma configuração para cada tipo de rede: de empresa (Domínio), de casa (Privado) e pública, como a de um café (Público)." />
+        </StackPanel>
+
+        <Button Click="OpenWindowsSecurity_Click" Content="Abrir Segurança do Windows" />
+    </StackPanel>
+</UserControl>
