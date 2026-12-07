@@ -9,15 +9,16 @@ medir são as mesmas do protótipo (`docs/prototipo.md`, seção "Como foi medid
 | Meta | Limite | Medido | Resultado |
 |---|---|---|---|
 | Tempo até a janela aparecer | menos de 1,5 s | 0,47 s até a janela ficar visível; 0,55 s até o primeiro quadro (medianas de 10 aberturas) | Cumprida |
-| Memória com a janela aberta | menos de 150 MB | 49,4 MB privados (o número do Gerenciador de Tarefas); 154,3 MB contando DLLs compartilhadas | Depende da medida: veja abaixo |
+| Memória com a janela aberta | menos de 150 MB | 49,4 MB privados (o número do Gerenciador de Tarefas); 154,3 MB contando DLLs compartilhadas | Cumprida pela medida escolhida: veja abaixo |
 | CPU com a janela minimizada | perto de zero | 0,03% de um núcleo (média de 3 amostras de 30 s) | Cumprida |
 | CPU e GPU com o fundo ligado | sem limite definido | App: 6,2% de um núcleo. `dwm.exe`: 6,4%. GPU: 0% nos dois | Só registrado |
 
-**A meta de memória precisa de uma decisão do Júlio.** O plano diz "menos de 150 MB", sem dizer
-qual das duas medidas vale. Pelo número que o Gerenciador de Tarefas mostra (49,4 MB) a meta
-está cumprida com folga. Pela medida mais rigorosa (154,3 MB) ela foi estourada em 4,3 MB. A
-diferença entre as duas é o Windows App SDK, que o Windows pode compartilhar com outros
-programas. A meta não foi ajustada neste documento.
+**Qual medida vale para a meta de memória.** O plano dizia "menos de 150 MB", sem dizer qual
+das duas medidas valia. Depois de ver estes números, o Júlio decidiu em 07/12/2026 que vale a
+do Gerenciador de Tarefas (49,4 MB): por ela a meta está cumprida com folga. Pela medida mais
+rigorosa (154,3 MB) o app passa de 150 MB em 4,3 MB. A diferença entre as duas é o Windows App
+SDK, que o Windows pode compartilhar com outros programas. O limite de 150 MB não mudou; o que
+ficou definido foi a medida.
 
 A memória foi lida na tela inicial, 5 s depois de abrir. Com cada ferramenta aberta ela **não
 foi medida**.

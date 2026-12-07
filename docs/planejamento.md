@@ -67,7 +67,7 @@ Licenças verificadas nas páginas dos repositórios; o código-fonte deles não
 - **Método:** `CLAUDE.md` com os comandos de compilar e testar; Superpowers conduz o processo.
 - **Forma de trabalho:** o Claude escreve o código e explica cada parte.
 
-**Metas de velocidade:** abrir em menos de 1,5 s; menos de 150 MB de memória com o painel aberto; CPU perto de zero quando minimizado; a tela nunca trava. As três primeiras foram *verificadas* no protótipo, numa janela quase vazia e em uma só máquina (0,51 s, 35 MB privados, 0,07% de um núcleo); foram medidas de novo na 1.0 em 07/12/2026 (`docs/medicoes-1.0.md`): 0,55 s, 49 MB privados e 0,03% de um núcleo. Pela medida de memória mais rigorosa (154 MB, contando DLLs compartilhadas) a meta de 150 MB foi estourada em 4 MB: falta o Júlio decidir qual medida vale. "A tela nunca trava" continua *hipótese*.
+**Metas de velocidade:** abrir em menos de 1,5 s; menos de 150 MB de memória com o painel aberto (memória privada, o número da coluna "Memória" do Gerenciador de Tarefas; decidido pelo Júlio em 07/12/2026); CPU perto de zero quando minimizado; a tela nunca trava. As três primeiras foram *verificadas* no protótipo, numa janela quase vazia e em uma só máquina (0,51 s, 35 MB privados, 0,07% de um núcleo); foram medidas de novo na 1.0 em 07/12/2026 (`docs/medicoes-1.0.md`): 0,55 s, 49 MB privados e 0,03% de um núcleo. As três estão cumpridas. Contando DLLs compartilhadas o app ocupa 154 MB; esse número continua sendo anotado, mas não é o da meta. "A tela nunca trava" continua *hipótese*.
 
 ## 7. Arquitetura
 
@@ -127,7 +127,7 @@ A máquina virtual não serve para FPS, Modo de Jogo, energia de notebook nem fl
 - ~~A licença dos ícones Fluent UI System Icons.~~ Não se aplica: o app usa a fonte de ícones que já vem no Windows 11 (Segoe Fluent Icons) e não a distribui.
 - Se a licença do Windows App SDK (própria da Microsoft, lida no pacote) continua compatível caso o TuneBox reaproveite código GPL de outros projetos. Hoje não reaproveita nenhum; ver `THIRD-PARTY.md`.
 - ~~Quanto os três fundos novos (Retrô neon, Fase em pixel, Painel de jogo) custam de processador e vídeo.~~ *Verificado* em 07/12/2026: cada um dos cinco fundos custa perto de 1% da CPU total desta máquina e para sem foco (`docs/medicoes-1.0.md`). Qual é o mais leve não dá para dizer: uma amostra só por fundo.
-- Qual medida de memória vale para a meta de 150 MB: a do Gerenciador de Tarefas (49 MB, cumprida) ou a que conta DLLs compartilhadas (154 MB, estourada em 4 MB).
+- ~~Qual medida de memória vale para a meta de 150 MB.~~ Decidido pelo Júlio em 07/12/2026: a do Gerenciador de Tarefas (49 MB, cumprida). A que conta DLLs compartilhadas deu 154 MB.
 - Quanta memória o app usa com cada ferramenta aberta. Só a tela inicial foi medida.
 - Se o tempo de boot dá para medir sem administrador. *Verificado* em 07/12/2026 que o registro de eventos de desempenho do boot não abre para usuário comum; a medição de boot ficou fora da 1.0.
 - Registro de marca e domínio do nome TuneBox; existem apps de áudio com esse nome.
@@ -157,8 +157,8 @@ executada no PC do Júlio: só nos testes automáticos, em pastas e chaves de te
 
 **O que falta para a 1.0 valer como pronta** (critérios da seção 5), em ordem:
 
-1. ~~Medir com o PC parado.~~ Feito em 07/12/2026 (`docs/medicoes-1.0.md`). Sobrou uma decisão
-   do Júlio: qual medida de memória vale para a meta de 150 MB.
+1. ~~Medir com o PC parado.~~ Feito em 07/12/2026 (`docs/medicoes-1.0.md`): as três metas
+   medidas estão cumpridas.
 2. Criar a máquina virtual do Windows 11 no Hyper-V e, nela, executar de verdade: cada limpeza;
    ligar, desligar e desfazer um programa da inicialização; atualizar um aplicativo; aplicar e
    desfazer cada perfil; criar o ponto de restauração; rodar DISM, sfc e chkdsk; recusar o
