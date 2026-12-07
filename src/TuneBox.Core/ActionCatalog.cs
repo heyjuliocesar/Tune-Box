@@ -26,6 +26,7 @@ public static class ActionCatalog
     public const string CleanRecycleBin = "limpeza.lixeira";
     public const string StartupToggle = "inicializacao.alternar";
     public const string UpgradeApps = "apps.atualizar";
+    public const string ApplyProfile = "perfil.aplicar";
 
     private const string NoUndo = "Não tem como desfazer: os arquivos são apagados de vez.";
 
@@ -76,6 +77,40 @@ public static class ActionCatalog
             "Baixa e instala a versão nova de cada aplicativo marcado. Ao continuar, você aceita a licença de cada um deles. O Windows pode pedir permissão de administrador para alguns.",
             Risk.Caution, Evidence.NoProvenGain, RequiresAdmin: false, Reversible: false,
             "Não dá para voltar à versão anterior pelo TuneBox. Se precisar, reinstale a versão antiga pelo site do aplicativo."),
+
+        new(ApplyProfile, "Aplicar um perfil",
+            "Ajusta de uma vez as animações do Windows, a transparência, o plano de energia e o Modo de Jogo.",
+            "Muda só esses cinco ajustes. Nenhum programa é instalado, removido ou desligado.",
+            Risk.Safe, Evidence.Plausible, RequiresAdmin: false, Reversible: true,
+            "Use Desfazer no Histórico: os cinco ajustes voltam exatamente ao que eram."),
+
+        new(RestorePoint.ActionId, "Criar um ponto de restauração",
+            "Pede ao Windows uma \"foto\" do sistema, para onde dá para voltar pela Restauração do Sistema.",
+            "Cria um ponto de restauração chamado TuneBox. Ocupa um pouco de espaço no disco do sistema. Pede permissão de administrador.",
+            Risk.Safe, Evidence.Measured, RequiresAdmin: true, Reversible: true,
+            "Pontos de restauração podem ser apagados em Proteção do Sistema, no Windows.",
+            RestorePoint.RunElevated),
+
+        new(Repair.Dism, "Consertar a imagem do Windows (DISM)",
+            "Confere e conserta a cópia interna de onde o Windows tira arquivos bons. É o primeiro passo quando o sistema está estranho.",
+            "Roda o DISM do Windows com /RestoreHealth. Pode baixar arquivos do Windows Update. Leva de 5 a 30 minutos e não pode ser interrompido com segurança.",
+            Risk.Caution, Evidence.Plausible, RequiresAdmin: true, Reversible: false,
+            "Não tem desfazer: é um conserto. Um ponto de restauração é criado antes.",
+            () => Repair.RunElevated(Repair.Dism)),
+
+        new(Repair.Sfc, "Conferir os arquivos do sistema (sfc)",
+            "Compara os arquivos do Windows com os originais e troca os que estiverem estragados.",
+            "Roda o sfc /scannow do Windows. Leva de 5 a 30 minutos e não pode ser interrompido com segurança.",
+            Risk.Caution, Evidence.Plausible, RequiresAdmin: true, Reversible: false,
+            "Não tem desfazer: é um conserto. Um ponto de restauração é criado antes.",
+            () => Repair.RunElevated(Repair.Sfc)),
+
+        new(Repair.Chkdsk, "Examinar o disco do sistema (chkdsk)",
+            "Procura erros na organização dos arquivos do disco onde o Windows está.",
+            "Roda o chkdsk com /scan: só examina, com o Windows funcionando, e não conserta nada sozinho. Leva alguns minutos.",
+            Risk.Safe, Evidence.Plausible, RequiresAdmin: true, Reversible: false,
+            "Não há o que desfazer: este exame não altera o disco.",
+            () => Repair.RunElevated(Repair.Chkdsk)),
     }.ToDictionary(a => a.Id, StringComparer.Ordinal);
 
     public static IReadOnlyCollection<CatalogAction> All => Actions.Values;

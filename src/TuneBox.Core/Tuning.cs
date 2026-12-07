@@ -1,0 +1,204 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using Microsoft.Win32;
+
+namespace TuneBox.Core;
+
+// Os cinco ajustes que um perfil controla, do jeito que estão (ou devem ficar) no PC.
+public sealed record TuningState(bool WindowAnimations, bool ContentAnimations, bool Transparency,
+    Guid PowerPlan, bool GameMode);
+
+// Um perfil pronto. O Modo de Jogo não aparece aqui porque todos os perfis o deixam ligado.
+public sealed record Profile(string Id, string Name, string Description,
+    bool WindowAnimations, bool ContentAnimations, bool Transparency, Guid PowerPlan);
+
+// Perfis: ler os ajustes, calcular o que muda, aplicar e desfazer.
+public static class Tuning
+{
+    // Os planos de energia que vêm com o Windows têm sempre estes identificadores.
+    public static readonly Guid Balanced = new("381b4222-f694-41f0-9685-ff5bb260df2e");
+    public static readonly Guid HighPerformance = new("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c");
+
+    public static IReadOnlyList<Profile> Profiles { get; } =
+    [
+        new("fps-maximo", "FPS máximo",
+            "Tudo o que é enfeite fica desligado e a energia vai para o desempenho. Para jogar.",
+            WindowAnimations: false, ContentAnimations: false, Transparency: false, HighPerformance),
+        new("fps-com-animacao", "FPS com um pouco de animação",
+            "Como o FPS máximo, mas as janelas ainda abrem e fecham com animação.",
+            WindowAnimations: true, ContentAnimations: false, Transparency: false, HighPerformance),
+        new("dia-a-dia", "Dia a dia",
+            "Animações ligadas, sem transparência, energia equilibrada. Para trabalhar e estudar.",
+            WindowAnimations: true, ContentAnimations: true, Transparency: false, Balanced),
+        new("visual-completo", "Visual completo",
+            "Todos os efeitos do Windows ligados, com energia equilibrada.",
+            WindowAnimations: true, ContentAnimations: true, Transparency: true, Balanced),
+    ];
+
+    // Aonde o perfil quer chegar a partir do estado atual. Se o PC não tem o plano de energia do
+    // perfil (notebooks novos costumam ter só o Equilibrado), o plano atual fica.
+    public static TuningState Target(Profile profile, TuningState current, IReadOnlyCollection<Guid> existingPlans) =>
+        new(profile.WindowAnimations, profile.ContentAnimations, profile.Transparency,
+            existingPlans.Contains(profile.PowerPlan) ? profile.PowerPlan : current.PowerPlan,
+            GameMode: true);
+
+    public static string PlanName(Guid plan) =>
+        plan == Balanced ? "Equilibrado" : plan == HighPerformance ? "Alto desempenho" : "outro plano";
+
+    // A prévia: uma frase para cada ajuste que muda, e nada para o que fica igual.
+    public static IReadOnlyList<string> Changes(TuningState from, TuningState to)
+    {
+        var changes = new List<string>();
+        void Add(string what, string before, string after)
+        {
+            if (before != after) changes.Add($"{what}: {before} → {after}");
+        }
+        string OnOffF(bool on) => on ? "ligadas" : "desligadas"; // feminino plural
+        Add("Animações das janelas", OnOffF(from.WindowAnimations), OnOffF(to.WindowAnimations));
+        Add("Animações dentro das janelas", OnOffF(from.ContentAnimations), OnOffF(to.ContentAnimations));
+        Add("Transparência", from.Transparency ? "ligada" : "desligada", to.Transparency ? "ligada" : "desligada");
+        Add("Plano de energia", PlanName(from.PowerPlan), PlanName(to.PowerPlan));
+        Add("Modo de Jogo", from.GameMode ? "ligado" : "desligado", to.GameMode ? "ligado" : "desligado");
+        return changes;
+    }
+
+    // A "fotografia" que vai para o histórico e permite desfazer.
+    public static string Serialize(TuningState state) => JsonSerializer.Serialize(state);
+
+    // Lê uma fotografia do histórico. O arquivo pode ter sido editado por alguém, então conferimos:
+    // tem de ser JSON válido e trazer um plano de energia de verdade.
+    public static TuningState Parse(string json)
+    {
+        try
+        {
+            if (JsonSerializer.Deserialize<TuningState>(json) is { } state && state.PowerPlan != Guid.Empty)
+                return state;
+        }
+        catch (JsonException) { }
+        throw new InvalidDataException("Dados de desfazer inválidos.");
+    }
+
+    // ---------- O sistema de verdade ----------
+
+    private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    private const string GameBarKey = @"Software\Microsoft\GameBar";
+
+    // "user" é a raiz do registro do usuário: Registry.CurrentUser no app, uma chave de rascunho nos testes.
+    public static TuningState Read(RegistryKey user)
+    {
+        var animation = new ANIMATIONINFO { cbSize = (uint)Marshal.SizeOf<ANIMATIONINFO>() };
+        SystemParametersInfo(SPI_GETANIMATION, animation.cbSize, ref animation, 0);
+        int content = 1;
+        SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, ref content, 0);
+
+        return new TuningState(
+            WindowAnimations: animation.iMinAnimate != 0,
+            ContentAnimations: content != 0,
+            // Valor ausente = padrão do Windows = ligado, nos dois casos.
+            Transparency: ReadFlag(user, PersonalizeKey, "EnableTransparency"),
+            PowerPlan: ActivePowerPlan(),
+            GameMode: ReadFlag(user, GameBarKey, "AutoGameModeEnabled"));
+    }
+
+    private static bool ReadFlag(RegistryKey user, string key, string name)
+    {
+        using RegistryKey? k = user.OpenSubKey(key);
+        return k?.GetValue(name) is not int value || value != 0;
+    }
+
+    // Aplica só o que é diferente entre "from" e "to". O que já está certo não é tocado.
+    public static void Apply(RegistryKey user, TuningState from, TuningState to)
+    {
+        if (from.WindowAnimations != to.WindowAnimations)
+        {
+            var animation = new ANIMATIONINFO
+            {
+                cbSize = (uint)Marshal.SizeOf<ANIMATIONINFO>(),
+                iMinAnimate = to.WindowAnimations ? 1 : 0,
+            };
+            SystemParametersInfo(SPI_SETANIMATION, animation.cbSize, ref animation, SPIF_SAVE_AND_NOTIFY);
+        }
+        if (from.ContentAnimations != to.ContentAnimations)
+            // Neste ajuste o valor vai no próprio parâmetro, não num ponteiro (assim manda a documentação).
+            SystemParametersInfo(SPI_SETCLIENTAREAANIMATION, 0, to.ContentAnimations ? 1 : 0, SPIF_SAVE_AND_NOTIFY);
+        if (from.Transparency != to.Transparency)
+            WriteFlag(user, PersonalizeKey, "EnableTransparency", to.Transparency);
+        if (from.GameMode != to.GameMode)
+            WriteFlag(user, GameBarKey, "AutoGameModeEnabled", to.GameMode);
+        if (from.PowerPlan != to.PowerPlan)
+        {
+            Guid plan = to.PowerPlan;
+            uint error = PowerSetActiveScheme(IntPtr.Zero, ref plan);
+            if (error != 0)
+                throw new IOException($"O Windows não aceitou o plano de energia (código {error}).");
+        }
+    }
+
+    private static void WriteFlag(RegistryKey user, string key, string name, bool on)
+    {
+        using RegistryKey k = user.CreateSubKey(key);
+        k.SetValue(name, on ? 1 : 0, RegistryValueKind.DWord);
+    }
+
+    // Os planos de energia que existem neste PC.
+    public static IReadOnlyList<Guid> PowerPlans()
+    {
+        var plans = new List<Guid>();
+        for (uint i = 0; ; i++)
+        {
+            Guid plan = Guid.Empty;
+            uint size = 16; // um GUID tem 16 bytes
+            if (PowerEnumerate(IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, ACCESS_SCHEME, i, ref plan, ref size) != 0)
+                break; // código diferente de 0 = acabou a lista
+            plans.Add(plan);
+        }
+        return plans;
+    }
+
+    private static Guid ActivePowerPlan()
+    {
+        // A função devolve um ponteiro para um GUID que ela mesma alocou; copiamos e liberamos.
+        if (PowerGetActiveScheme(IntPtr.Zero, out IntPtr pointer) != 0) return Guid.Empty;
+        try { return Marshal.PtrToStructure<Guid>(pointer); }
+        finally { LocalFree(pointer); }
+    }
+
+    // ---------- API do Windows ----------
+
+    private const uint SPI_GETANIMATION = 0x0048, SPI_SETANIMATION = 0x0049;
+    private const uint SPI_GETCLIENTAREAANIMATION = 0x1042, SPI_SETCLIENTAREAANIMATION = 0x1043;
+    // Grava no perfil do usuário (1) e avisa os programas abertos que o ajuste mudou (2).
+    private const uint SPIF_SAVE_AND_NOTIFY = 1 | 2;
+    private const uint ACCESS_SCHEME = 16;
+
+    // Cópia da struct ANIMATIONINFO do <winuser.h>: iMinAnimate liga a animação de minimizar e maximizar.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ANIMATIONINFO
+    {
+        public uint cbSize;
+        public int iMinAnimate;
+    }
+
+    // A mesma função do Windows declarada três vezes, uma para cada tipo do terceiro parâmetro.
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SystemParametersInfo(uint action, uint param, ref ANIMATIONINFO value, uint flags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SystemParametersInfo(uint action, uint param, ref int value, uint flags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SystemParametersInfo(uint action, uint param, nint value, uint flags);
+
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerGetActiveScheme(IntPtr rootKey, out IntPtr activePolicyGuid);
+
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerSetActiveScheme(IntPtr rootKey, ref Guid schemeGuid);
+
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerEnumerate(IntPtr rootKey, IntPtr scheme, IntPtr subGroup, uint accessFlags,
+        uint index, ref Guid buffer, ref uint bufferSize);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr LocalFree(IntPtr memory);
+}

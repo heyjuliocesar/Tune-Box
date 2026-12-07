@@ -6,6 +6,9 @@ namespace TuneBox.Tests;
 // Os testes usam uma chave de rascunho própria (HKCU\Software\TuneBox.Tests\<aleatório>) no lugar
 // das chaves de verdade do Windows, e duas pastas temporárias no lugar das pastas Inicializar.
 // Nenhuma entrada real de inicialização é lida ou alterada aqui.
+// [Collection]: as classes com este mesmo nome nunca rodam ao mesmo tempo. As duas usam a chave
+// de rascunho "TuneBox.Tests" e uma atrapalharia a limpeza da outra.
+[Collection("registro")]
 public sealed class StartupAppsTests : IDisposable
 {
     private const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";

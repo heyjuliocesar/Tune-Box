@@ -35,6 +35,7 @@ public class HelperTests
     [InlineData("limpeza.lixeira")]
     [InlineData("inicializacao.alternar")]
     [InlineData("apps.atualizar")]
+    [InlineData("perfil.aplicar")]
     public void Recusa_acao_do_catalogo_que_nao_exige_administrador(string id)
     {
         Assert.True(ActionCatalog.TryGet(id, out _)); // existe no catálogo...
