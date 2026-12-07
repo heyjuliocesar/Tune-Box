@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TuneBox.App.Tools.RepairView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <StackPanel Spacing="18">
+        <TextBlock Style="{StaticResource TuneBoxHintStyle}"
+                   Text="Para quando o Windows está estranho: travando, com erros ou com programas que não abrem. São as ferramentas de conserto do próprio Windows; o TuneBox só as chama e guarda o relatório. Se for usar as duas primeiras, rode nesta ordem." />
+
+        <!-- Uma linha por ferramenta; criadas no código a partir do catálogo de ações. -->
+        <StackPanel x:Name="Tools" Spacing="18" />
+
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <ProgressRing x:Name="Busy" IsActive="False" Width="20" Height="20" />
+            <TextBlock x:Name="State" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <!-- O relatório da última ferramenta que rodou. IsTextSelectionEnabled deixa copiar o texto. -->
+        <TextBlock x:Name="ReportTitle" Text="Relatório" Style="{StaticResource SubtitleTextBlockStyle}"
+                   AutomationProperties.HeadingLevel="Level2" Visibility="Collapsed" />
+        <TextBlock x:Name="Report" FontFamily="Consolas" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+    </StackPanel>
+</UserControl>

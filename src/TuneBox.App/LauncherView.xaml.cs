@@ -33,6 +33,8 @@ public sealed partial class LauncherView : UserControl
         }
         // Atualizações usa a internet, então nada é consultado antes de o usuário pedir.
         _status["atualizacoes"] = ("Abra para procurar atualizações", Ui.Info);
+        // Reparo não tem o que ler: só roda quando o usuário pede.
+        _status["reparo"] = ("Use quando o Windows estiver com erros", Ui.Info);
 
         Loaded += (_, _) =>
         {
@@ -88,6 +90,11 @@ public sealed partial class LauncherView : UserControl
                 return ("Não foi possível ler a inicialização", Ui.Unknown);
             }
         });
+        ShowSelected();
+
+        // Leitura rápida (algumas chamadas ao Windows), mas fora da thread da interface mesmo assim.
+        _status["perfis"] = await Task.Run(() =>
+            (Summaries.Profile(Tuning.Read(Microsoft.Win32.Registry.CurrentUser), Tuning.PowerPlans()), Ui.Info));
         ShowSelected();
 
         // Medir a limpeza percorre milhares de arquivos: só ao abrir o app e ao voltar da Limpeza.

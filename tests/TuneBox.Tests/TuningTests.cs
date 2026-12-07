@@ -163,4 +163,31 @@ public sealed class TuningTests : IDisposable
     {
         Assert.Throws<InvalidDataException>(() => Tuning.Parse(dados));
     }
+
+    [Fact]
+    public void Descreve_o_estado_atual_em_cinco_linhas()
+    {
+        Assert.Equal(
+        [
+            "Animações das janelas: desligadas",
+            "Animações dentro das janelas: ligadas",
+            "Transparência: desligada",
+            "Plano de energia: Alto desempenho",
+            "Modo de Jogo: ligado",
+        ], Tuning.Describe(new TuningState(false, true, false, Tuning.HighPerformance, true)));
+    }
+
+    [Fact]
+    public void Resumo_diz_qual_perfil_esta_valendo_ou_que_e_personalizado()
+    {
+        Guid[] planos = [Tuning.Balanced, Tuning.HighPerformance];
+
+        Assert.Equal("Perfil atual: FPS máximo",
+            Summaries.Profile(new TuningState(false, false, false, Tuning.HighPerformance, true), planos));
+        Assert.Equal("Perfil atual: Visual completo",
+            Summaries.Profile(new TuningState(true, true, true, Tuning.Balanced, true), planos));
+        // Combinação que não é nenhum dos quatro (Modo de Jogo desligado, por exemplo).
+        Assert.Equal("Ajustes personalizados (nenhum dos perfis)",
+            Summaries.Profile(new TuningState(true, true, true, Tuning.Balanced, false), planos));
+    }
 }

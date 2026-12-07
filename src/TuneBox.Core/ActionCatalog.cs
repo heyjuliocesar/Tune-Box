@@ -80,9 +80,9 @@ public static class ActionCatalog
 
         new(ApplyProfile, "Aplicar um perfil",
             "Ajusta de uma vez as animações do Windows, a transparência, o plano de energia e o Modo de Jogo.",
-            "Muda só esses cinco ajustes. Nenhum programa é instalado, removido ou desligado.",
+            "Só mexe nesses ajustes do Windows. Nenhum programa é instalado, removido ou desligado.",
             Risk.Safe, Evidence.Plausible, RequiresAdmin: false, Reversible: true,
-            "Use Desfazer no Histórico: os cinco ajustes voltam exatamente ao que eram."),
+            "Use Desfazer no Histórico: os ajustes voltam exatamente ao que eram."),
 
         new(RestorePoint.ActionId, "Criar um ponto de restauração",
             "Pede ao Windows uma \"foto\" do sistema, para onde dá para voltar pela Restauração do Sistema.",
@@ -95,14 +95,14 @@ public static class ActionCatalog
             "Confere e conserta a cópia interna de onde o Windows tira arquivos bons. É o primeiro passo quando o sistema está estranho.",
             "Roda o DISM do Windows com /RestoreHealth. Pode baixar arquivos do Windows Update. Leva de 5 a 30 minutos e não pode ser interrompido com segurança.",
             Risk.Caution, Evidence.Plausible, RequiresAdmin: true, Reversible: false,
-            "Não tem desfazer: é um conserto. Um ponto de restauração é criado antes.",
+            "Não tem desfazer: é um conserto. Antes de rodar, o TuneBox pede ao Windows um ponto de restauração; o resultado diz se ele foi criado.",
             () => Repair.RunElevated(Repair.Dism)),
 
         new(Repair.Sfc, "Conferir os arquivos do sistema (sfc)",
             "Compara os arquivos do Windows com os originais e troca os que estiverem estragados.",
             "Roda o sfc /scannow do Windows. Leva de 5 a 30 minutos e não pode ser interrompido com segurança.",
             Risk.Caution, Evidence.Plausible, RequiresAdmin: true, Reversible: false,
-            "Não tem desfazer: é um conserto. Um ponto de restauração é criado antes.",
+            "Não tem desfazer: é um conserto. Antes de rodar, o TuneBox pede ao Windows um ponto de restauração; o resultado diz se ele foi criado.",
             () => Repair.RunElevated(Repair.Sfc)),
 
         new(Repair.Chkdsk, "Examinar o disco do sistema (chkdsk)",

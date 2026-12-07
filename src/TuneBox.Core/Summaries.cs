@@ -77,4 +77,11 @@ public static class Summaries
         1 => "1 programa abre junto com o Windows",
         var n => $"{n} programas abrem junto com o Windows",
     };
+
+    // O perfil cujo alvo é igual ao estado atual; se nenhum for, os ajustes são "personalizados".
+    public static string Profile(TuningState current, IReadOnlyCollection<Guid> existingPlans)
+    {
+        Profile? match = Tuning.Profiles.FirstOrDefault(p => Tuning.Target(p, current, existingPlans) == current);
+        return match is null ? "Ajustes personalizados (nenhum dos perfis)" : "Perfil atual: " + match.Name;
+    }
 }

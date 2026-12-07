@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TuneBox.App.Tools.ProfilesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Duas colunas para caber sem rolar: à esquerda a escolha e o botão; à direita, como o PC
+         está agora e o que mudaria. "3*" e "2*" dividem a largura em 3 partes para 2. -->
+    <Grid ColumnSpacing="28" RowSpacing="14">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="3*" />
+            <ColumnDefinition Width="2*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.ColumnSpan="2" Style="{StaticResource TuneBoxHintStyle}"
+                   Text="Um perfil ajusta de uma vez as animações do Windows, a transparência, o plano de energia e o Modo de Jogo. O TuneBox ainda não mede FPS, então não promete ganho: mostra o que muda e deixa desfazer." />
+
+        <StackPanel Grid.Row="1" Spacing="12">
+            <TextBlock Text="Escolha um perfil" Style="{StaticResource SubtitleTextBlockStyle}"
+                       AutomationProperties.HeadingLevel="Level2" />
+            <!-- RadioButtons: uma lista em que só uma opção fica marcada. As opções são criadas no código. -->
+            <RadioButtons x:Name="Choices" SelectionChanged="Choices_SelectionChanged" />
+
+            <CheckBox x:Name="RestoreBox" IsChecked="True"
+                      Content="Pedir antes um ponto de restauração (pede administrador)" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <Button x:Name="ApplyButton" Content="Aplicar este perfil" Click="ApplyButton_Click"
+                        Style="{StaticResource AccentButtonStyle}" IsEnabled="False" />
+                <ProgressRing x:Name="Busy" IsActive="False" Width="20" Height="20" />
+            </StackPanel>
+            <TextBlock x:Name="State" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="12">
+            <TextBlock Text="Como está agora" Style="{StaticResource SubtitleTextBlockStyle}"
+                       AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock x:Name="Current" TextWrapping="Wrap" />
+
+            <TextBlock Text="O que muda" Style="{StaticResource SubtitleTextBlockStyle}"
+                       AutomationProperties.HeadingLevel="Level2" Margin="0,8,0,0" />
+            <TextBlock x:Name="Preview" TextWrapping="Wrap" Text="Escolha um perfil para ver o que mudaria."
+                       AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+    </Grid>
+</UserControl>

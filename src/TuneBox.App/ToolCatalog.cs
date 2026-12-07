@@ -38,6 +38,14 @@ internal static class ToolCatalog
             "Procura versões novas dos seus aplicativos e mostra o que o Windows Update tem pendente.",
             "Só atualiza os aplicativos que você marcar. Usa a internet só quando você clica em Procurar.",
             () => new UpdatesView(), Alters: true),
+        new("perfis", "Perfis", "",
+            "Troca de uma vez as animações, a transparência e o plano de energia: mais FPS ou mais visual.",
+            "Muda ajustes do Windows. Mostra antes o que muda e dá para desfazer pelo Histórico.",
+            () => new ProfilesView(), Alters: true),
+        new("reparo", "Reparo", "",
+            "Roda as ferramentas de conserto do próprio Windows (DISM, sfc e chkdsk) e guarda o relatório.",
+            "Pede administrador e pode demorar bastante. Só roda depois da sua confirmação.",
+            () => new RepairView(), Alters: true),
     ];
 
     // O Histórico não fica na fileira: tem um botão próprio, sempre visível no canto da janela.

@@ -1,5 +1,6 @@
 using System.Security;
 using Microsoft.UI.Xaml;
+using Microsoft.Win32;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TuneBox.Core;
@@ -36,8 +37,9 @@ public sealed partial class HistoryView : UserControl
         string when = entry.WhenUtc.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm");
         bool undone = History.IsUndone(all, entry);
         // Só tem Desfazer o que guardou o valor anterior, ainda não foi desfeito e é de um tipo
-        // que esta versão sabe desfazer (hoje: liga/desliga da inicialização).
-        bool canUndo = entry.UndoData is not null && !undone && entry.ActionId == ActionCatalog.StartupToggle;
+        // que esta versão sabe desfazer (liga/desliga da inicialização e perfil aplicado).
+        bool canUndo = entry.UndoData is not null && !undone
+            && entry.ActionId is ActionCatalog.StartupToggle or ActionCatalog.ApplyProfile;
 
         var texts = new StackPanel { Spacing = 2 };
         texts.Children.Add(new TextBlock
@@ -77,19 +79,33 @@ public sealed partial class HistoryView : UserControl
 
     private async void Undo(HistoryEntry entry)
     {
-        if (!await Ui.ConfirmAsync(XamlRoot, "Desfazer esta alteração?",
-                $"\"{entry.Title}\" será desfeito: o interruptor de inicialização volta ao valor que tinha antes.",
-                "Seguro. O programa não é instalado nem removido.",
-                "Mude o interruptor de novo na tela Inicialização.",
-                "Desfazer"))
-            return;
-
+        bool profile = entry.ActionId == ActionCatalog.ApplyProfile;
         try
         {
-            StartupApps.Restore(Places.Startup, entry.UndoData!);
+            // Para um perfil, lê os ajustes de agora e os de antes (guardados no histórico) para
+            // mostrar, na confirmação, exatamente o que vai voltar.
+            TuningState now = default!, before = default!;
+            if (profile)
+            {
+                now = Tuning.Read(Registry.CurrentUser);
+                before = Tuning.Parse(entry.UndoData!);
+            }
+
+            if (!await Ui.ConfirmAsync(XamlRoot, "Desfazer esta alteração?",
+                    profile
+                        ? $"\"{entry.Title}\" será desfeito. Os ajustes voltam ao que eram antes:\n{string.Join("\n", Tuning.Changes(now, before))}"
+                        : $"\"{entry.Title}\" será desfeito: o interruptor de inicialização volta ao valor que tinha antes.",
+                    profile ? "Seguro. Só muda ajustes da sua conta do Windows." : "Seguro. O programa não é instalado nem removido.",
+                    profile ? "Aplique o perfil de novo na tela Perfis." : "Mude o interruptor de novo na tela Inicialização.",
+                    "Desfazer"))
+                return;
+
+            if (profile) Tuning.Apply(Registry.CurrentUser, now, before);
+            else StartupApps.Restore(Places.Startup, entry.UndoData!);
             // O registro "desfez" aponta para o original (Undoes), que passa a aparecer como desfeito.
             History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
-                "O interruptor voltou ao valor anterior.", undoes: entry.Id));
+                profile ? "Os ajustes voltaram ao que eram antes." : "O interruptor voltou ao valor anterior.",
+                undoes: entry.Id));
             State.Text = "Desfeito.";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or SecurityException)

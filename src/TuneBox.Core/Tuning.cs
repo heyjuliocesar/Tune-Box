@@ -62,6 +62,16 @@ public static class Tuning
         return changes;
     }
 
+    // O estado em frases, para a tela "como está agora".
+    public static IReadOnlyList<string> Describe(TuningState s) =>
+    [
+        "Animações das janelas: " + (s.WindowAnimations ? "ligadas" : "desligadas"),
+        "Animações dentro das janelas: " + (s.ContentAnimations ? "ligadas" : "desligadas"),
+        "Transparência: " + (s.Transparency ? "ligada" : "desligada"),
+        "Plano de energia: " + PlanName(s.PowerPlan),
+        "Modo de Jogo: " + (s.GameMode ? "ligado" : "desligado"),
+    ];
+
     // A "fotografia" que vai para o histórico e permite desfazer.
     public static string Serialize(TuningState state) => JsonSerializer.Serialize(state);
 

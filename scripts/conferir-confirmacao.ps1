@@ -1,26 +1,40 @@
-# Confere a janela de confirmacao SEM alterar nada: abre a tela Inicializacao, mexe em um
-# interruptor (como um leitor de tela faria), fotografa a pergunta, CANCELA com Esc e prova que
-# o registro do Windows ficou identico e que nada foi para o historico.
-# Uso: powershell -ExecutionPolicy Bypass -File scripts\conferir-confirmacao.ps1 -Pasta C:\algum\lugar
-param([Parameter(Mandatory)][string]$Pasta)
+# Confere a janela de confirmacao SEM alterar nada: abre uma tela, pede uma alteracao (como um
+# leitor de tela faria), fotografa a pergunta, CANCELA com Esc e prova que o Windows ficou
+# identico e que nada foi para o historico.
+# Uso: powershell -ExecutionPolicy Bypass -File scripts\conferir-confirmacao.ps1 -Pasta C:\algum\lugar [-Tela perfis]
+param(
+    [Parameter(Mandatory)][string]$Pasta,
+    [ValidateSet('inicializacao', 'perfis', 'reparo')][string]$Tela = 'inicializacao'
+)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\win32.ps1"
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
 $exe = Join-Path $PSScriptRoot '..\src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\TuneBox.App.exe'
-$historico = Join-Path $env:LOCALAPPDATA 'TuneBox\history.jsonl'
+$historicos = (Join-Path $env:LOCALAPPDATA 'TuneBox\history.jsonl'), (Join-Path $env:ProgramData 'TuneBox\history.jsonl')
 New-Item -ItemType Directory -Force $Pasta | Out-Null
 
-# Fotografa os interruptores de inicializacao do usuario como texto, para comparar antes e depois.
-function Interruptores {
+# Quantas vezes apertar a seta para a direita ate chegar ao cartao de cada tela.
+$passos = @{ inicializacao = 4; perfis = 6; reparo = 7 }
+
+# Tudo o que estas telas poderiam mudar, como texto, para comparar antes e depois.
+function Estado {
     $linhas = foreach ($sub in 'Run', 'StartupFolder') {
         $k = Get-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\$sub" -ErrorAction SilentlyContinue
         if ($k) { foreach ($n in ($k.GetValueNames() | Sort-Object)) { "$sub|$n|" + (($k.GetValue($n) | ForEach-Object { $_.ToString('X2') }) -join '') } }
     }
+    $valores = @(
+        @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'EnableTransparency'),
+        @('HKCU:\Software\Microsoft\GameBar', 'AutoGameModeEnabled'),
+        @('HKCU:\Control Panel\Desktop\WindowMetrics', 'MinAnimate'),
+        @('HKCU:\Control Panel\Desktop', 'UserPreferencesMask')
+    )
+    $linhas += foreach ($v in $valores) { "$($v[1])|" + ((Get-ItemProperty $v[0] -Name $v[1] -ErrorAction SilentlyContinue).($v[1]) -join ' ') }
+    $linhas += & "$env:SystemRoot\System32\powercfg.exe" /getactivescheme     # o plano de energia ativo
+    $linhas += foreach ($f in $historicos) { if (Test-Path $f) { "$f|" + (Get-Item $f).Length } else { "$f|nao existe" } }
     $linhas -join "`n"
 }
-$antes = Interruptores
-$historicoAntes = if (Test-Path $historico) { (Get-Item $historico).Length } else { -1 }
+$antes = Estado
 
 $anterior = [Win32]::GetForegroundWindow()
 $p = Start-Process $exe -PassThru
@@ -34,23 +48,49 @@ function Tecla([byte]$vk, [int]$esperaMs = 900) {
 }
 function Foto([string]$nome) { [Win32]::Snapshot($h, (Join-Path $Pasta "$nome.png")); "foto: $nome" }
 
-try {
-    [Win32]::Focus($h) | Out-Null; Start-Sleep -Seconds 2
-    1..4 | ForEach-Object { Tecla ([Win32]::VK_RIGHT) 400 }   # ate o cartao Inicializacao
-    Tecla ([Win32]::VK_RETURN) 2500
-
-    # Acha o primeiro interruptor que pode ser mexido.
+# Todos os controles da janela que tem o "padrao" pedido (jeito de acionar) e passam no filtro.
+function Controles($padrao, [scriptblock]$filtro) {
     $janela = [System.Windows.Automation.AutomationElement]::FromHandle($h)
     $todos = $janela.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-    $alvo = $null; $padrao = $null
     foreach ($e in $todos) {
-        if ($e.Current.Name -like 'Abrir * junto com o Windows' -and $e.Current.IsEnabled -and
-            $e.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$padrao)) { $alvo = $e; break }
+        $p2 = $null
+        if ((& $filtro $e) -and $e.Current.IsEnabled -and $e.TryGetCurrentPattern($padrao, [ref]$p2)) { , @($e, $p2) }
     }
-    if (-not $alvo) { throw 'Nao achei nenhum interruptor que possa ser mexido.' }
-    "interruptor: $($alvo.Current.Name)"
+}
+$Invoke = [System.Windows.Automation.InvokePattern]::Pattern
 
-    $padrao.Toggle(); Start-Sleep -Milliseconds 1500
+try {
+    [Win32]::Focus($h) | Out-Null; Start-Sleep -Seconds 2
+    1..$passos[$Tela] | ForEach-Object { Tecla ([Win32]::VK_RIGHT) 400 }
+    Tecla ([Win32]::VK_RETURN) 2500
+
+    if ($Tela -eq 'inicializacao') {
+        $alvo = @(Controles ([System.Windows.Automation.TogglePattern]::Pattern) { param($e) $e.Current.Name -like 'Abrir * junto com o Windows' })[0]
+        if (-not $alvo) { throw 'Nao achei nenhum interruptor que possa ser mexido.' }
+        "interruptor: $($alvo[0].Current.Name)"
+        $alvo[1].Toggle()
+    }
+    elseif ($Tela -eq 'perfis') {
+        # Escolhe o primeiro perfil que mudaria alguma coisa (so entao o botao Aplicar fica ligado).
+        $botao = $null
+        $opcoes = Controles ([System.Windows.Automation.SelectionItemPattern]::Pattern) { param($e) $e.Current.ControlType -eq [System.Windows.Automation.ControlType]::RadioButton }
+        foreach ($opcao in $opcoes) {
+            $opcao[1].Select(); Start-Sleep -Milliseconds 600
+            $botao = @(Controles $Invoke { param($e) $e.Current.Name -eq 'Aplicar este perfil' })[0]
+            if ($botao) { "perfil: $($opcao[0].Current.Name)"; break }
+        }
+        if (-not $botao) { throw 'Nenhum perfil mudaria alguma coisa neste PC.' }
+        Foto 'previa'
+        $botao[1].Invoke()
+    }
+    else {
+        $botao = @(Controles $Invoke { param($e) $e.Current.Name -like 'Rodar: *sfc*' })[0]
+        if (-not $botao) { throw 'Nao achei o botao Rodar do sfc.' }
+        "botao: $($botao[0].Current.Name)"
+        $botao[1].Invoke()
+    }
+
+    Start-Sleep -Milliseconds 1500
     Foto 'confirmacao'
     Tecla ([Win32]::VK_ESCAPE) 1500      # Esc = Cancelar
     Foto 'depois-de-cancelar'
@@ -60,6 +100,4 @@ finally {
     [Win32]::Focus($anterior) | Out-Null
 }
 
-$historicoDepois = if (Test-Path $historico) { (Get-Item $historico).Length } else { -1 }
-"registro identico depois de cancelar: $($antes -eq (Interruptores))"
-"historico intocado: $($historicoAntes -eq $historicoDepois)"
+"Windows e historico identicos depois de cancelar: $($antes -eq (Estado))"
