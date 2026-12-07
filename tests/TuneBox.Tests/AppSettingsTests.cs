@@ -44,6 +44,24 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Contains("Particles", File.ReadAllText(Arquivo)); // gravado por nome, legível por gente
     }
 
+    // Os três fundos da 1.0: cada um é gravado pelo nome, lido de volta e tratado pela regra
+    // do fundo como qualquer fundo animado (roda com foco, some na bateria).
+    [Theory]
+    [InlineData("RetroNeon")]
+    [InlineData("PixelStage")]
+    [InlineData("GamePanel")]
+    public void Os_fundos_novos_sao_gravados_pelo_nome_e_seguem_a_regra(string nome)
+    {
+        File.WriteAllText(Directory.CreateDirectory(Path.GetDirectoryName(Arquivo)!).FullName + "\\settings.json",
+            $"{{\"Background\":\"{nome}\"}}");
+
+        BackgroundKind fundo = SettingsStore.Load(Arquivo).Background;
+
+        Assert.Equal(nome, fundo.ToString());
+        Assert.Equal(BackgroundMode.Running, BackgroundPolicy.Decide(fundo, true, true, false, false));
+        Assert.Equal(BackgroundMode.Hidden, BackgroundPolicy.Decide(fundo, true, true, true, false));
+    }
+
     [Fact]
     public void O_caminho_padrao_fica_na_pasta_de_dados_do_usuario()
     {

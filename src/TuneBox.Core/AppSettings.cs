@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace TuneBox.Core;
 
-public enum BackgroundKind { Hyperspace, Particles, Off }
+public enum BackgroundKind { Hyperspace, Particles, RetroNeon, PixelStage, GamePanel, Off }
 
 // As preferências do usuário. Hoje só o fundo; novas opções entram como novos campos com valor padrão.
 public sealed record AppSettings(BackgroundKind Background = BackgroundKind.Hyperspace);

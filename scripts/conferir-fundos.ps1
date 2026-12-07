@@ -63,6 +63,9 @@ try {
     Fechar; Abrir
     Foto 'fundo-particulas-depois-de-reabrir'
     Escolher 'Desligado'; Foto 'fundo-desligado'
+    Escolher ('Retr' + [char]0xF4 + ' neon'); Foto 'fundo-retro-neon'
+    Escolher 'Fase em pixel'; Foto 'fundo-fase-em-pixel'
+    Escolher 'Painel de jogo'; Foto 'fundo-painel-de-jogo'
     Escolher $hiperespaco; Foto 'fundo-hiperespaco'
     '-- registro do app --'; Get-Content $log
 }

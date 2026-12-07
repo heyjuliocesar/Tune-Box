@@ -63,12 +63,19 @@
                 ToolTipService.ToolTip="Fundo animado">
             <FontIcon Glyph="&#xE771;" FontSize="16" />
             <Button.Flyout>
-                <MenuFlyout Placement="BottomEdgeAlignedRight">
-                    <RadioMenuFlyoutItem x:Name="MenuHyperspace" Text="Hiperespaço" Tag="Hyperspace"
+                <!-- A Tag de cada item é o nome do valor em BackgroundKind (no Core). -->
+                <MenuFlyout x:Name="BackgroundMenu" Placement="BottomEdgeAlignedRight">
+                    <RadioMenuFlyoutItem Text="Hiperespaço" Tag="Hyperspace"
                                          GroupName="Fundo" Click="BackgroundMenu_Click" />
-                    <RadioMenuFlyoutItem x:Name="MenuParticles" Text="Partículas" Tag="Particles"
+                    <RadioMenuFlyoutItem Text="Partículas" Tag="Particles"
                                          GroupName="Fundo" Click="BackgroundMenu_Click" />
-                    <RadioMenuFlyoutItem x:Name="MenuOff" Text="Desligado" Tag="Off"
+                    <RadioMenuFlyoutItem Text="Retrô neon" Tag="RetroNeon"
+                                         GroupName="Fundo" Click="BackgroundMenu_Click" />
+                    <RadioMenuFlyoutItem Text="Fase em pixel" Tag="PixelStage"
+                                         GroupName="Fundo" Click="BackgroundMenu_Click" />
+                    <RadioMenuFlyoutItem Text="Painel de jogo" Tag="GamePanel"
+                                         GroupName="Fundo" Click="BackgroundMenu_Click" />
+                    <RadioMenuFlyoutItem Text="Desligado" Tag="Off"
                                          GroupName="Fundo" Click="BackgroundMenu_Click" />
                 </MenuFlyout>
             </Button.Flyout>

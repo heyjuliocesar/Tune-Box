@@ -37,13 +37,9 @@ public sealed partial class MainWindow : Window
         Launcher.ToolRequested += OpenTool;
 
         // Marca no menu o fundo gravado e cria o fundo.
-        RadioMenuFlyoutItem selected = _settings.Background switch
-        {
-            BackgroundKind.Particles => MenuParticles,
-            BackgroundKind.Off => MenuOff,
-            _ => MenuHyperspace,
-        };
-        selected.IsChecked = true;
+        // OfType filtra a lista: fica só com os itens que são RadioMenuFlyoutItem.
+        foreach (RadioMenuFlyoutItem item in BackgroundMenu.Items.OfType<RadioMenuFlyoutItem>())
+            item.IsChecked = (string)item.Tag == _settings.Background.ToString();
         CreateBackground();
 
         // O pulso: uma vez por segundo, na própria thread da interface.
@@ -99,6 +95,9 @@ public sealed partial class MainWindow : Window
         {
             BackgroundKind.Hyperspace => new HyperspaceBackground(BackgroundHost),
             BackgroundKind.Particles => new ParticlesBackground(BackgroundHost),
+            BackgroundKind.RetroNeon => new RetroNeonBackground(BackgroundHost),
+            BackgroundKind.PixelStage => new PixelStageBackground(BackgroundHost),
+            BackgroundKind.GamePanel => new GamePanelBackground(BackgroundHost),
             _ => null,
         };
         _backgroundMode = BackgroundMode.Hidden; // um fundo novo nasce escondido
