@@ -79,6 +79,10 @@ public class SummariesTests
 
         Assert.Equal("Atenção: firewall desligado em Privado e Público",
             Summaries.Security(new SecurityReport([Bom], fw)));
+
+        FirewallProfile[] todos = [new("Domínio", false), new("Privado", false), new("Público", false)];
+        Assert.Equal("Atenção: firewall desligado em Domínio, Privado e Público",
+            Summaries.Security(new SecurityReport([Bom], todos)));
     }
 
     [Fact]

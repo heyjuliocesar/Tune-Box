@@ -57,9 +57,14 @@ public static class Summaries
         {
             var off = report.Firewall.Where(p => !p.Enabled).Select(p => p.Name).ToList();
             if (off.Count > 0)
-                problems.Add("firewall desligado em " + string.Join(" e ", off));
+                problems.Add("firewall desligado em " + JoinNames(off));
         }
 
         return problems;
     }
+
+    // Junta nomes como se fala: "A", "A e B", "A, B e C".
+    private static string JoinNames(List<string> names) => names.Count <= 1
+        ? string.Concat(names)
+        : string.Join(", ", names.Take(names.Count - 1)) + " e " + names[^1];
 }
