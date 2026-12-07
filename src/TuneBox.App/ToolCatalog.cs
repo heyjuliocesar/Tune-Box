@@ -34,6 +34,10 @@ internal static class ToolCatalog
             "Escolhe quais programas abrem sozinhos quando o Windows liga.",
             "Muda o que abre com o Windows. Dá para desfazer pelo Histórico.",
             () => new StartupView(), Alters: true),
+        new("atualizacoes", "Atualizações", "",
+            "Procura versões novas dos seus aplicativos e mostra o que o Windows Update tem pendente.",
+            "Só atualiza os aplicativos que você marcar. Usa a internet só quando você clica em Procurar.",
+            () => new UpdatesView(), Alters: true),
     ];
 
     // O Histórico não fica na fileira: tem um botão próprio, sempre visível no canto da janela.

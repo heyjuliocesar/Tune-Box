@@ -19,6 +19,7 @@ powershell -ExecutionPolicy Bypass -File scripts\medir.ps1   # medir abertura, m
 powershell -ExecutionPolicy Bypass -File scripts\conferir-telas.ps1 -Pasta C:\fotos    # percorrer as telas pelo teclado e fotografar
 powershell -ExecutionPolicy Bypass -File scripts\conferir-fundos.ps1 -Pasta C:\fotos   # trocar o fundo pelo menu e fotografar
 powershell -ExecutionPolicy Bypass -File scripts\conferir-confirmacao.ps1 -Pasta C:\fotos   # abrir uma confirmação, cancelar e provar que nada mudou
+powershell -ExecutionPolicy Bypass -File scripts\conferir-atualizacoes.ps1 -Pasta C:\fotos  # clicar em "Procurar" na tela Atualizações (usa a internet; não instala nada)
 ```
 
 O executável fica em `src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\TuneBox.App.exe`.

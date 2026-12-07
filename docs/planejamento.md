@@ -121,9 +121,9 @@ A máquina virtual não serve para FPS, Modo de Jogo, energia de notebook nem fl
 
 - A fluidez do WinUI 3 em números (quadros por segundo) e a abertura a frio, logo depois de ligar o PC. A abertura normal já foi verificada no protótipo.
 - O comportamento em outras máquinas: notebook, vídeo integrado, monitor de 60 Hz.
-- Se a interface de programação do winget funciona como esperado.
+- A interface de programação do winget (a 0.3 usa a linha de comando, *verificada*: tabela de 4 colunas, lida pelas posições do cabeçalho).
 - O limite do Windows para criar pontos de restauração.
-- Se dá para listar atualizações do Windows sem administrador.
+- ~~Se dá para listar atualizações do Windows sem administrador.~~ *Verificado* em 07/12/2026: dá, pela interface `Microsoft.Update.Session` (14 s nesta máquina).
 - A licença dos ícones Fluent UI System Icons.
 - Registro de marca e domínio do nome TuneBox; existem apps de áudio com esse nome.
 - Os critérios da SignPath para projetos abertos.
@@ -143,8 +143,8 @@ Atualizado em 07/12/2026. O Júlio delegou as decisões de desenho até a 1.0.
 | Entrega | Código e testes | Conferido neste PC | Falta |
 |---|---|---|---|
 | 0.1 Olhar | Pronto | Telas, teclado, dois fundos, preferência gravada | Medir de novo com `scripts/medir.ps1` (PC parado por uns 7 min) |
-| 0.2 Limpar | Pronto (148 testes) | Telas com dados reais só de leitura; confirmação cancelada não muda nada | Executar limpeza, liga/desliga, desfazer e UAC na máquina virtual |
-| 0.3 Atualizar | — | — | Tudo |
+| 0.2 Limpar | Pronto | Telas com dados reais só de leitura; confirmação cancelada não muda nada | Executar limpeza, liga/desliga, desfazer e UAC na máquina virtual |
+| 0.3 Atualizar | Pronto (178 testes) | "Procurar" achou os mesmos 14 apps do `winget upgrade` e a mesma pendência do Windows Update | Atualizar um app de verdade na máquina virtual |
 | 1.0 Ajustar e reparar | — | — | Tudo |
 
 Desenho de cada entrega em `docs/superpowers/specs/`. Nenhuma ação que altera o sistema foi

@@ -31,6 +31,8 @@ public sealed partial class LauncherView : UserControl
             _cards[tool.Id] = card;
             CardRow.Children.Add(card);
         }
+        // Atualizações usa a internet, então nada é consultado antes de o usuário pedir.
+        _status["atualizacoes"] = ("Abra para procurar atualizações", Ui.Info);
 
         Loaded += (_, _) =>
         {

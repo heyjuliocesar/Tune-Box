@@ -25,6 +25,7 @@ public static class ActionCatalog
     public const string TestIsElevated = "teste.esta-elevado";
     public const string CleanRecycleBin = "limpeza.lixeira";
     public const string StartupToggle = "inicializacao.alternar";
+    public const string UpgradeApps = "apps.atualizar";
 
     private const string NoUndo = "Não tem como desfazer: os arquivos são apagados de vez.";
 
@@ -69,6 +70,12 @@ public static class ActionCatalog
             "Muda só o interruptor que o Gerenciador de Tarefas também usa. O programa continua instalado e pode ser aberto normalmente.",
             Risk.Safe, Evidence.Plausible, RequiresAdmin: false, Reversible: true,
             "Mude o interruptor de volta nesta tela ou use Desfazer no Histórico."),
+
+        new(UpgradeApps, "Atualizar aplicativos",
+            "Instala a versão mais nova dos aplicativos que você escolher, usando o winget, o instalador de pacotes do próprio Windows.",
+            "Baixa e instala a versão nova de cada aplicativo marcado. Ao continuar, você aceita a licença de cada um deles. O Windows pode pedir permissão de administrador para alguns.",
+            Risk.Caution, Evidence.NoProvenGain, RequiresAdmin: false, Reversible: false,
+            "Não dá para voltar à versão anterior pelo TuneBox. Se precisar, reinstale a versão antiga pelo site do aplicativo."),
     }.ToDictionary(a => a.Id, StringComparer.Ordinal);
 
     public static IReadOnlyCollection<CatalogAction> All => Actions.Values;

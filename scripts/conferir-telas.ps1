@@ -29,7 +29,7 @@ function Foto([string]$nome) { [Win32]::Snapshot($h, (Join-Path $Pasta "$nome.pn
 # As telas, na ordem da fileira: nome para a foto e quanto esperar a leitura terminar (ms).
 $telas = @(
     @('desempenho', 1500), @('disco', 2500), @('seguranca', 2500),
-    @('limpeza', 8000), @('inicializacao', 2000)
+    @('limpeza', 8000), @('inicializacao', 2000), @('atualizacoes', 1500)
 )
 
 try {
