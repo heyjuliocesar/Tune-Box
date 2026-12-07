@@ -124,7 +124,10 @@ A máquina virtual não serve para FPS, Modo de Jogo, energia de notebook nem fl
 - A interface de programação do winget (a 0.3 usa a linha de comando, *verificada*: tabela de 4 colunas, lida pelas posições do cabeçalho).
 - O limite do Windows para criar pontos de restauração.
 - ~~Se dá para listar atualizações do Windows sem administrador.~~ *Verificado* em 07/12/2026: dá, pela interface `Microsoft.Update.Session` (14 s nesta máquina).
-- A licença dos ícones Fluent UI System Icons.
+- ~~A licença dos ícones Fluent UI System Icons.~~ Não se aplica: o app usa a fonte de ícones que já vem no Windows 11 (Segoe Fluent Icons) e não a distribui.
+- Se a licença do Windows App SDK (própria da Microsoft, lida no pacote) continua compatível caso o TuneBox reaproveite código GPL de outros projetos. Hoje não reaproveita nenhum; ver `THIRD-PARTY.md`.
+- Quanto os três fundos novos (Retrô neon, Fase em pixel, Painel de jogo) custam de processador e vídeo.
+- Se o tempo de boot dá para medir sem administrador. *Verificado* em 07/12/2026 que o registro de eventos de desempenho do boot não abre para usuário comum; a medição de boot ficou fora da 1.0.
 - Registro de marca e domínio do nome TuneBox; existem apps de áudio com esse nome.
 - Os critérios da SignPath para projetos abertos.
 
@@ -144,8 +147,20 @@ Atualizado em 07/12/2026. O Júlio delegou as decisões de desenho até a 1.0.
 |---|---|---|---|
 | 0.1 Olhar | Pronto | Telas, teclado, dois fundos, preferência gravada | Medir de novo com `scripts/medir.ps1` (PC parado por uns 7 min) |
 | 0.2 Limpar | Pronto | Telas com dados reais só de leitura; confirmação cancelada não muda nada | Executar limpeza, liga/desliga, desfazer e UAC na máquina virtual |
-| 0.3 Atualizar | Pronto (178 testes) | "Procurar" achou os mesmos 14 apps do `winget upgrade` e a mesma pendência do Windows Update | Atualizar um app de verdade na máquina virtual |
-| 1.0 Ajustar e reparar | — | — | Tudo |
+| 0.3 Atualizar | Pronto | "Procurar" achou os mesmos 14 apps do `winget upgrade` e a mesma pendência do Windows Update | Atualizar um app de verdade na máquina virtual |
+| 1.0 Ajustar e reparar | Pronto (209 testes no total) | Perfis mostra o estado real e a prévia; as confirmações de Perfis e Reparo abrem e, canceladas, não mudam nada; os cinco fundos aparecem | Aplicar e desfazer um perfil, criar ponto de restauração e rodar DISM, sfc e chkdsk na máquina virtual; medir os três fundos novos |
 
 Desenho de cada entrega em `docs/superpowers/specs/`. Nenhuma ação que altera o sistema foi
 executada no PC do Júlio: só nos testes automáticos, em pastas e chaves de teste.
+
+**O que falta para a 1.0 valer como pronta** (critérios da seção 5), em ordem:
+
+1. Medir com o PC parado: `scripts\medir.ps1` (uns 7 minutos), uma vez para cada fundo novo.
+2. Criar a máquina virtual do Windows 11 no Hyper-V e, nela, executar de verdade: cada limpeza;
+   ligar, desligar e desfazer um programa da inicialização; atualizar um aplicativo; aplicar e
+   desfazer cada perfil; criar o ponto de restauração; rodar DISM, sfc e chkdsk; recusar o
+   pedido de administrador em cada caso.
+3. Conferir na máquina virtual duas hipóteses da tela Perfis: se a transparência muda na hora,
+   sem reiniciar o Explorer, e se o valor `AutoGameModeEnabled` é mesmo o do Modo de Jogo.
+4. O Júlio usar o app por uma semana.
+5. Só então publicar a release (`.zip` com SHA-256), com a confirmação do Júlio.

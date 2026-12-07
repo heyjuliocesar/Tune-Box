@@ -1,0 +1,108 @@
+# TuneBox
+
+App de manutenção para Windows 11, de código aberto, com um menu em estilo de console.
+Mostra a situação do PC, limpa o que sobra, atualiza aplicativos, troca perfis de desempenho e
+chama as ferramentas de conserto do próprio Windows. Antes de qualquer alteração, diz o que vai
+fazer, qual é o risco e como desfazer.
+
+*English summary at the end.*
+
+![O menu do TuneBox](docs/img/launcher.png)
+
+## Situação
+
+Versão **1.0.0 em validação**. O código está completo e os testes automáticos passam. Falta
+validar numa máquina virtual tudo o que altera o sistema e usar o app por uma semana. Ainda não
+há release para baixar. O andamento fica em [docs/planejamento.md](docs/planejamento.md), seção 13.
+
+## O que faz
+
+| Ferramenta | O que faz | Altera o PC? |
+|---|---|---|
+| Desempenho | Uso de memória, processador e discos, ao vivo | Não |
+| Disco | Cada disco e o que o Windows diz da saúde dele | Não |
+| Segurança | Se o antivírus e o firewall estão ligados | Não |
+| Limpeza | Apaga temporários, sobras de erros, cache do DirectX e a lixeira | Sim |
+| Inicialização | Liga e desliga o que abre junto com o Windows | Sim, com Desfazer |
+| Atualizações | Atualiza aplicativos pelo winget e lista o Windows Update | Só o que você marcar |
+| Perfis | Animações, transparência, plano de energia e Modo de Jogo de uma vez | Sim, com Desfazer |
+| Reparo | Roda DISM, sfc e chkdsk e guarda o relatório | Sim |
+| Histórico | Tudo o que o TuneBox já alterou, com Desfazer onde há volta | — |
+
+Cinco fundos animados (Hiperespaço, Partículas, Retrô neon, Fase em pixel, Painel de jogo). Eles
+congelam quando a janela perde o foco ou as animações do Windows estão desligadas, e somem na
+bateria e no modo de alto contraste.
+
+![O fundo Retrô neon](docs/img/fundo-retro-neon.png)
+
+![Confirmação antes de aplicar um perfil](docs/img/confirmacao.png)
+
+## O que o TuneBox não faz
+
+- Não desliga antivírus, firewall nem outra proteção do Windows.
+- Não promete ganho de desempenho sem medir antes e depois.
+- Não "limpa o registro", não mexe em serviços em massa e não remove partes do Windows.
+- Não envia nenhum dado para fora do PC. Só usa a internet quando você clica em "Procurar" na
+  tela Atualizações.
+
+## Como a segurança funciona
+
+- O app roda como usuário comum. Só um programa pequeno, o **ajudante**, pede administrador, e
+  só na hora em que uma ação exige.
+- O ajudante aceita apenas o **nome de uma ação de uma lista fixa** (o catálogo). Ele recusa
+  comandos, caminhos de arquivo e chaves de registro. Os testes em `HelperTests` provam a recusa.
+- Toda alteração passa por uma confirmação (o que acontece, risco, como desfazer) e vai para o
+  histórico. O que tem volta grava o valor anterior **antes** de mudar.
+- As ferramentas do Windows são chamadas pelo caminho completo dentro da pasta do sistema.
+
+Limite conhecido: o app é portátil, então a pasta dele pode ser alterada por qualquer programa
+do usuário. Assinar o executável e instalar numa pasta protegida fica para depois da 1.0.
+
+## Compilar e rodar
+
+Precisa do Windows 11 e do [SDK do .NET 10](https://dotnet.microsoft.com/download).
+
+```powershell
+dotnet build -c Release
+```
+
+```powershell
+dotnet test
+```
+
+```powershell
+dotnet run --project src/TuneBox.App -c Release
+```
+
+## Organização
+
+- `src/TuneBox.App`: a tela (WinUI 3).
+- `src/TuneBox.Core`: o catálogo de ações e as leituras do sistema, sem tela.
+- `src/TuneBox.Helper`: o ajudante que roda como administrador.
+- `tests/TuneBox.Tests`: os testes (xUnit).
+- `scripts`: medição e conferência das telas pelo teclado.
+- `docs`: o plano, as medições do protótipo e o desenho de cada entrega.
+
+## Licença
+
+[GPL-3.0](LICENSE). Os componentes de terceiros estão em [THIRD-PARTY.md](THIRD-PARTY.md).
+O TuneBox não tem vínculo com a Microsoft nem com fabricantes de consoles.
+
+---
+
+## English summary
+
+TuneBox is an open-source (GPL-3.0) maintenance app for Windows 11 with a console-style launcher,
+written in C# (.NET 10, WinUI 3). It shows system status (memory, CPU, disks, disk health,
+antivirus and firewall), cleans temporary files, manages startup apps, updates apps through
+winget, lists pending Windows updates, applies performance profiles (animations, transparency,
+power plan, Game Mode) and runs the Windows repair tools (DISM, sfc, chkdsk).
+
+Every change is previewed first (what happens, risk, how to undo) and written to a history;
+reversible changes store the previous value before applying. The app runs unelevated. A small
+helper is elevated on demand and accepts only an action identifier from a fixed catalog, never
+commands, paths or registry keys.
+
+Status: 1.0.0 in validation. Code and automated tests are complete; virtual-machine validation
+of the system-changing actions is pending, and there is no release yet. The interface is in
+Brazilian Portuguese.
