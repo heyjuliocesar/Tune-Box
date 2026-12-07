@@ -11,13 +11,15 @@ public static class Format
     private const double GiB = MiB * 1024;
     private const double TiB = GiB * 1024;
 
-    // Tamanho em MB, GB ou TB. Usa múltiplos de 1024, como o Explorador de Arquivos do Windows,
+    // Tamanho em KB, MB, GB ou TB. Usa múltiplos de 1024, como o Explorador de Arquivos do Windows,
     // para os números baterem com o que o usuário já vê no sistema.
     public static string Bytes(long bytes)
     {
         if (bytes >= TiB) return string.Format(PtBr, "{0:F1} TB", bytes / TiB);
         if (bytes >= GiB) return string.Format(PtBr, "{0:F1} GB", bytes / GiB);
-        return string.Format(PtBr, "{0:F0} MB", bytes / MiB);
+        if (bytes >= MiB || bytes <= 0) return string.Format(PtBr, "{0:F0} MB", bytes / MiB);
+        // Abaixo de 1 MB mostra em KB, no mínimo 1: "0 KB" pareceria que não há nada.
+        return $"{Math.Max(1, bytes / 1024)} KB";
     }
 
     public static string Percent(double value) => string.Format(PtBr, "{0:F0}%", value);

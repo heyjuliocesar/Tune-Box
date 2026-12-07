@@ -28,6 +28,18 @@ public class HelperTests
         Assert.Equal(HelperExit.Refused, Helper.Program.Main([ActionCatalog.TestIsElevated, "extra"]));
     }
 
+    // Ações do catálogo que não exigem administrador rodam no App, como usuário comum.
+    // O ajudante não as executa, para nada rodar com mais poder do que precisa.
+    [Theory]
+    [InlineData("limpeza.temp-usuario")]
+    [InlineData("limpeza.lixeira")]
+    [InlineData("inicializacao.alternar")]
+    public void Recusa_acao_do_catalogo_que_nao_exige_administrador(string id)
+    {
+        Assert.True(ActionCatalog.TryGet(id, out _)); // existe no catálogo...
+        Assert.Equal(HelperExit.Refused, Helper.Program.Main([id])); // ...mas não é do ajudante
+    }
+
     [Fact]
     public void Executa_a_acao_de_teste_e_devolve_se_esta_elevado()
     {

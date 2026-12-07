@@ -67,4 +67,14 @@ public static class Summaries
     private static string JoinNames(List<string> names) => names.Count <= 1
         ? string.Concat(names)
         : string.Join(", ", names.Take(names.Count - 1)) + " e " + names[^1];
+
+    public static string Cleanup(long bytes) =>
+        bytes == 0 ? "Nada para limpar agora" : $"{Format.Bytes(bytes)} podem ser liberados";
+
+    public static string Startup(IReadOnlyList<StartupEntry> entries) => entries.Count(e => e.Enabled) switch
+    {
+        0 => "Nenhum programa abre junto com o Windows",
+        1 => "1 programa abre junto com o Windows",
+        var n => $"{n} programas abrem junto com o Windows",
+    };
 }

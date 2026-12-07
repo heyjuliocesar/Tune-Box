@@ -95,4 +95,23 @@ public class SummariesTests
         Assert.Equal("Atenção: antivírus não pôde ser lido · firewall não pôde ser lido",
             Summaries.Security(new SecurityReport(null, null)));
     }
+
+    [Theory]
+    [InlineData(0, "Nada para limpar agora")]
+    [InlineData(3L * 1024 * 1024 * 1024, "3,0 GB podem ser liberados")]
+    [InlineData(300 * 1024, "300 KB podem ser liberados")]
+    public void Cleanup_mostra_quanto_pode_ser_liberado(long bytes, string esperado)
+    {
+        Assert.Equal(esperado, Summaries.Cleanup(bytes));
+    }
+
+    [Fact]
+    public void Startup_conta_so_os_programas_ligados()
+    {
+        StartupEntry Entrada(string nome, bool ligado) => new(nome, "x", StartupSource.UserRun, ligado);
+
+        Assert.Equal("Nenhum programa abre junto com o Windows", Summaries.Startup([Entrada("a", false)]));
+        Assert.Equal("1 programa abre junto com o Windows", Summaries.Startup([Entrada("a", true), Entrada("b", false)]));
+        Assert.Equal("2 programas abrem junto com o Windows", Summaries.Startup([Entrada("a", true), Entrada("b", true)]));
+    }
 }

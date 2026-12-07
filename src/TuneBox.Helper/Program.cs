@@ -13,6 +13,11 @@ public static class Program
         if (args.Length != 1 || !ActionCatalog.TryGet(args[0], out CatalogAction? action))
             return HelperExit.Refused;
 
-        return action!.Run() ? HelperExit.Yes : HelperExit.No;
+        // Só as ações que exigem administrador são do ajudante. As outras existem no catálogo,
+        // mas rodam no App como usuário comum: nada roda com mais poder do que precisa.
+        if (!action!.RequiresAdmin || action.Run is null)
+            return HelperExit.Refused;
+
+        return action.Run();
     }
 }

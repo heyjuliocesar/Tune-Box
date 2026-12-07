@@ -1,42 +1,107 @@
 namespace TuneBox.Core;
 
-// Uma ação do catálogo. "record" é um tipo só de dados: o C# cria o construtor e as propriedades sozinho.
-// Run é uma função sem parâmetros que devolve verdadeiro ou falso (Func<bool>), parecido com um
-// ponteiro de função em C.
-// ponytail: o protótipo só guarda id, nome e a função. A ficha completa do plano (risco, selo,
-// reversível, ler/aplicar/conferir/desfazer) entra na 0.2, junto com a primeira ação que altera o PC.
-public sealed record CatalogAction(string Id, string Name, Func<bool> Run);
+// O tamanho do risco de uma ação, mostrado na confirmação.
+public enum Risk { Safe, Caution, Advanced }
 
-// O catálogo fixo: a lista fechada de tudo o que o ajudante sabe fazer.
+// O selo de evidência: o ganho foi medido, é só plausível, ou não tem ganho comprovado.
+public enum Evidence { Measured, Plausible, NoProvenGain }
+
+// A ficha de uma ação: tudo o que a tela mostra ANTES de alterar o PC e, para as ações de
+// administrador, o que o ajudante executa. "record" é um tipo só de dados: o C# cria o
+// construtor e as propriedades sozinho.
+//   What:     para que serve.
+//   Changes:  o que muda no PC.
+//   Undo:     como desfazer (ou o aviso de que não tem volta).
+//   Run:      função sem parâmetros que devolve um código de saída (Func<int>), parecido com um
+//             ponteiro de função em C. Só as ações de administrador têm; as outras rodam no App.
+public sealed record CatalogAction(string Id, string Name, string What, string Changes, Risk Risk, Evidence Evidence,
+    bool RequiresAdmin, bool Reversible, string Undo, Func<int>? Run = null);
+
+// O catálogo fixo: a lista fechada de tudo o que o TuneBox sabe alterar.
 // Quem pede uma ação só informa o identificador; o que será executado está escrito aqui, no código.
 public static class ActionCatalog
 {
-    // Ação de teste do protótipo: só responde se o processo está rodando como administrador.
+    // Ação de teste: só responde se o processo está rodando como administrador.
     public const string TestIsElevated = "teste.esta-elevado";
+    public const string CleanRecycleBin = "limpeza.lixeira";
+    public const string StartupToggle = "inicializacao.alternar";
+
+    private const string NoUndo = "Não tem como desfazer: os arquivos são apagados de vez.";
 
     // Dictionary = tabela de busca por chave. StringComparer.Ordinal compara byte a byte:
     // maiúsculas, espaços ou qualquer coisa a mais tornam o identificador diferente.
-    private static readonly Dictionary<string, CatalogAction> Actions = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, CatalogAction> Actions = new CatalogAction[]
     {
-        [TestIsElevated] = new CatalogAction(
-            TestIsElevated,
-            "Verificar se está rodando como administrador",
-            () => Environment.IsPrivilegedProcess),
-    };
+        new(TestIsElevated, "Verificar se está rodando como administrador",
+            "Teste interno: confirma que o ajudante consegue rodar como administrador.",
+            "Nada. Só responde sim ou não.",
+            Risk.Safe, Evidence.Measured, RequiresAdmin: true, Reversible: true, "Não há o que desfazer.",
+            () => Environment.IsPrivilegedProcess ? HelperExit.Yes : HelperExit.No),
+
+        new(Cleanup.UserTemp, "Arquivos temporários",
+            "Sobras que os programas deixam enquanto trabalham e esquecem de apagar.",
+            "Apaga da sua pasta de temporários o que não é mexido há mais de 24 horas.",
+            Risk.Safe, Evidence.Measured, RequiresAdmin: false, Reversible: false, NoUndo),
+
+        new(Cleanup.CrashDumps, "Despejos de erro",
+            "Arquivos grandes que o Windows grava quando um programa trava. Só servem para o fabricante investigar o erro.",
+            "Apaga os despejos de erro com mais de 24 horas.",
+            Risk.Safe, Evidence.Measured, RequiresAdmin: false, Reversible: false, NoUndo),
+
+        new(Cleanup.ShaderCache, "Cache do DirectX",
+            "Cópias prontas de efeitos gráficos que os jogos guardam para carregar mais rápido.",
+            "Apaga o cache com mais de 24 horas. Os jogos recriam o que precisarem; o primeiro carregamento depois disso pode demorar um pouco mais.",
+            Risk.Safe, Evidence.Measured, RequiresAdmin: false, Reversible: false, NoUndo),
+
+        new(CleanRecycleBin, "Lixeira",
+            "Os arquivos que você mandou para a lixeira e que ainda ocupam espaço.",
+            "Esvazia a lixeira de todas as unidades.",
+            Risk.Caution, Evidence.Measured, RequiresAdmin: false, Reversible: false, NoUndo),
+
+        new(Cleanup.WindowsTemp, "Temporários do Windows",
+            "Sobras de instalações e atualizações que ficam na pasta de temporários do próprio Windows.",
+            @"Apaga de C:\Windows\Temp o que não é mexido há mais de 24 horas. Pede permissão de administrador.",
+            Risk.Caution, Evidence.Measured, RequiresAdmin: true, Reversible: false, NoUndo,
+            () => Cleanup.RunElevated(Cleanup.WindowsTemp)),
+
+        new(StartupToggle, "Ligar ou desligar um programa na inicialização",
+            "Escolhe se um programa abre sozinho quando o Windows liga.",
+            "Muda só o interruptor que o Gerenciador de Tarefas também usa. O programa continua instalado e pode ser aberto normalmente.",
+            Risk.Safe, Evidence.Plausible, RequiresAdmin: false, Reversible: true,
+            "Mude o interruptor de volta nesta tela ou use Desfazer no Histórico."),
+    }.ToDictionary(a => a.Id, StringComparer.Ordinal);
+
+    public static IReadOnlyCollection<CatalogAction> All => Actions.Values;
 
     // Devolve true e preenche "action" se o identificador existe; senão devolve false.
     // "out" é um parâmetro de saída, como passar um ponteiro para a função preencher em C.
     public static bool TryGet(string id, out CatalogAction? action) => Actions.TryGetValue(id, out action);
+
+    public static string Label(Risk risk) => risk switch
+    {
+        Risk.Safe => "Seguro",
+        Risk.Caution => "Atenção",
+        _ => "Avançado",
+    };
+
+    public static string Label(Evidence evidence) => evidence switch
+    {
+        Evidence.Measured => "Medido",
+        Evidence.Plausible => "Plausível",
+        _ => "Sem ganho comprovado",
+    };
 }
 
 // Códigos de saída do ajudante (o "return" do main). É por eles que o App fica sabendo o resultado.
 // Valores diferentes de 0 e 1 de propósito: se o ajudante quebrar, o código de erro do Windows
 // não será confundido com uma resposta válida.
-// ponytail: código de saída só carrega um número. Quando uma ação precisar devolver texto ou
-// progresso (sfc, DISM), trocar por um canal nomeado (named pipe).
+// ponytail: código de saída só carrega um número; os detalhes vão pelo histórico. Quando uma ação
+// precisar devolver progresso (sfc, DISM), trocar por um canal nomeado (named pipe).
 public static class HelperExit
 {
-    public const int Yes = 10;     // a ação rodou e respondeu "sim"
-    public const int No = 11;      // a ação rodou e respondeu "não"
-    public const int Refused = 64; // pedido recusado: não é um identificador do catálogo
+    public const int Yes = 10;     // a ação de teste rodou e respondeu "sim"
+    public const int No = 11;      // a ação de teste rodou e respondeu "não"
+    public const int Done = 20;    // a ação rodou até o fim; o resultado está no histórico
+    public const int Failed = 21;  // a ação começou e não conseguiu terminar
+    public const int Refused = 64; // pedido recusado: não é uma ação do catálogo para o ajudante
 }

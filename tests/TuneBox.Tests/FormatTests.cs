@@ -9,6 +9,8 @@ public class FormatTests
 
     [Theory]
     [InlineData(0, "0 MB")]
+    [InlineData(1, "1 KB")]            // menos de 1 KB arredonda para cima: "0 KB" pareceria vazio
+    [InlineData(300 * 1024, "300 KB")]
     [InlineData(512 * MiB, "512 MB")]
     [InlineData(GiB, "1,0 GB")]
     [InlineData(GiB + GiB / 2, "1,5 GB")]
