@@ -1,0 +1,94 @@
+using TuneBox.Core;
+
+namespace TuneBox.Tests;
+
+public class SummariesTests
+{
+    private static PhysicalDisk Disco(HealthState s) => new("Disco", DiskKind.Ssd, 1000, s);
+
+    private static readonly FirewallProfile[] FirewallLigado =
+        [new("Domínio", true), new("Privado", true), new("Público", true)];
+
+    private static readonly AntivirusProduct Bom = new("Defender", Enabled: true, UpToDate: true);
+
+    [Fact]
+    public void Performance_mostra_ram_e_cpu()
+    {
+        var memoria = new MemoryStatus(TotalBytes: 100, AvailableBytes: 52);
+
+        Assert.Equal("RAM 48% · CPU 7%", Summaries.Performance(memoria, 7.2));
+    }
+
+    [Fact]
+    public void Disks_sem_nenhum_disco()
+    {
+        Assert.Equal("Nenhum disco informado pelo Windows", Summaries.Disks([]));
+    }
+
+    [Fact]
+    public void Disks_saudaveis_no_singular_e_no_plural()
+    {
+        Assert.Equal("1 disco, saudável", Summaries.Disks([Disco(HealthState.Healthy)]));
+        Assert.Equal("2 discos, todos saudáveis",
+            Summaries.Disks([Disco(HealthState.Healthy), Disco(HealthState.Healthy)]));
+    }
+
+    [Fact]
+    public void Disks_o_pior_estado_manda_no_resumo()
+    {
+        Assert.Equal("Atenção: 1 disco em risco",
+            Summaries.Disks([Disco(HealthState.Healthy), Disco(HealthState.Warning), Disco(HealthState.AtRisk)]));
+        Assert.Equal("Atenção: 2 discos com sinais de desgaste",
+            Summaries.Disks([Disco(HealthState.Warning), Disco(HealthState.Warning), Disco(HealthState.Unknown)]));
+        Assert.Equal("2 discos; saúde não informada em 1",
+            Summaries.Disks([Disco(HealthState.Healthy), Disco(HealthState.Unknown)]));
+    }
+
+    [Fact]
+    public void Security_tudo_certo()
+    {
+        // Um produto inativo ao lado de um bom não é problema: basta um protegendo.
+        var r = new SecurityReport([Bom, new("Outro", false, false)], FirewallLigado);
+
+        Assert.Equal("Antivírus e firewall ligados", Summaries.Security(r));
+        Assert.False(Summaries.SecurityNeedsAttention(r));
+    }
+
+    [Theory]
+    [InlineData(false, false, "Atenção: antivírus desligado")]
+    [InlineData(true, false, "Atenção: antivírus desatualizado")]
+    public void Security_antivirus_com_problema(bool ligado, bool atualizado, string esperado)
+    {
+        var r = new SecurityReport([new("AV", ligado, atualizado)], FirewallLigado);
+
+        Assert.Equal(esperado, Summaries.Security(r));
+        Assert.True(Summaries.SecurityNeedsAttention(r));
+    }
+
+    [Fact]
+    public void Security_sem_antivirus_registrado()
+    {
+        Assert.Equal("Atenção: nenhum antivírus registrado",
+            Summaries.Security(new SecurityReport([], FirewallLigado)));
+    }
+
+    [Fact]
+    public void Security_firewall_desligado_cita_os_perfis()
+    {
+        FirewallProfile[] fw = [new("Domínio", true), new("Privado", false), new("Público", false)];
+
+        Assert.Equal("Atenção: firewall desligado em Privado e Público",
+            Summaries.Security(new SecurityReport([Bom], fw)));
+    }
+
+    [Fact]
+    public void Security_junta_os_problemas_e_avisa_o_que_nao_conseguiu_ler()
+    {
+        FirewallProfile[] fw = [new("Público", false)];
+
+        Assert.Equal("Atenção: antivírus desligado · firewall desligado em Público",
+            Summaries.Security(new SecurityReport([new("AV", false, true)], fw)));
+        Assert.Equal("Atenção: antivírus não pôde ser lido · firewall não pôde ser lido",
+            Summaries.Security(new SecurityReport(null, null)));
+    }
+}
