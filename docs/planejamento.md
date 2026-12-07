@@ -67,7 +67,7 @@ Licenças verificadas nas páginas dos repositórios; o código-fonte deles não
 - **Método:** `CLAUDE.md` com os comandos de compilar e testar; Superpowers conduz o processo.
 - **Forma de trabalho:** o Claude escreve o código e explica cada parte.
 
-**Metas de velocidade:** abrir em menos de 1,5 s; menos de 150 MB de memória com o painel aberto; CPU perto de zero quando minimizado; a tela nunca trava. As três primeiras foram *verificadas* no protótipo, numa janela quase vazia e em uma só máquina (0,51 s, 35 MB privados, 0,07% de um núcleo); precisam ser medidas de novo com o painel de verdade. "A tela nunca trava" continua *hipótese*.
+**Metas de velocidade:** abrir em menos de 1,5 s; menos de 150 MB de memória com o painel aberto; CPU perto de zero quando minimizado; a tela nunca trava. As três primeiras foram *verificadas* no protótipo, numa janela quase vazia e em uma só máquina (0,51 s, 35 MB privados, 0,07% de um núcleo); foram medidas de novo na 1.0 em 07/12/2026 (`docs/medicoes-1.0.md`): 0,55 s, 49 MB privados e 0,03% de um núcleo. Pela medida de memória mais rigorosa (154 MB, contando DLLs compartilhadas) a meta de 150 MB foi estourada em 4 MB: falta o Júlio decidir qual medida vale. "A tela nunca trava" continua *hipótese*.
 
 ## 7. Arquitetura
 
@@ -126,7 +126,9 @@ A máquina virtual não serve para FPS, Modo de Jogo, energia de notebook nem fl
 - ~~Se dá para listar atualizações do Windows sem administrador.~~ *Verificado* em 07/12/2026: dá, pela interface `Microsoft.Update.Session` (14 s nesta máquina).
 - ~~A licença dos ícones Fluent UI System Icons.~~ Não se aplica: o app usa a fonte de ícones que já vem no Windows 11 (Segoe Fluent Icons) e não a distribui.
 - Se a licença do Windows App SDK (própria da Microsoft, lida no pacote) continua compatível caso o TuneBox reaproveite código GPL de outros projetos. Hoje não reaproveita nenhum; ver `THIRD-PARTY.md`.
-- Quanto os três fundos novos (Retrô neon, Fase em pixel, Painel de jogo) custam de processador e vídeo.
+- ~~Quanto os três fundos novos (Retrô neon, Fase em pixel, Painel de jogo) custam de processador e vídeo.~~ *Verificado* em 07/12/2026: cada um dos cinco fundos custa perto de 1% da CPU total desta máquina e para sem foco (`docs/medicoes-1.0.md`). Qual é o mais leve não dá para dizer: uma amostra só por fundo.
+- Qual medida de memória vale para a meta de 150 MB: a do Gerenciador de Tarefas (49 MB, cumprida) ou a que conta DLLs compartilhadas (154 MB, estourada em 4 MB).
+- Quanta memória o app usa com cada ferramenta aberta. Só a tela inicial foi medida.
 - Se o tempo de boot dá para medir sem administrador. *Verificado* em 07/12/2026 que o registro de eventos de desempenho do boot não abre para usuário comum; a medição de boot ficou fora da 1.0.
 - Registro de marca e domínio do nome TuneBox; existem apps de áudio com esse nome.
 - Os critérios da SignPath para projetos abertos.
@@ -145,17 +147,18 @@ Atualizado em 07/12/2026. O Júlio delegou as decisões de desenho até a 1.0.
 
 | Entrega | Código e testes | Conferido neste PC | Falta |
 |---|---|---|---|
-| 0.1 Olhar | Pronto | Telas, teclado, dois fundos, preferência gravada | Medir de novo com `scripts/medir.ps1` (PC parado por uns 7 min) |
+| 0.1 Olhar | Pronto | Telas, teclado, dois fundos, preferência gravada | Nada: medido em 07/12/2026 (`docs/medicoes-1.0.md`) |
 | 0.2 Limpar | Pronto | Telas com dados reais só de leitura; confirmação cancelada não muda nada | Executar limpeza, liga/desliga, desfazer e UAC na máquina virtual |
 | 0.3 Atualizar | Pronto | "Procurar" achou os mesmos 14 apps do `winget upgrade` e a mesma pendência do Windows Update | Atualizar um app de verdade na máquina virtual |
-| 1.0 Ajustar e reparar | Pronto (209 testes no total) | Perfis mostra o estado real e a prévia; as confirmações de Perfis e Reparo abrem e, canceladas, não mudam nada; os cinco fundos aparecem | Aplicar e desfazer um perfil, criar ponto de restauração e rodar DISM, sfc e chkdsk na máquina virtual; medir os três fundos novos |
+| 1.0 Ajustar e reparar | Pronto (209 testes no total) | Perfis mostra o estado real e a prévia; as confirmações de Perfis e Reparo abrem e, canceladas, não mudam nada; os cinco fundos aparecem, foram medidos e param sem foco | Aplicar e desfazer um perfil, criar ponto de restauração e rodar DISM, sfc e chkdsk na máquina virtual |
 
 Desenho de cada entrega em `docs/superpowers/specs/`. Nenhuma ação que altera o sistema foi
 executada no PC do Júlio: só nos testes automáticos, em pastas e chaves de teste.
 
 **O que falta para a 1.0 valer como pronta** (critérios da seção 5), em ordem:
 
-1. Medir com o PC parado: `scripts\medir.ps1` (uns 7 minutos), uma vez para cada fundo novo.
+1. ~~Medir com o PC parado.~~ Feito em 07/12/2026 (`docs/medicoes-1.0.md`). Sobrou uma decisão
+   do Júlio: qual medida de memória vale para a meta de 150 MB.
 2. Criar a máquina virtual do Windows 11 no Hyper-V e, nela, executar de verdade: cada limpeza;
    ligar, desligar e desfazer um programa da inicialização; atualizar um aplicativo; aplicar e
    desfazer cada perfil; criar o ponto de restauração; rodar DISM, sfc e chkdsk; recusar o

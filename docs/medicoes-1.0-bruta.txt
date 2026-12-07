@@ -1,0 +1,218 @@
+Medicao da 1.0 em 07/12/2026, 20:30 a 20:43, commit 283d416, scripts\medir.ps1.
+Hiperespaco: parametros padrao. Os outros fundos: -Aberturas 1 -Amostras 1.
+
+######## Hiperespaco (rodada completa) ########
+== MAQUINA ==
+AMD Ryzen 5 3600 6-Core Processor              
+NVIDIA GeForce GTX 1650 SUPER | 1920x1080 @ 239 Hz
+Nucleos logicos: 12 | Windows 10.0.26300.0 | Animacoes do Windows ligadas: True
+== ABERTURA (10 vezes) e memoria 5 s depois ==
+
+ N VisivelMs PrimeiroQuadroMs PrivadaMB TotalMB ReservadaMB
+ - --------- ---------------- --------- ------- -----------
+ 1       792              755      49.7   154.8       105.1
+ 2       484              584      49.6   154.5       104.9
+ 3       486              572      49.4   154.3       104.6
+ 4       464              554      49.3   154.2       105.4
+ 5       473              554      49.3   154.2       104.1
+ 6       469              537        49   153.9       104.4
+ 7       469              540      49.3   154.2       103.9
+ 8       469              535      49.6   154.4       105.5
+ 9       468              527      49.4   154.3       105.3
+10       473              556      49.1     154       105.5
+
+
+
+VisivelMs         min   464.0  mediana   471.0  media   504.7  max   792.0
+PrimeiroQuadroMs  min   527.0  mediana   554.0  media   571.4  max   755.0
+PrivadaMB         min    49.0  mediana    49.4  media    49.4  max    49.7
+TotalMB           min   153.9  mediana   154.3  media   154.3  max   154.8
+ReservadaMB       min   103.9  mediana   105.0  media   104.9  max   105.5
+== CPU e GPU (3 amostras de 30 s por estado) ==
+Fundo ligado, em foco: imagem mudando = True
+Memoria apos as amostras com fundo ligado: @{PrivadaMB=49.3; TotalMB=154.7; ReservadaMB=104.1}
+Visivel sem foco: imagem mudando = False
+Memoria minimizado: @{PrivadaMB=48.9; TotalMB=154.7; ReservadaMB=104.2}
+
+Estado                            Valida CpuAppPct CpuDwmPct GpuAppPct GpuDwmPct
+------                            ------ --------- --------- --------- ---------
+fundo ligado (em foco)              True      6.41      6.54         0         0
+fundo ligado (em foco)              True      5.91      6.29         0         0
+fundo ligado (em foco)              True      6.42      6.51         0         0
+visivel, sem foco (fundo pausado)   True      0.05       0.1         0         0
+visivel, sem foco (fundo pausado)   True      0.35         0         0         0
+visivel, sem foco (fundo pausado)   True      0.35         0         0         0
+minimizado                          True      0.05       0.1         0         0
+minimizado                          True         0      0.05         0         0
+minimizado                          True      0.05      0.15         0         0
+
+
+
+-- registro do app --
+20:31:36.007 fundo: Running
+20:31:36.033 fundo: Frozen
+20:31:36.034 pulso: ligado
+20:31:36.088 primeiro quadro: 499 ms
+20:31:37.038 fundo: Running
+20:33:12.832 fundo: Frozen
+20:34:49.211 pulso: parado
+
+######## Particulas ########
+== MAQUINA ==
+AMD Ryzen 5 3600 6-Core Processor              
+NVIDIA GeForce GTX 1650 SUPER | 1920x1080 @ 239 Hz
+Nucleos logicos: 12 | Windows 10.0.26300.0 | Animacoes do Windows ligadas: True
+== ABERTURA (1 vezes) e memoria 5 s depois ==
+
+N VisivelMs PrimeiroQuadroMs PrivadaMB TotalMB ReservadaMB
+- --------- ---------------- --------- ------- -----------
+1       561              523      48.5   153.3       103.3
+
+
+
+VisivelMs         min   561.0  mediana   561.0  media   561.0  max   561.0
+PrimeiroQuadroMs  min   523.0  mediana   523.0  media   523.0  max   523.0
+PrivadaMB         min    48.5  mediana    48.5  media    48.5  max    48.5
+TotalMB           min   153.3  mediana   153.3  media   153.3  max   153.3
+ReservadaMB       min   103.3  mediana   103.3  media   103.3  max   103.3
+== CPU e GPU (1 amostras de 30 s por estado) ==
+Fundo ligado, em foco: imagem mudando = True
+Memoria apos as amostras com fundo ligado: @{PrivadaMB=48.9; TotalMB=154.4; ReservadaMB=104.3}
+Visivel sem foco: imagem mudando = False
+Memoria minimizado: @{PrivadaMB=48.4; TotalMB=154.1; ReservadaMB=104.5}
+
+Estado                            Valida CpuAppPct CpuDwmPct GpuAppPct GpuDwmPct
+------                            ------ --------- --------- --------- ---------
+fundo ligado (em foco)              True      4.34      5.75         0         0
+visivel, sem foco (fundo pausado)   True      0.35      0.05         0         0
+minimizado                          True       0.1         0         0         0
+
+
+
+-- registro do app --
+20:36:34.695 fundo: Running
+20:36:34.722 pulso: ligado
+20:36:34.796 primeiro quadro: 543 ms
+20:37:09.284 fundo: Frozen
+20:37:43.580 pulso: parado
+
+######## Retro neon ########
+== MAQUINA ==
+AMD Ryzen 5 3600 6-Core Processor              
+NVIDIA GeForce GTX 1650 SUPER | 1920x1080 @ 239 Hz
+Nucleos logicos: 12 | Windows 10.0.26300.0 | Animacoes do Windows ligadas: True
+== ABERTURA (1 vezes) e memoria 5 s depois ==
+
+N VisivelMs PrimeiroQuadroMs PrivadaMB TotalMB ReservadaMB
+- --------- ---------------- --------- ------- -----------
+1       520              512        49   154.3       104.9
+
+
+
+VisivelMs         min   520.0  mediana   520.0  media   520.0  max   520.0
+PrimeiroQuadroMs  min   512.0  mediana   512.0  media   512.0  max   512.0
+PrivadaMB         min    49.0  mediana    49.0  media    49.0  max    49.0
+TotalMB           min   154.3  mediana   154.3  media   154.3  max   154.3
+ReservadaMB       min   104.9  mediana   104.9  media   104.9  max   104.9
+== CPU e GPU (1 amostras de 30 s por estado) ==
+Fundo ligado, em foco: imagem mudando = False
+Memoria apos as amostras com fundo ligado: @{PrivadaMB=48.7; TotalMB=154.6; ReservadaMB=104.4}
+Visivel sem foco: imagem mudando = False
+Memoria minimizado: @{PrivadaMB=48.2; TotalMB=154.4; ReservadaMB=104.6}
+
+Estado                            Valida CpuAppPct CpuDwmPct GpuAppPct GpuDwmPct
+------                            ------ --------- --------- --------- ---------
+fundo ligado (em foco)              True      3.23      5.89         0         0
+visivel, sem foco (fundo pausado)   True      1.72       0.3         0         0
+minimizado                          True      0.25       0.1         0         0
+
+
+
+-- registro do app --
+20:38:26.960 fundo: Running
+20:38:26.991 pulso: ligado
+20:38:27.049 primeiro quadro: 524 ms
+20:39:01.578 fundo: Frozen
+20:39:35.908 pulso: parado
+
+######## Fase em pixel ########
+== MAQUINA ==
+AMD Ryzen 5 3600 6-Core Processor              
+NVIDIA GeForce GTX 1650 SUPER | 1920x1080 @ 239 Hz
+Nucleos logicos: 12 | Windows 10.0.26300.0 | Animacoes do Windows ligadas: True
+== ABERTURA (1 vezes) e memoria 5 s depois ==
+
+N VisivelMs PrimeiroQuadroMs PrivadaMB TotalMB ReservadaMB
+- --------- ---------------- --------- ------- -----------
+1       532              538      50.5   155.4       105.6
+
+
+
+VisivelMs         min   532.0  mediana   532.0  media   532.0  max   532.0
+PrimeiroQuadroMs  min   538.0  mediana   538.0  media   538.0  max   538.0
+PrivadaMB         min    50.5  mediana    50.5  media    50.5  max    50.5
+TotalMB           min   155.4  mediana   155.4  media   155.4  max   155.4
+ReservadaMB       min   105.6  mediana   105.6  media   105.6  max   105.6
+== CPU e GPU (1 amostras de 30 s por estado) ==
+Fundo ligado, em foco: imagem mudando = True
+Memoria apos as amostras com fundo ligado: @{PrivadaMB=50.3; TotalMB=155.9; ReservadaMB=104.7}
+Visivel sem foco: imagem mudando = False
+Memoria minimizado: @{PrivadaMB=49.9; TotalMB=155.7; ReservadaMB=104.9}
+
+Estado                            Valida CpuAppPct CpuDwmPct GpuAppPct GpuDwmPct
+------                            ------ --------- --------- --------- ---------
+fundo ligado (em foco)              True      7.62      6.85         0         0
+visivel, sem foco (fundo pausado)   True      0.35      0.05         0         0
+minimizado                          True      0.15      0.15         0         0
+
+
+
+-- registro do app --
+20:40:19.299 fundo: Running
+20:40:19.328 pulso: ligado
+20:40:19.390 primeiro quadro: 519 ms
+20:40:53.897 fundo: Frozen
+20:41:28.207 pulso: parado
+
+######## Painel de jogo ########
+== MAQUINA ==
+AMD Ryzen 5 3600 6-Core Processor              
+NVIDIA GeForce GTX 1650 SUPER | 1920x1080 @ 239 Hz
+Nucleos logicos: 12 | Windows 10.0.26300.0 | Animacoes do Windows ligadas: True
+== ABERTURA (1 vezes) e memoria 5 s depois ==
+
+N VisivelMs PrimeiroQuadroMs PrivadaMB TotalMB ReservadaMB
+- --------- ---------------- --------- ------- -----------
+1       518              518      49.3   154.6       106.1
+
+
+
+VisivelMs         min   518.0  mediana   518.0  media   518.0  max   518.0
+PrimeiroQuadroMs  min   518.0  mediana   518.0  media   518.0  max   518.0
+PrivadaMB         min    49.3  mediana    49.3  media    49.3  max    49.3
+TotalMB           min   154.6  mediana   154.6  media   154.6  max   154.6
+ReservadaMB       min   106.1  mediana   106.1  media   106.1  max   106.1
+== CPU e GPU (1 amostras de 30 s por estado) ==
+Fundo ligado, em foco: imagem mudando = True
+Memoria apos as amostras com fundo ligado: @{PrivadaMB=49.9; TotalMB=155.9; ReservadaMB=105.9}
+Visivel sem foco: imagem mudando = False
+Memoria minimizado: @{PrivadaMB=49.4; TotalMB=155.6; ReservadaMB=106}
+
+Estado                            Valida CpuAppPct CpuDwmPct GpuAppPct GpuDwmPct
+------                            ------ --------- --------- --------- ---------
+fundo ligado (em foco)              True      6.92      6.35         0         0
+visivel, sem foco (fundo pausado)   True      0.71      1.16         0         0
+minimizado                          True         0      0.15         0         0
+
+
+
+-- registro do app --
+20:42:11.531 fundo: Running
+20:42:11.559 pulso: ligado
+20:42:11.613 primeiro quadro: 552 ms
+20:42:46.092 fundo: Frozen
+20:43:20.355 pulso: parado
+
+######## Retro neon: conferencia da metade de baixo da janela ########
+Em foco:  pixels que mudaram = 2928
+Sem foco: pixels que mudaram = 0
