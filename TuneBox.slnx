@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TuneBox.App/TuneBox.App.csproj" />
+    <Project Path="src/TuneBox.Core/TuneBox.Core.csproj" />
+    <Project Path="src/TuneBox.Helper/TuneBox.Helper.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TuneBox.Tests/TuneBox.Tests.csproj" />
+  </Folder>
+</Solution>

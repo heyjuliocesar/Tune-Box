@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- WinExe = programa de janela (sem console preto atrás). -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RootNamespace>TuneBox.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- Liga o WinUI 3. -->
+    <UseWinUI>true</UseWinUI>
+    <!-- "None" = app comum, sem pacote MSIX: roda direto do .exe (combina com o .zip portátil do plano). -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <!-- Leva as DLLs do Windows App SDK junto com o app, para o usuário não precisar instalar nada à parte. -->
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TuneBox.Core\TuneBox.Core.csproj" />
+    <!-- Referenciar o ajudante faz o TuneBox.Helper.exe ser copiado para a mesma pasta do app. -->
+    <ProjectReference Include="..\TuneBox.Helper\TuneBox.Helper.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+  </ItemGroup>
+
+</Project>

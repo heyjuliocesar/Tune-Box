@@ -1,0 +1,137 @@
+# TuneBox: plano do projeto
+
+Planejamento fechado em 07/12/2026, em oito etapas aprovadas pelo Júlio.
+Frase da marca: "Uma vida extra para o seu PC".
+
+**Como ler:** o que está marcado como *hipótese* veio de conhecimento geral e ainda não foi testado. O que está marcado como *verificado* foi lido na fonte.
+
+## 1. Visão
+
+- **O que é:** um app para Windows que reúne ferramentas de manutenção em um launcher com cara de console de videogame.
+- **Público:** primeiro o próprio Júlio; depois qualquer usuário, inclusive quem não entende de PC.
+- **Oferta:** tudo em um lugar, explicado em palavras comuns, grátis e open source.
+- **Estratégia:** diferenciar pela oferta, não pelo produto, reunindo funções das referências.
+- **Não é objetivo:** prometer FPS, ter base própria de drivers, desligar proteções.
+
+## 2. Regras obrigatórias
+
+1. Toda alteração mostra antes o que vai fazer, o risco e como desfazer.
+2. Ponto de restauração e backup das chaves de registro tocadas antes de mudanças no sistema.
+3. Nenhuma proteção de segurança é desligada.
+4. Administrador só quando a ação exige.
+5. Nenhuma promessa de ganho sem medição antes e depois.
+6. Drivers só do Windows Update e do fabricante.
+7. Respeitar licenças; nada de código, ícones ou identidade visual de software proprietário.
+8. Separar fato verificado de hipótese.
+
+## 3. Referências e licenças
+
+| Projeto | Licença | Uso |
+|---|---|---|
+| winutil | MIT | Código pode ser reaproveitado com o aviso de autoria |
+| winscript, RepairKit, Optimizer, Sparkle, optimizerDuck | GPL-3.0 | Código pode ser reaproveitado porque o TuneBox é GPL-3.0 |
+| Microsoft PC Manager, Driver Booster | Proprietária | Só referência de funções |
+| Interface do PlayStation 5 | Proprietária | Só o padrão geral (fileira, zoom); nada de logo, sons, fontes ou artes |
+
+Licenças verificadas nas páginas dos repositórios; o código-fonte deles não foi lido.
+
+## 4. Inventário
+
+**Versão 1 (P1):** painel de RAM, CPU e disco; saúde do disco; status de antivírus e firewall (só leitura); medição de boot e RAM; limpeza de temporários, lixeira e caches; programas da inicialização; efeitos visuais; plano de energia; Modo de Jogo; `sfc`, `DISM` e `chkdsk`; atualizar apps com winget; listar atualizações do Windows.
+
+**Depois (P2):** drivers; instalar atualizações do Windows; perfil personalizado; processos; análise de espaço e desinstalação; tarefas agendadas; remover apps pré-instalados; privacidade e telemetria; recursos de IA; medir FPS; avisos e notificações.
+
+**Talvez (P3):** reparos de som, rede e impressora; DNS e hosts; instalar apps; preferências; hibernação e inicialização rápida; benchmark; temperaturas.
+
+**Cortado:** boost de memória; desativar SysMain e serviços em massa; limpeza de registro; mexer no Defender; remover Edge ou Microsoft Store; DLLs de jogos; ajustes de GPU pelo registro; prioridade de processos e latência de teclado; limpar o Prefetch; desativar a indexação. Motivos: placebo, risco ou conflito com as regras (*hipótese*, a confirmar com medição quando fizer sentido).
+
+## 5. Entregas
+
+| Versão | Conteúdo | Altera o PC? |
+|---|---|---|
+| 0.1 Olhar | Launcher, dois fundos, painel só de leitura | Não |
+| 0.2 Limpar | Limpeza, inicialização, histórico e desfazer | Sim |
+| 0.3 Atualizar | winget e lista do Windows Update | Só os apps escolhidos |
+| 1.0 Ajustar e reparar | Quatro perfis, reparo, os cinco fundos | Sim |
+
+**Perfis:** FPS máximo, FPS com um pouco de animação, Dia a dia e Visual completo. Cada um combina animações, plano de energia e Modo de Jogo.
+
+**Alcance da versão 1:** Windows 11, em português.
+
+**A 1.0 está pronta quando:** toda mudança tem prévia; tudo o que é reversível foi desfeito com sucesso em máquina virtual; o que não tem volta avisa e pede confirmação; o app abre sem administrador; o Júlio usou por uma semana sem problema.
+
+## 6. Tecnologia
+
+- **Linguagem:** C# com .NET.
+- **Interface:** WinUI 3. Decidido em 07/12/2026, depois do protótipo (`docs/prototipo.md`); o plano B (WPF) foi descartado sem ser construído.
+- **Método:** `CLAUDE.md` com os comandos de compilar e testar; Superpowers conduz o processo.
+- **Forma de trabalho:** o Claude escreve o código e explica cada parte.
+
+**Metas de velocidade:** abrir em menos de 1,5 s; menos de 150 MB de memória com o painel aberto; CPU perto de zero quando minimizado; a tela nunca trava. As três primeiras foram *verificadas* no protótipo, numa janela quase vazia e em uma só máquina (0,51 s, 35 MB privados, 0,07% de um núcleo); precisam ser medidas de novo com o painel de verdade. "A tela nunca trava" continua *hipótese*.
+
+## 7. Arquitetura
+
+| Módulo | Função | Roda como |
+|---|---|---|
+| `TuneBox.App` | Tela | Usuário comum |
+| `TuneBox.Core` | Catálogo de ações, perfis, medições, histórico | Biblioteca |
+| `TuneBox.Helper` | Ações que exigem administrador | Administrador, sob demanda |
+| Testes | Verificam o núcleo | — |
+
+- **Regra de segurança central:** o ajudante só aceita identificadores de ações do catálogo, nunca comandos, caminhos ou chaves livres.
+- **Ficha de cada ação:** nome, para que serve, o que muda, risco (seguro, atenção, avançado), selo de evidência (medido, plausível, sem ganho comprovado), se exige administrador, se é reversível, e os passos ler, aplicar, conferir e desfazer.
+- **Perfis:** arquivos JSON com ações do catálogo e o valor desejado.
+- **Histórico:** o valor anterior é gravado antes de aplicar; desfazer por item ou por lote. O histórico das ações de administrador fica em pasta que só administrador altera.
+- **Ferramentas do Windows:** chamadas pelo caminho completo do sistema.
+
+## 8. Design
+
+- **Launcher em estilo console:** fileira horizontal de ferramentas, com a que está em foco maior.
+- **Ficar parado** em uma ferramenta mostra cartões com o que ela faz, o risco e a situação.
+- **Abrir:** o cartão cresce até tomar a tela e a ferramenta aparece, em cerca de meio segundo. Nunca uma tela de carregamento falsa.
+- **Fundos animados**, escolhidos por um ícone discreto no canto: Hiperespaço (padrão), Partículas, Retrô neon, Fase em pixel e Painel de jogo. A 0.1 traz os dois primeiros.
+- **O fundo** pausa sem foco ou minimizado, desliga na bateria e com animações reduzidas, e pode ser desligado nas configurações.
+- **Histórico e Configurações** ficam sempre visíveis no launcher.
+- **Padrão de toda função:** cartão, confirmação, progresso com cancelar, resultado.
+- **Acessibilidade:** teclado em tudo, nomes para o leitor de tela, contraste 4,5 para 1, alto contraste, texto ampliado, nada depende só da cor.
+- **Tom:** um amigo que entende de PC.
+- **Em aberto:** paleta de cores final e o ícone do app.
+
+## 9. Testes e segurança
+
+1. **Testes automáticos** da lógica, sobre um Windows simulado.
+2. **Máquina virtual** no Hyper-V, voltando ao ponto salvo após cada rodada.
+3. **PC real**, só depois dos dois primeiros.
+
+**Roteiro de cada ação que altera o sistema:** anotar o estado; aplicar e conferir; desfazer e conferir que voltou exatamente; repetir interrompendo no meio; repetir negando o administrador.
+
+**Segurança:** o ajudante recusa pedidos fora do catálogo; a limpeza não segue atalhos de pasta; o app não envia dados para fora; nenhuma ação desliga antivírus, firewall ou atualizações.
+
+A máquina virtual não serve para FPS, Modo de Jogo, energia de notebook nem fluidez das animações.
+
+## 10. GitHub e portfólio
+
+- **Repositório:** `tunebox`, público, criado quando o Júlio pedir.
+- **Licença:** GPL-3.0, com `THIRD-PARTY.md` para créditos.
+- **README:** em português, com resumo em inglês.
+- **Releases:** `.zip` portátil com SHA-256, uma por entrega.
+- **SmartScreen:** o aviso aparece no começo; avaliar depois a assinatura gratuita da SignPath.
+
+## 11. O que ainda não foi verificado
+
+- A fluidez do WinUI 3 em números (quadros por segundo) e a abertura a frio, logo depois de ligar o PC. A abertura normal já foi verificada no protótipo.
+- O comportamento em outras máquinas: notebook, vídeo integrado, monitor de 60 Hz.
+- Se a interface de programação do winget funciona como esperado.
+- O limite do Windows para criar pontos de restauração.
+- Se dá para listar atualizações do Windows sem administrador.
+- A licença dos ícones Fluent UI System Icons.
+- Registro de marca e domínio do nome TuneBox; existem apps de áudio com esse nome.
+- Os critérios da SignPath para projetos abertos.
+
+## 12. Primeiro passo
+
+Um protótipo pequeno: uma janela que abre, mostra o uso de RAM, roda o fundo Hiperespaço e pede administrador para uma ação de teste que não altera nada. Ele decide entre WinUI 3 e WPF.
+
+Antes: instalar o SDK do .NET, com autorização do Júlio.
+
+**Feito em 07/12/2026.** Resultado em `docs/prototipo.md`. O próximo passo é a entrega 0.1 Olhar.
