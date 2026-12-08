@@ -25,7 +25,7 @@ public static class History
     public static string UserPath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TuneBox", "history.jsonl");
 
-    // Ações feitas pelo ajudante, como administrador. Fica em C:\ProgramData\TuneBox.
+    // Ações de administrador (até a 1.4, feitas pelo ajudante). Fica em C:\ProgramData\TuneBox.
     public static string MachinePath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "TuneBox", "history.jsonl");
 
@@ -63,14 +63,14 @@ public static class History
     public static bool IsUndone(IReadOnlyList<HistoryEntry> all, HistoryEntry entry) =>
         all.Any(e => e.Undoes == entry.Id);
 
-    // Tranca a pasta do histórico do ajudante: administradores e o sistema mandam, os demais só leem.
+    // Tranca a pasta do histórico das ações de administrador: administradores e o sistema mandam, os demais só leem.
     // Sem isso, qualquer programa poderia criar ou trocar o arquivo, porque o Windows deixa
     // usuários comuns criarem coisas dentro de C:\ProgramData.
     public static void ProtectFolder(string folder)
     {
         var dir = new DirectoryInfo(folder);
         dir.Create();
-        // Se alguém plantou um atalho de pasta com esse nome, o ajudante não escreve através dele.
+        // Se alguém plantou um atalho de pasta com esse nome, o app não escreve através dele.
         if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint))
             throw new IOException("A pasta do histórico é um atalho de pasta; o TuneBox não escreve nela.");
 

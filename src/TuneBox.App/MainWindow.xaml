@@ -82,7 +82,7 @@
                             </Ellipse>
                         </Canvas>
                     </Viewbox>
-                    <TextBlock Text="TuneBox" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
+                    <TextBlock x:Name="TitleText" Text="TuneBox" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
                                AutomationProperties.HeadingLevel="Level1" />
                 </StackPanel>
             </Grid>

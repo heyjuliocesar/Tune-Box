@@ -16,7 +16,7 @@ public sealed partial class UpdatesView : UserControl
     private readonly Job _job = Jobs.AppUpgrade;
     private bool _searching; // a busca no winget é só leitura e pertence a esta tela
 
-    // A instalação das atualizações do Windows, feita pelo ajudante. Também mora fora da tela.
+    // A instalação das atualizações do Windows, feita por uma ação de administrador. Também mora fora da tela.
     private readonly Job _windowsJob = Jobs.WindowsUpdate;
     private bool _windowsSearching;
     private int _installable;                                    // quantas a última busca achou para instalar
@@ -231,26 +231,14 @@ public sealed partial class UpdatesView : UserControl
             return;
 
         // TryBegin é quem garante "uma instalação por vez".
-        if (!_windowsJob.TryBegin(WindowsUpdates.ActionId, "Esperando a permissão de administrador...", DateTime.UtcNow))
+        if (!_windowsJob.TryBegin(WindowsUpdates.ActionId, "Começando...", DateTime.UtcNow))
             return;
 
-        string result;
-        try
-        {
-            int? code = await HelperLauncher.RunAsync(WindowsUpdates.ActionId);
-            if (code is null)
-                result = "Você não autorizou o administrador. Nada foi instalado.";
-            else if (code != HelperExit.Done)
-                result = "O ajudante não conseguiu falar com o Windows Update.";
-            else
-                // O ajudante devolve só um código; o resumo ele grava no histórico da máquina.
-                result = History.Read(History.MachinePath).FirstOrDefault(h => h.ActionId == WindowsUpdates.ActionId)?.Detail
-                         ?? "Concluído.";
-        }
-        catch (Exception ex) when (ex is Win32Exception or IOException)
-        {
-            result = "Não foi possível iniciar o ajudante: " + ex.Message;
-        }
+        AdminResult admin = await App.RunAdminAsync(WindowsUpdates.ActionId);
+        string result = admin.Code == AdminCode.Done
+            // A ação devolve só um código; o resumo ela grava no histórico da máquina.
+            ? History.Read(History.MachinePath).FirstOrDefault(h => h.ActionId == WindowsUpdates.ActionId)?.Detail ?? "Concluído."
+            : "Não foi possível instalar: " + (admin.Error ?? "motivo desconhecido");
         // Roda mesmo que o usuário tenha saído da tela: o resultado fica na ficha.
         _installable = 0; // a lista mostrada ficou velha: é preciso procurar de novo
         _windowsJob.End(result);
@@ -274,7 +262,7 @@ public sealed partial class UpdatesView : UserControl
         WindowsInstall.Content = _installable == 1 ? "Instalar 1 atualização" : $"Instalar {_installable} atualizações";
     }
 
-    // Enquanto instala: tempo decorrido e a última linha que o ajudante escreveu no relatório.
+    // Enquanto instala: tempo decorrido e a última linha escrita no relatório.
     // Um arquivo mais antigo que o começo é de uma instalação anterior e não vale.
     private void ShowWindowsProgress()
     {
@@ -285,14 +273,14 @@ public sealed partial class UpdatesView : UserControl
             string path = WindowsUpdates.LogPath;
             if (File.Exists(path) && File.GetLastWriteTimeUtc(path) >= _windowsJob.StartedUtc)
             {
-                // FileShare.ReadWrite: o ajudante continua escrevendo no arquivo enquanto lemos.
+                // FileShare.ReadWrite: a instalação continua escrevendo no arquivo enquanto lemos.
                 using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
                 using var reader = new StreamReader(file);
                 last = Repair.LastLine(reader.ReadToEnd());
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        if (last.Length == 0) return; // o ajudante ainda não começou (o Windows está pedindo a permissão)
+        if (last.Length == 0) return; // a instalação ainda não começou
 
         TimeSpan elapsed = DateTime.UtcNow - _windowsJob.StartedUtc;
         _windowsJob.Report($"Instalando há {(int)elapsed.TotalMinutes} min {elapsed.Seconds} s. {last} Não feche o TuneBox.");

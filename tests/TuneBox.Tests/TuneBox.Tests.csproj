@@ -15,9 +15,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TuneBox.Core\TuneBox.Core.csproj" />
-    <!-- Referenciar o ajudante copia o TuneBox.Helper.exe para a pasta dos testes,
-         o que permite testá-lo como processo de verdade. -->
-    <ProjectReference Include="..\..\src\TuneBox.Helper\TuneBox.Helper.csproj" />
   </ItemGroup>
 
   <ItemGroup>

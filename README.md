@@ -62,10 +62,12 @@ quando se escolhe "Movimento reduzido" nas Configurações, e somem na bateria e
 
 ## Como a segurança funciona
 
-- O app roda como usuário comum. Só um programa pequeno, o **ajudante**, pede administrador, e
-  só na hora em que uma ação exige.
-- O ajudante aceita apenas o **nome de uma ação de uma lista fixa** (o catálogo). Ele recusa
-  comandos, caminhos de arquivo e chaves de registro. Os testes em `HelperTests` provam a recusa.
+- Desde a 1.5 o app **pede administrador ao abrir** (decisão do autor): o Windows mostra o pedido
+  uma vez, e não a cada ação. Se você recusar, ele abre mesmo assim, sem as ações que exigem
+  administrador. Se a conta de administrador usada for outra, o app avisa.
+- O que roda como administrador é apenas o **nome de uma ação de uma lista fixa** (o catálogo).
+  Comandos, caminhos de arquivo e chaves de registro são recusados. Os testes em `AdminTests`
+  provam a recusa.
 - Toda alteração passa por uma confirmação (o que acontece, risco, como desfazer) e vai para o
   histórico. O que tem volta grava o valor anterior **antes** de mudar.
 - As ferramentas do Windows são chamadas pelo caminho completo dentro da pasta do sistema.
@@ -93,7 +95,6 @@ dotnet run --project src/TuneBox.App -c Release
 
 - `src/TuneBox.App`: a tela (WinUI 3).
 - `src/TuneBox.Core`: o catálogo de ações e as leituras do sistema, sem tela.
-- `src/TuneBox.Helper`: o ajudante que roda como administrador.
 - `tests/TuneBox.Tests`: os testes (xUnit).
 - `scripts`: medição e conferência das telas (pelo teclado, ou sem tomar o foco de quem usa o PC).
 - `docs`: o plano, as medições do protótipo e o desenho de cada entrega.

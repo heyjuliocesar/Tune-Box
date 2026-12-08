@@ -18,7 +18,7 @@ $nomes = 'Meu PC', 'Limpeza', 'Perfis', "Manuten${cedilha}${aTil}o"
 $exe = Join-Path $PSScriptRoot '..\src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\TuneBox.App.exe'
 $anterior = [Win32]::GetForegroundWindow()
 $ponteiro = New-Object Win32+POINT; [Win32]::GetCursorPos([ref]$ponteiro) | Out-Null
-$p = Start-Process $exe -PassThru
+$p = Start-Process $exe -ArgumentList '--sem-admin' -PassThru
 Start-Sleep -Seconds 3
 $p.Refresh(); $h = $p.MainWindowHandle
 

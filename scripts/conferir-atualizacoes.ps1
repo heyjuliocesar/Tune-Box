@@ -9,7 +9,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $exe = Join-Path $PSScriptRoot '..\src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\TuneBox.App.exe'
 New-Item -ItemType Directory -Force $Pasta | Out-Null
 $anterior = [Win32]::GetForegroundWindow()
-$p = Start-Process $exe -PassThru
+$p = Start-Process $exe -ArgumentList '--sem-admin' -PassThru
 Start-Sleep -Seconds 3
 $p.Refresh(); $h = $p.MainWindowHandle
 

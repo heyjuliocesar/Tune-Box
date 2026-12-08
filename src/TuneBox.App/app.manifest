@@ -2,7 +2,7 @@
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <assemblyIdentity version="1.0.0.0" name="TuneBox.App"/>
 
-  <!-- asInvoker = a tela roda com o privilégio de quem abriu (usuário comum). Nunca pede administrador. -->
+  <!-- asInvoker = o Windows abre o app sem pedir nada; é o próprio app que se reabre como administrador (ver App.xaml.cs e Elevation, no Core). Assim --sem-admin consegue abrir sem o pedido. -->
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">

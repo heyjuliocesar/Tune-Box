@@ -9,7 +9,7 @@ namespace TuneBox.Core;
 public sealed record RepairTool(string ActionId, string Exe, string[] Arguments, bool Utf16);
 
 // Roda as ferramentas de reparo do próprio Windows e guarda o relatório de cada uma.
-// Tudo aqui é executado pelo ajudante, como administrador.
+// Tudo aqui roda como administrador, pelas ações do catálogo.
 public static class Repair
 {
     public const string Dism = "reparo.dism";
@@ -27,7 +27,7 @@ public static class Repair
 
     private static string System32(string file) => Path.Combine(Environment.SystemDirectory, file);
 
-    // Os relatórios ficam ao lado do histórico do ajudante, na pasta que só administrador altera.
+    // Os relatórios ficam ao lado do histórico das ações de administrador, na pasta que só administrador altera.
     public static string LogPath(string actionId) =>
         Path.Combine(Path.GetDirectoryName(History.MachinePath)!, "logs", actionId + ".log");
 
@@ -92,25 +92,17 @@ public static class Repair
         (exitCode == 0 ? "Terminou sem apontar erro (código 0)." : $"Terminou com o código {exitCode}: veja o relatório.")
         + (restorePoint ? " Ponto de restauração criado antes." : " Não foi possível criar o ponto de restauração.");
 
-    // O que o ajudante executa para cada ação de reparo. Devolve um código de saída do ajudante.
+    // O que roda, como administrador, para cada ação de reparo. Devolve um código (ver AdminCode).
     internal static int RunElevated(string actionId)
     {
-        try
-        {
-            RepairTool tool = Tools.Single(t => t.ActionId == actionId);
-            ActionCatalog.TryGet(actionId, out CatalogAction? action);
-            History.ProtectFolder(Path.GetDirectoryName(History.MachinePath)!);
+        RepairTool tool = Tools.Single(t => t.ActionId == actionId);
+        ActionCatalog.TryGet(actionId, out CatalogAction? action);
+        History.ProtectFolder(Path.GetDirectoryName(History.MachinePath)!);
 
-            bool restorePoint = RestorePoint.TryCreate("TuneBox: antes de " + action!.Name);
-            int code = RunTool(tool, LogPath(actionId));
-            History.Append(History.MachinePath, HistoryEntry.New(actionId, "Reparo: " + action.Name,
-                Describe(code, restorePoint)));
-            return HelperExit.Done;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException
-                                      or System.ComponentModel.Win32Exception)
-        {
-            return HelperExit.Failed;
-        }
+        bool restorePoint = RestorePoint.TryCreate("TuneBox: antes de " + action!.Name);
+        int code = RunTool(tool, LogPath(actionId));
+        History.Append(History.MachinePath, HistoryEntry.New(actionId, "Reparo: " + action.Name,
+            Describe(code, restorePoint)));
+        return AdminCode.Done;
     }
 }

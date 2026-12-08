@@ -160,7 +160,7 @@ public sealed partial class ProfilesView : UserControl
 
         if (!await Ui.ConfirmAsync(XamlRoot, $"Aplicar o perfil {name}?",
                 action!.Changes + "\n" + Preview.Text + (wantRestorePoint
-                    ? "\nAntes, o TuneBox pede ao Windows um ponto de restauração (o Windows vai pedir permissão de administrador)."
+                    ? "\nAntes, o TuneBox pede ao Windows um ponto de restauração."
                     : "")
                 // Desde a 1.5 o TuneBox não obedece mais às animações do Windows: avisa, para o
                 // usuário não estranhar o app continuar se mexendo depois do perfil.
@@ -176,12 +176,10 @@ public sealed partial class ProfilesView : UserControl
             if (wantRestorePoint)
             {
                 State.Text = "Pedindo o ponto de restauração ao Windows...";
-                int? code = await HelperLauncher.RunAsync(RestorePoint.ActionId);
-                if (code != HelperExit.Done)
+                AdminResult admin = await App.RunAdminAsync(RestorePoint.ActionId);
+                if (admin.Code != AdminCode.Done)
                 {
-                    State.Text = (code is null
-                            ? "Você não autorizou o administrador, então o ponto de restauração não foi criado."
-                            : "O Windows não criou o ponto de restauração (a proteção do sistema pode estar desligada).")
+                    State.Text = (admin.Error ?? "O Windows não criou o ponto de restauração (a proteção do sistema pode estar desligada).")
                         + " Nada foi alterado. Para aplicar sem o ponto, desmarque a opção.";
                     return;
                 }

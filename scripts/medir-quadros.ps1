@@ -14,7 +14,7 @@ if (-not $Log) {
     Remove-Item $Log -ErrorAction SilentlyContinue
     $anterior = [Win32]::GetForegroundWindow()
     $env:TUNEBOX_MEDIR = $Log
-    $p = Start-Process $Exe -PassThru
+    $p = Start-Process $Exe -ArgumentList '--sem-admin' -PassThru
     $env:TUNEBOX_MEDIR = $null
     Start-Sleep -Seconds 3
     $p.Refresh()

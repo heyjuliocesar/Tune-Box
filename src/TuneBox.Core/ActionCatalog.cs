@@ -7,13 +7,13 @@ public enum Risk { Safe, Caution, Advanced }
 public enum Evidence { Measured, Plausible, NoProvenGain }
 
 // A ficha de uma ação: tudo o que a tela mostra ANTES de alterar o PC e, para as ações de
-// administrador, o que o ajudante executa. "record" é um tipo só de dados: o C# cria o
+// administrador, o que é executado. "record" é um tipo só de dados: o C# cria o
 // construtor e as propriedades sozinho.
 //   What:     para que serve.
 //   Changes:  o que muda no PC.
 //   Undo:     como desfazer (ou o aviso de que não tem volta).
 //   Run:      função sem parâmetros que devolve um código de saída (Func<int>), parecido com um
-//             ponteiro de função em C. Só as ações de administrador têm; as outras rodam no App.
+//             ponteiro de função em C. Só as ações de administrador têm; as outras rodam nas telas.
 public sealed record CatalogAction(string Id, string Name, string What, string Changes, Risk Risk, Evidence Evidence,
     bool RequiresAdmin, bool Reversible, string Undo, Func<int>? Run = null);
 
@@ -40,10 +40,10 @@ public static class ActionCatalog
     private static readonly Dictionary<string, CatalogAction> Actions = new CatalogAction[]
     {
         new(TestIsElevated, "Verificar se está rodando como administrador",
-            "Teste interno: confirma que o ajudante consegue rodar como administrador.",
+            "Teste interno: confirma se o app está rodando como administrador.",
             "Nada. Só responde sim ou não.",
             Risk.Safe, Evidence.Measured, RequiresAdmin: true, Reversible: true, "Não há o que desfazer.",
-            () => Environment.IsPrivilegedProcess ? HelperExit.Yes : HelperExit.No),
+            () => Environment.IsPrivilegedProcess ? AdminCode.Yes : AdminCode.No),
 
         new(Cleanup.UserTemp, "Arquivos temporários",
             "Sobras que os programas deixam enquanto trabalham e esquecem de apagar.",
@@ -67,7 +67,7 @@ public static class ActionCatalog
 
         new(Cleanup.WindowsTemp, "Temporários do Windows",
             "Sobras de instalações e atualizações que ficam na pasta de temporários do próprio Windows.",
-            @"Apaga de C:\Windows\Temp o que não é mexido há mais de 24 horas. Pede permissão de administrador.",
+            @"Apaga de C:\Windows\Temp o que não é mexido há mais de 24 horas.",
             Risk.Caution, Evidence.Measured, RequiresAdmin: true, Reversible: false, NoUndo,
             () => Cleanup.RunElevated(Cleanup.WindowsTemp)),
 
@@ -79,7 +79,7 @@ public static class ActionCatalog
 
         new(UpgradeApps, "Atualizar aplicativos",
             "Instala a versão mais nova dos aplicativos que você escolher, usando o winget, o instalador de pacotes do próprio Windows.",
-            "Baixa e instala a versão nova de cada aplicativo marcado. Ao continuar, você aceita a licença de cada um deles. O Windows pode pedir permissão de administrador para alguns.",
+            "Baixa e instala a versão nova de cada aplicativo marcado. Ao continuar, você aceita a licença de cada um deles.",
             Risk.Caution, Evidence.NoProvenGain, RequiresAdmin: false, Reversible: false,
             "Não dá para voltar à versão anterior pelo TuneBox. Se precisar, reinstale a versão antiga pelo site do aplicativo."),
 
@@ -97,7 +97,7 @@ public static class ActionCatalog
 
         new(UninstallApp, "Desinstalar um aplicativo",
             "Remove do PC um aplicativo que você não usa mais, pelo winget, o instalador de pacotes do próprio Windows.",
-            "Roda o desinstalador do próprio aplicativo. O Windows pode pedir permissão de administrador. Arquivos e ajustes que o aplicativo criou podem ficar no PC.",
+            "Roda o desinstalador do próprio aplicativo. Arquivos e ajustes que o aplicativo criou podem ficar no PC.",
             Risk.Caution, Evidence.Plausible, RequiresAdmin: false, Reversible: false,
             "Não tem como desfazer pelo TuneBox. Para ter o aplicativo de volta, instale de novo; ajustes e dados dele podem não voltar."),
 
@@ -121,7 +121,7 @@ public static class ActionCatalog
 
         new(RestorePoint.ActionId, "Criar um ponto de restauração",
             "Pede ao Windows uma \"foto\" do sistema, para onde dá para voltar pela Restauração do Sistema.",
-            "Cria um ponto de restauração chamado TuneBox. Ocupa um pouco de espaço no disco do sistema. Pede permissão de administrador.",
+            "Cria um ponto de restauração chamado TuneBox. Ocupa um pouco de espaço no disco do sistema.",
             Risk.Safe, Evidence.Measured, RequiresAdmin: true, Reversible: true,
             "Pontos de restauração podem ser apagados em Proteção do Sistema, no Windows.",
             RestorePoint.RunElevated),
@@ -161,6 +161,29 @@ public static class ActionCatalog
     // "out" é um parâmetro de saída, como passar um ponteiro para a função preencher em C.
     public static bool TryGet(string id, out CatalogAction? action) => Actions.TryGetValue(id, out action);
 
+    // A porta única das ações de administrador. Recebe SÓ o identificador: o que será executado
+    // está escrito no catálogo, no código. Qualquer texto que não seja exatamente um identificador
+    // de ação de administrador é recusado sem executar nada (AdminTests prova isso).
+    //   elevated: o app está rodando como administrador? Sem isso a ação nem começa.
+    public static AdminResult RunAdmin(string id, bool elevated)
+    {
+        if (!TryGet(id, out CatalogAction? action) || !action!.RequiresAdmin || action.Run is null)
+            return new(AdminCode.Refused, "Pedido recusado: não é uma ação de administrador do catálogo.");
+        // A ação de teste só responde "sim" ou "não": pode rodar sem administrador.
+        if (!elevated && id != TestIsElevated)
+            return new(AdminCode.NeedsAdmin,
+                "O TuneBox foi aberto sem administrador. Feche e abra de novo, aceitando o pedido do Windows.");
+        return Try(action.Run);
+    }
+
+    // Roda a ação e, se ela quebrar, devolve o motivo em vez de derrubar o app. Pegar qualquer
+    // exceção aqui é de propósito: é a fronteira onde o erro vira uma frase para a tela.
+    public static AdminResult Try(Func<int> run)
+    {
+        try { return new(run(), null); }
+        catch (Exception e) { return new(AdminCode.Failed, e.Message.Trim()); }
+    }
+
     public static string Label(Risk risk) => risk switch
     {
         Risk.Safe => "Seguro",
@@ -176,16 +199,17 @@ public static class ActionCatalog
     };
 }
 
-// Códigos de saída do ajudante (o "return" do main). É por eles que o App fica sabendo o resultado.
-// Valores diferentes de 0 e 1 de propósito: se o ajudante quebrar, o código de erro do Windows
-// não será confundido com uma resposta válida.
-// ponytail: código de saída só carrega um número; os detalhes vão pelo histórico. Quando uma ação
-// precisar devolver progresso (sfc, DISM), trocar por um canal nomeado (named pipe).
-public static class HelperExit
+// O resultado de uma ação de administrador, como número. (Eram os códigos de saída do ajudante,
+// que saiu na 1.5; os valores ficaram os mesmos.)
+public static class AdminCode
 {
     public const int Yes = 10;     // a ação de teste rodou e respondeu "sim"
     public const int No = 11;      // a ação de teste rodou e respondeu "não"
     public const int Done = 20;    // a ação rodou até o fim; o resultado está no histórico
     public const int Failed = 21;  // a ação começou e não conseguiu terminar
-    public const int Refused = 64; // pedido recusado: não é uma ação do catálogo para o ajudante
+    public const int NeedsAdmin = 30; // o app está sem administrador: a ação não começou
+    public const int Refused = 64; // pedido recusado: não é uma ação de administrador do catálogo
 }
+
+// O que RunAdmin devolve: o código (ver AdminCode) e, quando deu errado, o motivo em palavras.
+public sealed record AdminResult(int Code, string? Error);

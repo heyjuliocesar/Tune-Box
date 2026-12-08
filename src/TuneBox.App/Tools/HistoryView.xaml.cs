@@ -18,7 +18,7 @@ public sealed partial class HistoryView : UserControl
 
     private void Load()
     {
-        // Junta o histórico do usuário com o do ajudante (ações de administrador).
+        // Junta o histórico do usuário com o das ações de administrador.
         IReadOnlyList<HistoryEntry> all = History.Read(History.UserPath, History.MachinePath);
 
         List.Children.Clear();

@@ -101,20 +101,13 @@ public static class Cleanup
         return result;
     }
 
-    // O que o ajudante executa para "limpeza.temp-windows". Devolve um código de saída.
+    // O que roda, como administrador, para "limpeza.temp-windows". Devolve um código de saída.
     internal static int RunElevated(string actionId)
     {
-        try
-        {
-            CleanupTarget target = Targets.Single(t => t.ActionId == actionId);
-            History.ProtectFolder(Path.GetDirectoryName(History.MachinePath)!);
-            Run(target, History.MachinePath, DateTime.UtcNow);
-            return HelperExit.Done;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            return HelperExit.Failed;
-        }
+        CleanupTarget target = Targets.Single(t => t.ActionId == actionId);
+        History.ProtectFolder(Path.GetDirectoryName(History.MachinePath)!);
+        Run(target, History.MachinePath, DateTime.UtcNow);
+        return AdminCode.Done;
     }
 
     public static string Describe(SweepResult r)

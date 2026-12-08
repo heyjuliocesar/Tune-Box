@@ -15,7 +15,9 @@ Rode na raiz do projeto.
 dotnet build -c Release                      # compilar tudo
 dotnet test                                  # rodar os testes
 dotnet run --project src/TuneBox.App -c Release   # compilar e abrir o app
+dotnet run --project src/TuneBox.App -c Release -- --sem-admin   # abrir sem pedir administrador (ações de administrador desligadas)
 powershell -ExecutionPolicy Bypass -File scripts\medir.ps1   # medir abertura, memória, CPU e GPU
+powershell -ExecutionPolicy Bypass -File scripts\medir-quadros.ps1   # medir quadros por segundo e travadas
 powershell -ExecutionPolicy Bypass -File scripts\conferir-telas.ps1 -Pasta C:\fotos    # percorrer as telas pelo teclado e fotografar
 powershell -ExecutionPolicy Bypass -File scripts\conferir-visual.ps1 -Pasta C:\fotos   # percorrer as telas SEM tomar o foco (dá para rodar com o Júlio usando o PC) e fotografar
 powershell -ExecutionPolicy Bypass -File scripts\conferir-fundos.ps1 -Pasta C:\fotos   # trocar o fundo e o movimento pelas Configurações, fotografar e conferir se a imagem se mexe
@@ -29,19 +31,21 @@ O executável fica em `src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\w
 
 ## Módulos
 
-- `src/TuneBox.App`: a tela (WinUI 3). Roda como usuário comum.
+- `src/TuneBox.App`: a tela (WinUI 3). Pede administrador ao abrir (desde a 1.5); `--sem-admin` abre sem.
 - `src/TuneBox.Core`: biblioteca com o catálogo de ações e as leituras do sistema. Sem tela.
-- `src/TuneBox.Helper`: executável iniciado como administrador sob demanda.
 - `tests/TuneBox.Tests`: testes (xUnit).
 
 ## Regras que não podem ser quebradas
 
-- O ajudante só aceita um identificador de ação do catálogo (`ActionCatalog`). Nunca passe a ele
-  comandos, caminhos ou chaves de registro. `HelperTests` prova a recusa: mantenha esses testes.
-- O App nunca pede administrador para si; só o ajudante é elevado, e só quando a ação exige.
+- As ações de administrador passam por `ActionCatalog.RunAdmin`, que só aceita um identificador
+  de ação do catálogo. Nunca passe a ele comandos, caminhos ou chaves de registro. `AdminTests`
+  prova a recusa: mantenha esses testes.
+- O App pede administrador ao abrir (decisão do Júlio em 08/12/2026; o ajudante saiu na 1.5). Os
+  scripts `conferir-*.ps1` abrem o app com `--sem-admin`: um script comum não aciona uma janela
+  de administrador.
 - Teste primeiro: escreva o teste, veja falhar, depois escreva o código.
 - Ação que altera o sistema (apagar arquivos, mudar o registro) nunca é executada no PC do Júlio
-  antes da máquina virtual. Os testes usam pastas temporárias e a chave `HKCU\Software\TuneBox.Tests`.
+  sem avisar antes (regra dele desde a 1.5; antes era "nunca antes da máquina virtual"). Os testes usam pastas temporárias e a chave `HKCU\Software\TuneBox.Tests`.
   Os scripts `conferir-*.ps1` só leem ou cancelam.
 - Toda alteração passa por `Ui.ConfirmAsync` (o que vai acontecer, risco, como desfazer) e grava
   no histórico; o que é reversível grava o valor anterior **antes** de aplicar.

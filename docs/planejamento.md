@@ -18,7 +18,7 @@ Frase da marca: "Uma vida extra para o seu PC".
 1. Toda alteração mostra antes o que vai fazer, o risco e como desfazer.
 2. Ponto de restauração e backup das chaves de registro tocadas antes de mudanças no sistema.
 3. Nenhuma proteção de segurança é desligada.
-4. Administrador só quando a ação exige.
+4. ~~Administrador só quando a ação exige.~~ Desde a 1.5 (decisão do Júlio em 08/12/2026): o app pede administrador ao abrir. O que roda com esse poder continua sendo só o catálogo fechado de ações.
 5. Nenhuma promessa de ganho sem medição antes e depois.
 6. Drivers só do Windows Update e do fabricante.
 7. Respeitar licenças; nada de código, ícones ou identidade visual de software proprietário.
@@ -86,12 +86,12 @@ o PC passa pela máquina virtual antes de rodar no PC do Júlio. Publicar sempre
 
 | Módulo | Função | Roda como |
 |---|---|---|
-| `TuneBox.App` | Tela | Usuário comum |
+| `TuneBox.App` | Tela | Administrador, pedido ao abrir (desde a 1.5); `--sem-admin` abre sem |
 | `TuneBox.Core` | Catálogo de ações, perfis, medições, histórico | Biblioteca |
-| `TuneBox.Helper` | Ações que exigem administrador | Administrador, sob demanda |
+| ~~`TuneBox.Helper`~~ | Saiu na 1.5: com o App como administrador, um segundo executável elevado não acrescentava nada | |
 | Testes | Verificam o núcleo | — |
 
-- **Regra de segurança central:** o ajudante só aceita identificadores de ações do catálogo, nunca comandos, caminhos ou chaves livres.
+- **Regra de segurança central:** as ações de administrador passam por uma porta única (`ActionCatalog.RunAdmin`), que só aceita identificadores de ações do catálogo, nunca comandos, caminhos ou chaves livres.
 - **Ficha de cada ação:** nome, para que serve, o que muda, risco (seguro, atenção, avançado), selo de evidência (medido, plausível, sem ganho comprovado), se exige administrador, se é reversível, e os passos ler, aplicar, conferir e desfazer.
 - **Perfis:** arquivos JSON com ações do catálogo e o valor desejado.
 - **Histórico:** o valor anterior é gravado antes de aplicar; desfazer por item ou por lote. O histórico das ações de administrador fica em pasta que só administrador altera.
@@ -121,7 +121,7 @@ o PC passa pela máquina virtual antes de rodar no PC do Júlio. Publicar sempre
 
 **Roteiro de cada ação que altera o sistema:** anotar o estado; aplicar e conferir; desfazer e conferir que voltou exatamente; repetir interrompendo no meio; repetir negando o administrador.
 
-**Segurança:** o ajudante recusa pedidos fora do catálogo; a limpeza não segue atalhos de pasta; o app não envia dados para fora; nenhuma ação desliga antivírus, firewall ou atualizações.
+**Segurança:** a porta das ações de administrador recusa pedidos fora do catálogo; a limpeza não segue atalhos de pasta; o app não envia dados para fora; nenhuma ação desliga antivírus, firewall ou atualizações.
 
 A máquina virtual não serve para FPS, Modo de Jogo, energia de notebook nem fluidez das animações.
 
@@ -154,6 +154,8 @@ A máquina virtual não serve para FPS, Modo de Jogo, energia de notebook nem fl
 - Se o tempo de boot dá para medir sem administrador. *Verificado* em 07/12/2026 que o registro de eventos de desempenho do boot não abre para usuário comum; a medição de boot ficou fora da 1.0.
 - Registro de marca e domínio do nome TuneBox; existem apps de áudio com esse nome.
 - Os critérios da SignPath para projetos abertos.
+
+- Na 1.5, riscos aceitos ao rodar o app inteiro como administrador: qualquer falha do app ou do que ele abre (links, instaladores, o Agendador) acontece com poder total; conta comum que digita a senha de outro administrador passa a mexer nos ajustes desse outro (o app avisa); o Windows mostra o pedido a cada abertura. Ainda aberto: rodar o winget em nível comum (alguns instaladores falham ou instalam no lugar errado como administrador), tratado no passo 6 da 1.5. Com administrador, Processos e Tarefas agendadas passam a alcançar mais itens: os textos e os limites dessas telas são revistos nos passos 4 e 5.
 
 ## 12. Primeiro passo
 

@@ -45,7 +45,7 @@ public sealed partial class CleanupView : UserControl
         var texts = new StackPanel { Spacing = 2 };
         texts.Children.Add(new TextBlock
         {
-            Text = action.Name + (action.RequiresAdmin ? " (pede administrador)" : ""),
+            Text = action.Name,
             Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
         });
         texts.Children.Add(new TextBlock
@@ -80,9 +80,10 @@ public sealed partial class CleanupView : UserControl
         {
             if (item.Action.RequiresAdmin)
             {
-                // Sem administrador o Windows não deixa nem listar esta pasta.
+                // ponytail: esta pasta não é medida antes (até a 1.4 o app não conseguia abri-la).
+                // Com o app como administrador dá para medir; fica para o passo do progresso.
                 item.Found = null;
-                item.Size.Text = "O tamanho só aparece depois de limpar: a pasta só abre para administrador.";
+                item.Size.Text = "O tamanho só aparece depois de limpar.";
                 continue;
             }
 
@@ -118,8 +119,6 @@ public sealed partial class CleanupView : UserControl
         };
         if (chosen.Any(i => i.Action.Id == ActionCatalog.CleanRecycleBin))
             risks.Add("A lixeira guarda arquivos seus: confira antes se não quer algum de volta.");
-        if (chosen.Any(i => i.Action.RequiresAdmin))
-            risks.Add("Um dos itens vai pedir a permissão de administrador do Windows.");
 
         if (!await Ui.ConfirmAsync(XamlRoot, "Apagar estes arquivos?", what, string.Join(" ", risks),
                 chosen[0].Action.Undo, "Apagar"))
@@ -162,12 +161,10 @@ public sealed partial class CleanupView : UserControl
         {
             if (item.Action.RequiresAdmin)
             {
-                int? code = await HelperLauncher.RunAsync(item.Action.Id);
-                if (code is null)
-                    return ("você não autorizou o administrador; nada foi tocado.", default);
-                if (code != HelperExit.Done)
-                    return ("o ajudante não conseguiu terminar.", default);
-                // O ajudante devolve só um código; o resultado ele grava no histórico da máquina.
+                AdminResult admin = await App.RunAdminAsync(item.Action.Id);
+                if (admin.Code != AdminCode.Done)
+                    return ("não foi possível limpar (" + (admin.Error ?? "motivo desconhecido") + ")", default);
+                // A ação devolve só um código; o resultado ela grava no histórico da máquina.
                 HistoryEntry? done = History.Read(History.MachinePath).FirstOrDefault(h => h.ActionId == item.Action.Id);
                 return (done?.Detail ?? "concluído.", default);
             }

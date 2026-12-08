@@ -18,7 +18,7 @@ $anterior = [Win32]::GetForegroundWindow()
 function Abrir {
     Remove-Item $log -ErrorAction SilentlyContinue
     $env:TUNEBOX_MEDIR = $log
-    $script:p = Start-Process $exe -PassThru
+    $script:p = Start-Process $exe -ArgumentList '--sem-admin' -PassThru
     $env:TUNEBOX_MEDIR = $null
     Start-Sleep -Seconds 3
     $script:p.Refresh(); $script:h = $script:p.MainWindowHandle

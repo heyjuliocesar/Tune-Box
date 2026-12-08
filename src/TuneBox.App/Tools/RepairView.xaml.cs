@@ -6,7 +6,7 @@ using TuneBox.Core;
 
 namespace TuneBox.App.Tools;
 
-// Tela "Reparo": chama DISM, sfc e chkdsk pelo ajudante (administrador) e mostra o relatório.
+// Tela "Reparo": chama DISM, sfc e chkdsk (ações de administrador do catálogo) e mostra o relatório.
 //
 // A tela não guarda se algo está rodando: quem guarda é Jobs.Repair, que vive fora dela. Sair e
 // voltar cria uma tela nova, e a tela nova se desenha a partir dessa ficha (função Render).
@@ -77,31 +77,20 @@ public sealed partial class RepairView : UserControl
         if (_job.Running) return;
         if (!await Ui.ConfirmAsync(XamlRoot, action.Name + "?",
                 action.Changes,
-                ActionCatalog.Label(action.Risk) + ". Depois de começar, deixe terminar: não feche o TuneBox nem desligue o PC. O Windows vai pedir permissão de administrador.",
+                ActionCatalog.Label(action.Risk) + ". Depois de começar, deixe terminar: não feche o TuneBox nem desligue o PC.",
                 action.Undo, "Rodar"))
             return;
 
         // TryBegin é quem garante "um por vez": devolve false se outra ferramenta já estiver rodando.
-        if (!_job.TryBegin(tool.ActionId, "Esperando a permissão de administrador...", DateTime.UtcNow))
+        if (!_job.TryBegin(tool.ActionId, "Começando...", DateTime.UtcNow))
             return;
 
-        string result;
-        try
-        {
-            int? code = await HelperLauncher.RunAsync(tool.ActionId);
-            if (code is null)
-                result = "Você não autorizou o administrador. Nada foi executado.";
-            else if (code != HelperExit.Done)
-                result = "O ajudante não conseguiu rodar a ferramenta.";
-            else
-                // O ajudante devolve só um código; o resumo ele grava no histórico da máquina.
-                result = History.Read(History.MachinePath).FirstOrDefault(h => h.ActionId == tool.ActionId)?.Detail
-                         ?? "Concluído.";
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
-        {
-            result = "Não foi possível iniciar o ajudante: " + ex.Message;
-        }
+        AdminResult admin = await App.RunAdminAsync(tool.ActionId);
+        string result = admin.Code == AdminCode.Done
+            // A ação devolve só um código; o resumo ela grava no histórico da máquina.
+            ? History.Read(History.MachinePath).FirstOrDefault(h => h.ActionId == tool.ActionId)?.Detail ?? "Concluído."
+            // Deu errado: a tela diz o motivo, em vez de só "não conseguiu" (defeito da 1.4).
+            : "Não foi possível rodar a ferramenta: " + (admin.Error ?? "motivo desconhecido");
         // Esta linha roda mesmo que o usuário tenha saído da tela: o resultado fica na ficha.
         _job.End(result);
     }

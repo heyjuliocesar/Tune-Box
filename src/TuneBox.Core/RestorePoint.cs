@@ -32,21 +32,14 @@ public static class RestorePoint
         }
     }
 
-    // O que o ajudante executa para "sistema.ponto-de-restauracao".
+    // O que roda, como administrador, para "sistema.ponto-de-restauracao".
     internal static int RunElevated()
     {
-        try
-        {
-            History.ProtectFolder(Path.GetDirectoryName(History.MachinePath)!);
-            bool created = TryCreate("TuneBox");
-            History.Append(History.MachinePath, HistoryEntry.New(ActionId, "Ponto de restauração",
-                created ? "O Windows aceitou o pedido de ponto de restauração."
-                        : "O Windows não criou o ponto (a proteção do sistema pode estar desligada)."));
-            return created ? HelperExit.Done : HelperExit.Failed;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return HelperExit.Failed;
-        }
+        History.ProtectFolder(Path.GetDirectoryName(History.MachinePath)!);
+        bool created = TryCreate("TuneBox");
+        History.Append(History.MachinePath, HistoryEntry.New(ActionId, "Ponto de restauração",
+            created ? "O Windows aceitou o pedido de ponto de restauração."
+                    : "O Windows não criou o ponto (a proteção do sistema pode estar desligada)."));
+        return created ? AdminCode.Done : AdminCode.Failed;
     }
 }

@@ -70,7 +70,7 @@ internal static class ToolCatalog
             () => new PrivacyView(), Alters: true),
         new("reparo", "Reparo", "",
             "Roda as ferramentas de conserto do próprio Windows (DISM, sfc e chkdsk) e guarda o relatório.",
-            "Pede administrador e pode demorar bastante. Só roda depois da sua confirmação.",
+            "Pode demorar bastante. Só roda depois da sua confirmação.",
             () => new RepairView(), Alters: true),
     ];
 

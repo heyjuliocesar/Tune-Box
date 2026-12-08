@@ -60,7 +60,7 @@
                        AutomationProperties.LiveSetting="Polite" />
 
             <CheckBox x:Name="RestoreBox" IsChecked="True" Margin="0,8,0,0">
-                <TextBlock TextWrapping="Wrap" Text="Pedir antes um ponto de restauração (pede administrador)" />
+                <TextBlock TextWrapping="Wrap" Text="Pedir antes um ponto de restauração" />
             </CheckBox>
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <Button x:Name="ApplyButton" Content="Aplicar este perfil" Click="ApplyButton_Click"

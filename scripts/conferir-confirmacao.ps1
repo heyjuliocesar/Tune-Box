@@ -57,7 +57,7 @@ function Estado {
 $antes = Estado
 
 $anterior = [Win32]::GetForegroundWindow()
-$p = Start-Process $exe -PassThru
+$p = Start-Process $exe -ArgumentList '--sem-admin' -PassThru
 Start-Sleep -Seconds 3
 $p.Refresh(); $h = $p.MainWindowHandle
 

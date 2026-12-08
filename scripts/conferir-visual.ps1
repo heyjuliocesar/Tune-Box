@@ -20,7 +20,7 @@ $anterior = [Win32]::GetForegroundWindow()
 
 Remove-Item $log -ErrorAction SilentlyContinue
 $env:TUNEBOX_MEDIR = $log
-$p = Start-Process $exe -PassThru
+$p = Start-Process $exe -ArgumentList '--sem-admin' -PassThru
 $env:TUNEBOX_MEDIR = $null
 Start-Sleep -Seconds 3
 $p.Refresh(); $h = $p.MainWindowHandle

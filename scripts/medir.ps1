@@ -20,7 +20,7 @@ function Start-App {
     Remove-Item $log -ErrorAction SilentlyContinue
     $env:TUNEBOX_MEDIR = $log
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    $p = Start-Process $exe -PassThru
+    $p = Start-Process $exe -ArgumentList '--sem-admin' -PassThru
     $env:TUNEBOX_MEDIR = $null
     while ($true) {
         $p.Refresh()

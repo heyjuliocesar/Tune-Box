@@ -79,7 +79,38 @@ public sealed partial class MainWindow : Window
         VisibilityChanged += OnVisibilityChanged; // minimizou / restaurou
 
         LogFirstFrame();
+        ShowAdminState();
         Diag.CountFrames();
+    }
+
+    // ---------- Administrador ----------
+
+    // Diz na barra de título quando o app está sem administrador e, se ele abriu como
+    // administrador com OUTRA conta, avisa: os ajustes "da sua conta" seriam os dessa outra.
+    private void ShowAdminState()
+    {
+        if (!App.IsAdmin)
+        {
+            TitleText.Text = "TuneBox (sem administrador)";
+            return;
+        }
+        string me = Environment.UserName, session = Elevation.SessionUser();
+        if (Elevation.SameAccount(me, session)) return;
+
+        // O aviso precisa da janela pronta (XamlRoot), por isso espera o Loaded.
+        Root.Loaded += async (_, _) => await new ContentDialog
+        {
+            XamlRoot = Root.XamlRoot,
+            Title = "O TuneBox abriu com outra conta",
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = $"Quem está usando o PC é {session}, mas o TuneBox está rodando como {me}, a conta de administrador cuja senha foi digitada. " +
+                       $"Privacidade, Inicialização, Perfis e o Histórico vão valer para {me}, não para {session}. " +
+                       "As limpezas, o reparo e as atualizações do Windows valem para o PC inteiro e funcionam normalmente.",
+            },
+            CloseButtonText = "Entendi",
+        }.ShowAsync();
     }
 
     // ---------- Barra de título ----------
