@@ -29,8 +29,8 @@ function Foto([string]$nome) { [Win32]::Snapshot($h, (Join-Path $Pasta "$nome.pn
 # As areas, na ordem da fileira, e as telas de cada uma: nome para a foto e quanto esperar a
 # leitura terminar (ms). Area com uma tela so (Perfis) abre direto nela, sem lista.
 $areas = @(
-    @{ nome = 'meupc'; telas = @(@('desempenho', 1500), @('disco', 2500), @('espaco', 6000), @('seguranca', 2500)) },
-    @{ nome = 'limpeza'; telas = @(@('limpeza', 8000), @('inicializacao', 2000)) },
+    @{ nome = 'meupc'; telas = @(@('desempenho', 1500), @('processos', 3500), @('disco', 2500), @('espaco', 6000), @('seguranca', 2500)) },
+    @{ nome = 'limpeza'; telas = @(@('limpeza', 8000), @('inicializacao', 2000), @('desinstalar', 12000), @('tarefas', 3500)) },
     @{ nome = 'perfis'; telas = @(, @('perfis', 2000)) },
     @{ nome = 'manutencao'; telas = @(@('atualizacoes', 1500), @('drivers', 7000), @('reparo', 1500)) }
 )

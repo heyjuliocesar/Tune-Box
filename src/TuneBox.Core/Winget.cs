@@ -8,6 +8,12 @@ namespace TuneBox.Core;
 public sealed record AppUpgrade(string Name, string Id, string Current, string Available);
 
 // O que a listagem devolve: os apps achados e o código de saída do winget (0 = deu certo).
+// Um aplicativo instalado que o winget conhece.
+public sealed record InstalledApp(string Name, string Id, string Version);
+
+// O que a listagem de instalados devolve: os apps que dá para desinstalar e o código de saída.
+public sealed record WingetInstalled(IReadOnlyList<InstalledApp> Apps, int ExitCode);
+
 public sealed record WingetList(IReadOnlyList<AppUpgrade> Apps, int ExitCode);
 
 // Conversa com o winget, o instalador de pacotes que já vem no Windows 11.
@@ -53,7 +59,20 @@ public static partial class Winget
     //   1 upgrades available.
     // As colunas são achadas pela POSIÇÃO de cada palavra do cabeçalho, não pelo nome: assim
     // funciona com o Windows em qualquer idioma. Linha que não encaixa na tabela é ignorada.
-    public static IReadOnlyList<AppUpgrade> ParseUpgrades(string output)
+    public static IReadOnlyList<AppUpgrade> ParseUpgrades(string output) => ParseTable(output, columns: 4)
+        .Select(c => new AppUpgrade(c[0], c[1], c[2], c[3]))
+        .ToList();
+
+    // Lê a tabela de "winget list": a mesma forma, mas a coluna da versão nova pode faltar
+    // (na linha, ou na tabela inteira quando nenhum app tem versão nova).
+    public static IReadOnlyList<InstalledApp> ParseInstalled(string output) => ParseTable(output, columns: 3)
+        .Select(c => new InstalledApp(c[0], c[1], c[2]))
+        .ToList();
+
+    // O leitor das tabelas do winget. Devolve, de cada linha boa, o texto das primeiras "columns"
+    // colunas (nome, identificador, versão e, se pedida, versão nova). Linha que não tem todas
+    // elas, ou cujo identificador não tem cara de identificador, é ignorada.
+    private static List<string[]> ParseTable(string output, int columns)
     {
         // O winget pode desenhar uma animação usando "\r" (voltar ao começo da linha).
         // De cada linha, vale só o que vem depois do último "\r".
@@ -69,16 +88,16 @@ public static partial class Winget
         if (dashes < 1) return [];
 
         int[] starts = Word().Matches(lines[dashes - 1]).Select(m => m.Index).ToArray();
-        if (starts.Length < 4) return []; // esperado: nome, id, versão, disponível (e talvez origem)
+        if (starts.Length < columns) return [];
 
-        var upgrades = new List<AppUpgrade>();
+        var rows = new List<string[]>();
         foreach (string line in lines.Skip(dashes + 1))
         {
-            if (string.IsNullOrWhiteSpace(line)) break;   // linha em branco: a primeira tabela acabou
-            if (line.Length <= starts[3]) continue;        // curta demais para ter as quatro colunas
+            if (string.IsNullOrWhiteSpace(line)) break;        // linha em branco: a primeira tabela acabou
+            if (line.Length <= starts[columns - 1]) continue;  // curta demais para ter todas as colunas
             // Antes de cada coluna tem de haver um espaço; senão o texto da coluna anterior
             // "invadiu" esta e as posições não valem para esta linha.
-            if (starts.Skip(1).Take(3).Any(s => !char.IsWhiteSpace(line[s - 1]))) continue;
+            if (starts.Skip(1).Take(columns - 1).Any(s => !char.IsWhiteSpace(line[s - 1]))) continue;
 
             // Recorta a coluna i: do começo dela até o começo da próxima (ou o fim da linha).
             string Cell(int i)
@@ -87,12 +106,45 @@ public static partial class Winget
                 return line[starts[i]..end].Trim();
             }
 
-            string id = Cell(1);
-            if (IsValidId(id))
-                upgrades.Add(new AppUpgrade(Cell(0), id, Cell(2), Cell(3)));
+            string[] cells = Enumerable.Range(0, columns).Select(Cell).ToArray();
+            if (IsValidId(cells[1]) && cells[columns - 1].Length > 0)
+                rows.Add(cells);
         }
-        return upgrades;
+        return rows;
     }
+
+    // Peças que outros programas usam para funcionar (e o próprio winget). Tirar uma delas quebra
+    // programas que nem aparecem na lista, então o TuneBox não oferece desinstalar.
+    private static readonly string[] SharedPrefixes =
+    [
+        "Microsoft.VCRedist.", "Microsoft.VCLibs.", "Microsoft.DotNet.", "Microsoft.WindowsAppRuntime.",
+        "Microsoft.UI.Xaml.", "Microsoft.XNARedist",
+    ];
+    private static readonly string[] SharedIds =
+        ["Microsoft.DirectX", "Microsoft.EdgeWebView2Runtime", "Microsoft.AppInstaller", "Microsoft.Edge"];
+
+    public static bool IsSharedComponent(string id) =>
+        SharedPrefixes.Any(p => id.StartsWith(p, StringComparison.OrdinalIgnoreCase))
+        || SharedIds.Contains(id, StringComparer.OrdinalIgnoreCase);
+
+    // O que a tela Desinstalar oferece, em ordem alfabética: fora as peças compartilhadas e os
+    // identificadores com mais de uma versão instalada (o winget não saberia qual das duas tirar).
+    public static IReadOnlyList<InstalledApp> Uninstallable(IEnumerable<InstalledApp> apps) => apps
+        .Where(a => !IsSharedComponent(a.Id))
+        .GroupBy(a => a.Id, StringComparer.OrdinalIgnoreCase)
+        .Where(g => g.Count() == 1)
+        .Select(g => g.Single())
+        .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
+        .ToList();
+
+    // Um app por vez, pelo identificador exato e conferido, como na atualização.
+    public static string[] UninstallArguments(string id) => IsValidId(id)
+        ? ["uninstall", "--id", id, "--exact", "--source", "winget", "--silent", "--disable-interactivity"]
+        : throw new ArgumentException("Identificador de aplicativo inválido.", nameof(id));
+
+    public static string DescribeUninstall(int code) => code == 0
+        ? "Desinstalado."
+        : $"O winget não concluiu a desinstalação (código 0x{code:X8}).";
 
     public static string DescribeExit(int code) => code == 0
         ? "Atualizado."
@@ -111,6 +163,18 @@ public static partial class Winget
     // Sem cancelamento de propósito: interromper um instalador no meio pode deixar o app quebrado.
     public static async Task<int> UpgradeAsync(AppUpgrade app) =>
         (await RunAsync(UpgradeArguments(app.Id), CancellationToken.None)).Exit;
+
+    // Pergunta ao winget o que está instalado e ele conhece. Não altera nada.
+    public static async Task<WingetInstalled> InstalledAsync(CancellationToken ct = default)
+    {
+        (int exit, string output) = await RunAsync(["list", "--source", "winget", "--disable-interactivity"], ct);
+        return new WingetInstalled(Uninstallable(ParseInstalled(output)), exit);
+    }
+
+    // Desinstala um app e devolve o código de saída do winget. Altera o PC e não tem volta.
+    // Sem cancelamento, pelo mesmo motivo da atualização.
+    public static async Task<int> UninstallAsync(InstalledApp app) =>
+        (await RunAsync(UninstallArguments(app.Id), CancellationToken.None)).Exit;
 
     private static async Task<(int Exit, string Output)> RunAsync(string[] arguments, CancellationToken ct)
     {

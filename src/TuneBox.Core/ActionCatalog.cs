@@ -27,6 +27,9 @@ public static class ActionCatalog
     public const string StartupToggle = "inicializacao.alternar";
     public const string UpgradeApps = "apps.atualizar";
     public const string ApplyProfile = "perfil.aplicar";
+    public const string EndProcess = "processos.encerrar";
+    public const string UninstallApp = "apps.desinstalar";
+    public const string TaskToggle = "tarefas.alternar";
 
     private const string NoUndo = "Não tem como desfazer: os arquivos são apagados de vez.";
 
@@ -84,12 +87,37 @@ public static class ActionCatalog
             Risk.Safe, Evidence.Plausible, RequiresAdmin: false, Reversible: true,
             "Use Desfazer no Histórico: os ajustes voltam exatamente ao que eram."),
 
+        new(EndProcess, "Encerrar um programa",
+            "Fecha à força um programa que travou ou que está pesando no PC.",
+            "Fecha na hora todos os processos do programa escolhido, sem dar a ele a chance de salvar. Nada é desinstalado: o programa pode ser aberto de novo.",
+            Risk.Caution, Evidence.Plausible, RequiresAdmin: false, Reversible: false,
+            "Não tem como desfazer: o que não estava salvo nesse programa se perde. Para voltar a usar, abra o programa de novo."),
+
+        new(UninstallApp, "Desinstalar um aplicativo",
+            "Remove do PC um aplicativo que você não usa mais, pelo winget, o instalador de pacotes do próprio Windows.",
+            "Roda o desinstalador do próprio aplicativo. O Windows pode pedir permissão de administrador. Arquivos e ajustes que o aplicativo criou podem ficar no PC.",
+            Risk.Caution, Evidence.Plausible, RequiresAdmin: false, Reversible: false,
+            "Não tem como desfazer pelo TuneBox. Para ter o aplicativo de volta, instale de novo; ajustes e dados dele podem não voltar."),
+
+        new(TaskToggle, "Ligar ou desligar uma tarefa agendada",
+            "Escolhe se o Windows continua abrindo sozinho um programa nas horas marcadas por ele.",
+            "Muda só o interruptor da tarefa no Agendador de Tarefas do Windows. A tarefa não é apagada e o programa continua instalado.",
+            Risk.Caution, Evidence.Plausible, RequiresAdmin: false, Reversible: true,
+            "Mude o interruptor de volta nesta tela ou use Desfazer no Histórico."),
+
         new(RestorePoint.ActionId, "Criar um ponto de restauração",
             "Pede ao Windows uma \"foto\" do sistema, para onde dá para voltar pela Restauração do Sistema.",
             "Cria um ponto de restauração chamado TuneBox. Ocupa um pouco de espaço no disco do sistema. Pede permissão de administrador.",
             Risk.Safe, Evidence.Measured, RequiresAdmin: true, Reversible: true,
             "Pontos de restauração podem ser apagados em Proteção do Sistema, no Windows.",
             RestorePoint.RunElevated),
+
+        new(WindowsUpdates.ActionId, "Instalar as atualizações do Windows",
+            "Baixa e instala as atualizações que o Windows Update tem pendentes, sem precisar abrir as Configurações.",
+            "Instala as atualizações de programa obrigatórias. Ficam de fora os drivers, as opcionais e as prévias. Ao continuar, você aceita a licença de cada atualização. Usa a internet e pode levar de alguns minutos a mais de uma hora. O TuneBox não reinicia o PC: só avisa se o reinício for necessário. Pede permissão de administrador.",
+            Risk.Caution, Evidence.NoProvenGain, RequiresAdmin: true, Reversible: false,
+            "Não tem desfazer pelo TuneBox. Uma atualização pode ser removida em Configurações > Windows Update > Histórico de atualizações > Desinstalar atualizações. Antes de instalar, o TuneBox pede ao Windows um ponto de restauração; o resultado diz se ele foi criado.",
+            WindowsUpdates.RunElevated),
 
         new(Repair.Dism, "Consertar a imagem do Windows (DISM)",
             "Confere e conserta a cópia interna de onde o Windows tira arquivos bons. É o primeiro passo quando o sistema está estranho.",

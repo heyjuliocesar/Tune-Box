@@ -4,7 +4,7 @@
 # Uso: powershell -ExecutionPolicy Bypass -File scripts\conferir-confirmacao.ps1 -Pasta C:\algum\lugar [-Tela perfis]
 param(
     [Parameter(Mandatory)][string]$Pasta,
-    [ValidateSet('inicializacao', 'perfis', 'personalizado', 'reparo')][string]$Tela = 'inicializacao'
+    [ValidateSet('inicializacao', 'perfis', 'personalizado', 'reparo', 'processos', 'desinstalar', 'tarefas')][string]$Tela = 'inicializacao'
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\win32.ps1"
@@ -19,7 +19,8 @@ $prefsAntes = if (Test-Path $prefs) { Get-Content $prefs -Raw } else { $null }
 
 # O caminho ate cada tela: quantas setas para a direita ate a area e, na lista da area, quantas
 # para baixo ate a ferramenta. -1 = a area nao tem lista (Perfis abre direto).
-$caminho = @{ inicializacao = @(1, 1); perfis = @(2, -1); personalizado = @(2, -1); reparo = @(3, 2) }
+$caminho = @{ inicializacao = @(1, 1); perfis = @(2, -1); personalizado = @(2, -1); reparo = @(3, 2)
+    processos = @(0, 1); desinstalar = @(1, 2); tarefas = @(1, 3) }
 
 # Tudo o que estas telas poderiam mudar, como texto, para comparar antes e depois.
 function Estado {
@@ -35,6 +36,13 @@ function Estado {
     )
     $linhas += foreach ($v in $valores) { "$($v[1])|" + ((Get-ItemProperty $v[0] -Name $v[1] -ErrorAction SilentlyContinue).($v[1]) -join ' ') }
     $linhas += & "$env:SystemRoot\System32\powercfg.exe" /getactivescheme     # o plano de energia ativo
+    # As tarefas agendadas de fora da pasta do Windows: caminho e se estao ligadas.
+    $agendador = New-Object -ComObject Schedule.Service; $agendador.Connect()
+    function Tarefas($pasta) {
+        foreach ($t in $pasta.GetTasks(1)) { if ($t.Path -notlike '\Microsoft\*') { "tarefa|$($t.Path)|$($t.Enabled)" } }
+        foreach ($sub in $pasta.GetFolders(0)) { Tarefas $sub }
+    }
+    $linhas += Tarefas $agendador.GetFolder('\')
     $linhas += foreach ($f in $historicos) { if (Test-Path $f) { "$f|" + (Get-Item $f).Length } else { "$f|nao existe" } }
     $linhas -join "`n"
 }
@@ -110,6 +118,22 @@ try {
         Foto 'previa'
         $botao[1].Invoke()
     }
+    elseif ($Tela -eq 'tarefas') {
+        $alvo = @(Controles ([System.Windows.Automation.TogglePattern]::Pattern) { param($e) $e.Current.Name -like 'Tarefa *' })[0]
+        if (-not $alvo) { throw 'Nao achei nenhuma tarefa que possa ser mexida.' }
+        "interruptor: $($alvo[0].Current.Name)"
+        $alvo[1].Toggle()
+    }
+    elseif ($Tela -in 'processos', 'desinstalar') {
+        # O primeiro botao da lista: "Encerrar: programa" ou "Desinstalar: aplicativo".
+        $prefixo = if ($Tela -eq 'processos') { 'Encerrar: *' } else { 'Desinstalar: *' }
+        if ($Tela -eq 'desinstalar') { Start-Sleep -Seconds 10 }   # o winget demora a responder
+        $botao = @(Controles $Invoke { param($e) $e.Current.Name -like $prefixo })[0]
+        if (-not $botao) { throw "Nao achei nenhum botao '$prefixo'." }
+        "botao: $($botao[0].Current.Name)"
+        $alvoNome = $botao[0].Current.Name -replace '^[^:]+: ', ''
+        $botao[1].Invoke()
+    }
     else {
         $botao = @(Controles $Invoke { param($e) $e.Current.Name -like 'Rodar: *sfc*' })[0]
         if (-not $botao) { throw 'Nao achei o botao Rodar do sfc.' }
@@ -130,3 +154,5 @@ finally {
 }
 
 "Windows e historico identicos depois de cancelar: $($antes -eq (Estado))"
+# O programa que a tela ofereceu encerrar tem de continuar aberto.
+if ($Tela -eq 'processos') { "O programa '$alvoNome' continua aberto: $([bool](Get-Process -Name $alvoNome -ErrorAction SilentlyContinue))" }

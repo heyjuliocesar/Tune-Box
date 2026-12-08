@@ -61,8 +61,8 @@ function Voltar([int]$esperaMs = 900) { Apertar (AcharId 'BackButton'); Start-Sl
 # Os acentos sao montados com [char] porque o PowerShell 5.1 le este arquivo sem acentos.
 $cedilha = [char]0xE7; $aTil = [char]0xE3; $oTil = [char]0xF5
 $areas = @(
-    @{ nome = 'Meu PC'; foto = 'meupc'; telas = @(@('Desempenho', 'desempenho', 1500), @('Disco', 'disco', 2500), @("Espa${cedilha}o", 'espaco', 6000), @("Seguran${cedilha}a", 'seguranca', 2500)) },
-    @{ nome = 'Limpeza'; foto = 'limpeza'; telas = @(@('Limpeza', 'limpeza', 8000), @("Inicializa${cedilha}${aTil}o", 'inicializacao', 2000)) },
+    @{ nome = 'Meu PC'; foto = 'meupc'; telas = @(@('Desempenho', 'desempenho', 1500), @('Processos', 'processos', 3500), @('Disco', 'disco', 2500), @("Espa${cedilha}o", 'espaco', 6000), @("Seguran${cedilha}a", 'seguranca', 2500)) },
+    @{ nome = 'Limpeza'; foto = 'limpeza'; telas = @(@('Limpeza', 'limpeza', 8000), @("Inicializa${cedilha}${aTil}o", 'inicializacao', 2000), @('Desinstalar', 'desinstalar', 12000), @('Tarefas agendadas', 'tarefas', 3500)) },
     @{ nome = 'Perfis'; foto = 'perfis'; telas = @() },
     @{ nome = "Manuten${cedilha}${aTil}o"; foto = 'manutencao'; telas = @(@("Atualiza${cedilha}${oTil}es", 'atualizacoes', 1500), @('Drivers', 'drivers', 7000), @('Reparo', 'reparo', 1500)) }
 )

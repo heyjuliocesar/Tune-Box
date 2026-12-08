@@ -6,7 +6,7 @@ using TuneBox.Core;
 
 namespace TuneBox.App.Tools;
 
-// Tela "Atualizações": aplicativos pelo winget e a lista de pendências do Windows Update.
+// Tela "Atualizações": aplicativos pelo winget e as atualizações do Windows (listar e instalar).
 //
 // A rodada de atualização pode durar minutos. O estado dela (rodando, texto, pedido de parar)
 // mora em Jobs.AppUpgrade, fora da tela: sair e voltar não deixa começar outra rodada, e o
@@ -16,15 +16,32 @@ public sealed partial class UpdatesView : UserControl
     private readonly Job _job = Jobs.AppUpgrade;
     private bool _searching; // a busca no winget é só leitura e pertence a esta tela
 
+    // A instalação das atualizações do Windows, feita pelo ajudante. Também mora fora da tela.
+    private readonly Job _windowsJob = Jobs.WindowsUpdate;
+    private bool _windowsSearching;
+    private int _installable;                                    // quantas a última busca achou para instalar
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _progress; // a cada 2 s, relê o relatório
+
     public UpdatesView()
     {
         InitializeComponent();
+        _progress = DispatcherQueue.CreateTimer();
+        _progress.Interval = TimeSpan.FromSeconds(2);
+        _progress.Tick += (_, _) => ShowWindowsProgress();
+
         Loaded += (_, _) =>
         {
             _job.Changed += RenderJob;
+            _windowsJob.Changed += RenderWindows;
             RenderJob();
+            RenderWindows();
         };
-        Unloaded += (_, _) => _job.Changed -= RenderJob;
+        Unloaded += (_, _) =>
+        {
+            _job.Changed -= RenderJob;
+            _windowsJob.Changed -= RenderWindows;
+            _progress.Stop();
+        };
     }
 
     // ---------- Aplicativos ----------
@@ -167,20 +184,26 @@ public sealed partial class UpdatesView : UserControl
     {
         WindowsList.Children.Clear();
         WindowsState.Text = "Perguntando ao Windows Update... Pode levar até um minuto.";
-        WindowsBusy.IsActive = true;
-        WindowsSearch.IsEnabled = false;
+        _installable = 0;
+        _windowsSearching = true;
+        RenderWindowsButtons();
         try
         {
             // A consulta é demorada: roda em outra thread para a janela continuar respondendo.
             IReadOnlyList<PendingUpdate> updates = await Task.Run(WindowsUpdates.Search);
             foreach (PendingUpdate update in updates)
                 WindowsList.Children.Add(Ui.StatusRow(Ui.Info, update.Title,
-                    update.Downloaded ? "Já baixada; falta instalar." : "Ainda não baixada."));
-            WindowsState.Text = updates.Count switch
+                    (update.Downloaded ? "Já baixada; falta instalar." : "Ainda não baixada.")
+                    + (update.WillInstall ? " O TuneBox instala." : " Fica para o Windows Update (driver, opcional ou pede uma resposta sua).")));
+            _installable = updates.Count(u => u.WillInstall);
+            WindowsState.Text = (updates.Count, _installable) switch
             {
-                0 => "O Windows está em dia: nenhuma atualização pendente.",
-                1 => "1 atualização pendente. Para instalar, abra o Windows Update.",
-                var n => $"{n} atualizações pendentes. Para instalar, abra o Windows Update.",
+                (0, _) => "O Windows está em dia: nenhuma atualização pendente.",
+                (1, 0) => "1 atualização pendente. Ela fica para o Windows Update.",
+                (var n, 0) => $"{n} atualizações pendentes. Elas ficam para o Windows Update.",
+                (1, _) => "1 atualização pendente. O TuneBox pode instalar.",
+                (var n, var i) when n == i => $"{n} atualizações pendentes. O TuneBox pode instalar todas.",
+                (var n, var i) => $"{n} atualizações pendentes. O TuneBox pode instalar {i}; as outras ficam para o Windows Update.",
             };
         }
         // COMException: o Windows Update respondeu com erro (sem internet, serviço parado...).
@@ -191,9 +214,88 @@ public sealed partial class UpdatesView : UserControl
         }
         finally
         {
-            WindowsBusy.IsActive = false;
-            WindowsSearch.IsEnabled = true;
+            _windowsSearching = false;
+            RenderWindowsButtons();
         }
+    }
+
+    private async void WindowsInstall_Click(object sender, RoutedEventArgs e)
+    {
+        if (_windowsJob.Running) return;
+        ActionCatalog.TryGet(WindowsUpdates.ActionId, out CatalogAction? action);
+        if (!await Ui.ConfirmAsync(XamlRoot,
+                _installable == 1 ? "Instalar 1 atualização do Windows?" : $"Instalar {_installable} atualizações do Windows?",
+                action!.Changes,
+                ActionCatalog.Label(action.Risk) + ". Depois de começar, deixe terminar: não feche o TuneBox nem desligue o PC. Salve o que estiver aberto, porque o Windows pode pedir para reiniciar no fim. Atualizar corrige falhas e brechas; não é promessa de PC mais rápido.",
+                action.Undo, "Instalar"))
+            return;
+
+        // TryBegin é quem garante "uma instalação por vez".
+        if (!_windowsJob.TryBegin(WindowsUpdates.ActionId, "Esperando a permissão de administrador...", DateTime.UtcNow))
+            return;
+
+        string result;
+        try
+        {
+            int? code = await HelperLauncher.RunAsync(WindowsUpdates.ActionId);
+            if (code is null)
+                result = "Você não autorizou o administrador. Nada foi instalado.";
+            else if (code != HelperExit.Done)
+                result = "O ajudante não conseguiu falar com o Windows Update.";
+            else
+                // O ajudante devolve só um código; o resumo ele grava no histórico da máquina.
+                result = History.Read(History.MachinePath).FirstOrDefault(h => h.ActionId == WindowsUpdates.ActionId)?.Detail
+                         ?? "Concluído.";
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException)
+        {
+            result = "Não foi possível iniciar o ajudante: " + ex.Message;
+        }
+        // Roda mesmo que o usuário tenha saído da tela: o resultado fica na ficha.
+        _installable = 0; // a lista mostrada ficou velha: é preciso procurar de novo
+        _windowsJob.End(result);
+    }
+
+    // A ficha da instalação mudou (ou a tela acabou de abrir).
+    private void RenderWindows()
+    {
+        if (_windowsJob.Key is not null) WindowsState.Text = _windowsJob.State;
+        if (_windowsJob.Running) _progress.Start(); else _progress.Stop();
+        RenderWindowsButtons();
+    }
+
+    private void RenderWindowsButtons()
+    {
+        bool busy = _windowsSearching || _windowsJob.Running;
+        WindowsBusy.IsActive = busy;
+        WindowsSearch.IsEnabled = !busy;
+        WindowsInstall.IsEnabled = !busy;
+        WindowsInstall.Visibility = _installable > 0 ? Visibility.Visible : Visibility.Collapsed;
+        WindowsInstall.Content = _installable == 1 ? "Instalar 1 atualização" : $"Instalar {_installable} atualizações";
+    }
+
+    // Enquanto instala: tempo decorrido e a última linha que o ajudante escreveu no relatório.
+    // Um arquivo mais antigo que o começo é de uma instalação anterior e não vale.
+    private void ShowWindowsProgress()
+    {
+        if (!_windowsJob.Running) return;
+        string last = "";
+        try
+        {
+            string path = WindowsUpdates.LogPath;
+            if (File.Exists(path) && File.GetLastWriteTimeUtc(path) >= _windowsJob.StartedUtc)
+            {
+                // FileShare.ReadWrite: o ajudante continua escrevendo no arquivo enquanto lemos.
+                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var reader = new StreamReader(file);
+                last = Repair.LastLine(reader.ReadToEnd());
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        if (last.Length == 0) return; // o ajudante ainda não começou (o Windows está pedindo a permissão)
+
+        TimeSpan elapsed = DateTime.UtcNow - _windowsJob.StartedUtc;
+        _windowsJob.Report($"Instalando há {(int)elapsed.TotalMinutes} min {elapsed.Seconds} s. {last} Não feche o TuneBox.");
     }
 
     private async void OpenWindowsUpdate_Click(object sender, RoutedEventArgs e)

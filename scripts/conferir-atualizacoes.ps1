@@ -48,6 +48,21 @@ try {
     "aplicativos: $(Texto 'AppsState')"
     "windows: $(Texto 'WindowsState')"
     Foto 'atualizacoes-depois-de-procurar'
+
+    # Se o Windows tem o que instalar, o botao Instalar aparece: abre a confirmacao e cancela.
+    $A = [System.Windows.Automation.AutomationElement]
+    $cond = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, 'WindowsInstall')
+    if ($A::FromHandle($h).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)) {
+        $antes = (Get-Item (Join-Path $env:ProgramData 'TuneBox\history.jsonl') -ErrorAction SilentlyContinue).Length
+        Clicar 'WindowsInstall'; Start-Sleep -Milliseconds 1500
+        Foto 'instalar-confirmacao'
+        Tecla ([Win32]::VK_ESCAPE) 1500      # Esc = Cancelar
+        Foto 'instalar-depois-de-cancelar'
+        "windows depois de cancelar: $(Texto 'WindowsState')"
+        $depois = (Get-Item (Join-Path $env:ProgramData 'TuneBox\history.jsonl') -ErrorAction SilentlyContinue).Length
+        "Historico do ajudante identico depois de cancelar: $($antes -eq $depois)"
+    }
+    else { 'O botao Instalar nao apareceu (nada para o TuneBox instalar).' }
 }
 finally {
     Stop-Process -Id $p.Id -Confirm:$false -ErrorAction SilentlyContinue

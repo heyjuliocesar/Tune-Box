@@ -21,11 +21,13 @@
         <TextBlock x:Name="AppsState" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         <StackPanel x:Name="AppsList" Spacing="10" />
 
-        <!-- Parte 2: o próprio Windows. Só lista; instalar é pelo Windows Update. -->
+        <!-- Parte 2: o próprio Windows. Instalar é uma ação do ajudante (administrador). -->
         <TextBlock Text="Windows" Style="{StaticResource SubtitleTextBlockStyle}"
                    AutomationProperties.HeadingLevel="Level2" Margin="0,10,0,0" />
         <StackPanel Orientation="Horizontal" Spacing="12">
             <Button x:Name="WindowsSearch" Content="Procurar atualizações do Windows" Click="WindowsSearch_Click" />
+            <Button x:Name="WindowsInstall" Content="Instalar" Click="WindowsInstall_Click"
+                    Style="{StaticResource AccentButtonStyle}" Visibility="Collapsed" />
             <Button Content="Abrir o Windows Update" Click="OpenWindowsUpdate_Click" />
             <ProgressRing x:Name="WindowsBusy" IsActive="False" Width="20" Height="20" />
         </StackPanel>

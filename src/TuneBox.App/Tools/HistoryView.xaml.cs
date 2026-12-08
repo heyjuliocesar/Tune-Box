@@ -37,9 +37,9 @@ public sealed partial class HistoryView : UserControl
         string when = entry.WhenUtc.ToLocalTime().ToString("dd/MM/yyyy 'às' HH:mm");
         bool undone = History.IsUndone(all, entry);
         // Só tem Desfazer o que guardou o valor anterior, ainda não foi desfeito e é de um tipo
-        // que esta versão sabe desfazer (liga/desliga da inicialização e perfil aplicado).
+        // que esta versão sabe desfazer (liga/desliga da inicialização ou de uma tarefa, e perfil aplicado).
         bool canUndo = entry.UndoData is not null && !undone
-            && entry.ActionId is ActionCatalog.StartupToggle or ActionCatalog.ApplyProfile;
+            && entry.ActionId is ActionCatalog.StartupToggle or ActionCatalog.ApplyProfile or ActionCatalog.TaskToggle;
 
         var texts = new StackPanel { Spacing = 2 };
         texts.Children.Add(new TextBlock
@@ -80,6 +80,11 @@ public sealed partial class HistoryView : UserControl
     private async void Undo(HistoryEntry entry)
     {
         bool profile = entry.ActionId == ActionCatalog.ApplyProfile;
+        if (entry.ActionId == ActionCatalog.TaskToggle)
+        {
+            UndoTask(entry);
+            return;
+        }
         try
         {
             // Para um perfil, lê os ajustes de agora e os de antes (guardados no histórico) para
@@ -109,6 +114,33 @@ public sealed partial class HistoryView : UserControl
             State.Text = "Desfeito.";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or SecurityException)
+        {
+            State.Text = "Não foi possível desfazer: " + e.Message;
+        }
+        Load();
+    }
+
+    // Desfazer de uma tarefa agendada: o interruptor dela volta ao que o histórico guardou.
+    private async void UndoTask(HistoryEntry entry)
+    {
+        try
+        {
+            TaskUndo before = ScheduledTasks.ParseUndo(entry.UndoData!);
+            if (!await Ui.ConfirmAsync(XamlRoot, "Desfazer esta alteração?",
+                    $"\"{entry.Title}\" será desfeito: a tarefa volta a ficar {(before.Enabled ? "ligada" : "desligada")}.",
+                    ScheduledTasks.RiskNote(enabling: before.Enabled),
+                    "Mude o interruptor de novo na tela Tarefas agendadas.",
+                    "Desfazer"))
+                return;
+
+            await Task.Run(() => ScheduledTasks.SetEnabled(before.Path, before.Enabled));
+            History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
+                "A tarefa voltou ao estado anterior.", undoes: entry.Id));
+            State.Text = "Desfeito.";
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException
+                                      or System.Runtime.InteropServices.COMException
+                                      or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
             State.Text = "Não foi possível desfazer: " + e.Message;
         }

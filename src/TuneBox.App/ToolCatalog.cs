@@ -20,6 +20,10 @@ internal static class ToolCatalog
         new("desempenho", "Desempenho", "",
             "Mostra quanto da memória, do processador e dos discos está em uso agora.",
             ReadOnly, () => new PerformanceView()),
+        new("processos", "Processos", "",
+            "Mostra os programas abertos e quanto cada um usa de memória e de processador.",
+            "Encerrar um programa fecha sem salvar. Só acontece depois da sua confirmação.",
+            () => new ProcessesView(), Alters: true),
         new("disco", "Disco", "",
             "Mostra cada disco do PC e o que o Windows diz sobre a saúde dele.",
             ReadOnly, () => new DiskView()),
@@ -37,9 +41,17 @@ internal static class ToolCatalog
             "Escolhe quais programas abrem sozinhos quando o Windows liga.",
             "Muda o que abre com o Windows. Dá para desfazer pelo Histórico.",
             () => new StartupView(), Alters: true),
+        new("desinstalar", "Desinstalar", "",
+            "Lista os aplicativos instalados e remove os que você não usa mais.",
+            "Desinstalar não tem volta pelo TuneBox. Um aplicativo por vez, depois da sua confirmação.",
+            () => new UninstallView(), Alters: true),
+        new("tarefas", "Tarefas agendadas", "\uE823",
+            "Mostra os programas que o Windows abre sozinho em horas marcadas e liga ou desliga as tarefas deles.",
+            "Muda o interruptor de uma tarefa. Dá para desfazer pelo Histórico.",
+            () => new TasksView(), Alters: true),
         new("atualizacoes", "Atualizações", "",
-            "Procura versões novas dos seus aplicativos e mostra o que o Windows Update tem pendente.",
-            "Só atualiza os aplicativos que você marcar. Usa a internet só quando você clica em Procurar.",
+            "Procura versões novas dos seus aplicativos e do Windows, e instala as que você escolher.",
+            "Só instala depois da sua confirmação. Usa a internet só quando você clica em Procurar.",
             () => new UpdatesView(), Alters: true),
         new("drivers", "Drivers", "",
             "Lista os drivers instalados e leva à página oficial de cada fabricante.",
@@ -109,6 +121,8 @@ internal static class Jobs
 {
     public static readonly Job Repair = new();     // DISM, sfc ou chkdsk: um por vez
     public static readonly Job AppUpgrade = new(); // a rodada de atualização de aplicativos
+    public static readonly Job AppUninstall = new(); // a desinstalação de um aplicativo
+    public static readonly Job WindowsUpdate = new(); // a instalação das atualizações do Windows
 }
 
 // O "pulso" do app: um evento que dispara uma vez por segundo enquanto a janela está visível.
@@ -139,6 +153,12 @@ internal static class ToolStatus
         Lines["reparo"] = ("Use quando o Windows estiver com erros", Ui.Info);
         // Ler os drivers leva alguns segundos: só quando o usuário abre a tela.
         Lines["drivers"] = ("Abra para ver os drivers instalados", Ui.Info);
+
+        Lines["tarefas"] = ("Abra para ver as tarefas agendadas", Ui.Info);
+        // A lista de aplicativos vem do winget, que demora: só com a tela aberta.
+        Lines["desinstalar"] = ("Abra para ver os aplicativos instalados", Ui.Info);
+        // Processos mudam o tempo todo: a lista só é lida com a tela aberta.
+        Lines["processos"] = ("Abra para ver os programas abertos", Ui.Info);
 
         // A cada segundo: a situação do Desempenho (memória e processador já lidos pelo pulso).
         Pulse.Tick += () => Set("desempenho", (Summaries.Performance(Live.Memory, Live.Cpu), Ui.Info));
