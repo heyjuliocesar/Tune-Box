@@ -56,6 +56,19 @@ Licenças verificadas nas páginas dos repositórios; o código-fonte deles não
 
 **Perfis:** FPS máximo, FPS com um pouco de animação, Dia a dia e Visual completo. Cada um combina animações, plano de energia e Modo de Jogo.
 
+### Próximas versões (roteiro de 08/12/2026)
+
+| Versão | Conteúdo (área do launcher) | Altera o PC? |
+|---|---|---|
+| 1.1 Novo visual | `docs/superpowers/specs/2026-12-08-redesign-visual-design.md` e os três defeitos de `docs/qa-1.0.md` | Nada novo |
+| 1.2 Conhecer | Drivers, só listar e levar à fonte oficial (Manutenção); espaço em disco, só leitura (Meu PC); perfil personalizado (Perfis) | Só o perfil |
+| 1.3 Controlar | Processos (Meu PC); desinstalar apps e tarefas agendadas (Limpeza); instalar atualizações do Windows (Manutenção) | Sim |
+| 1.4 Privacidade e jogos | Remover apps pré-instalados (Limpeza); privacidade, telemetria e recursos de IA (área a decidir); medir FPS (Perfis) | Sim |
+| Depois | Avisos, benchmark, temperaturas, os demais itens P3 e mais papéis de parede | |
+
+Cada versão começa com um desenho curto aprovado pelo Júlio e termina com o teste dele. O que altera
+o PC passa pela máquina virtual antes de rodar no PC do Júlio. Publicar sempre depende do sim dele.
+
 **Alcance da versão 1:** Windows 11, em português.
 
 **A 1.0 está pronta quando:** toda mudança tem prévia; tudo o que é reversível foi desfeito com sucesso em máquina virtual; o que não tem volta avisa e pede confirmação; o app abre sem administrador; o Júlio usou por uma semana sem problema.
@@ -85,6 +98,9 @@ Licenças verificadas nas páginas dos repositórios; o código-fonte deles não
 - **Ferramentas do Windows:** chamadas pelo caminho completo do sistema.
 
 ## 8. Design
+
+> A partir da 1.1 vale `docs/superpowers/specs/2026-12-08-redesign-visual-design.md`, aprovado em
+> 08/12/2026. O que está abaixo descreve a 1.0.
 
 - **Launcher em estilo console:** fileira horizontal de ferramentas, com a que está em foco maior.
 - **Ficar parado** em uma ferramenta mostra cartões com o que ela faz, o risco e a situação.
