@@ -63,8 +63,10 @@ public static class Win32
     public static bool GetAnimations() { bool on = true; SystemParametersInfo(0x1042, 0, ref on, 0); return on; }
     public static void SetAnimations(bool on) { SystemParametersInfo(0x1043, 0, (IntPtr)(on ? 1 : 0), 2); }
 
-    // Diz se o fundo esta se mexendo: tira duas fotos da janela e compara um retangulo do canto
-    // superior esquerdo, onde so ha estrelas (o texto da RAM fica no centro e nao interfere).
+    // Diz se o fundo esta se mexendo: tira duas fotos da janela e compara a metade direita,
+    // abaixo da faixa do alto. Na home so ha fundo ali (os icones e os textos, que mudam a cada
+    // segundo, ficam a esquerda). Olha um ponto a cada 3, de cima ate embaixo: o canto de cima
+    // a esquerda, usado ate a 1.0, era parado no fundo Retro neon.
     public static bool Moving(IntPtr h, int waitMs)
     {
         string a = System.IO.Path.GetTempFileName(), b = System.IO.Path.GetTempFileName();
@@ -72,8 +74,8 @@ public static class Win32
         {
             Snapshot(h, a); System.Threading.Thread.Sleep(waitMs); Snapshot(h, b);
             using (var x = new Bitmap(a)) using (var y = new Bitmap(b))
-                for (int row = 60; row < 260 && row < x.Height; row++)
-                    for (int col = 10; col < 280 && col < x.Width; col++)
+                for (int row = 90; row < x.Height - 12; row += 3)
+                    for (int col = x.Width * 55 / 100; col < x.Width - 12; col += 3)
                         if (x.GetPixel(col, row) != y.GetPixel(col, row)) return true;
             return false;
         }

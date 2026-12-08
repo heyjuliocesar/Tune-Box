@@ -66,7 +66,13 @@ try {
     $botao = $A::FromHandle($h).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
     $botao.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Milliseconds 1500; Foto "$n-historico"
-    Tecla ([Win32]::VK_ESCAPE); Foto "$($n + 1)-voltou-ao-launcher"
+    Tecla ([Win32]::VK_ESCAPE)
+    # As Configuracoes sao o outro botao do canto.
+    $cond = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, 'SettingsButton')
+    $botao = $A::FromHandle($h).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    $botao.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 1500; Foto "$($n + 1)-configuracoes"
+    Tecla ([Win32]::VK_ESCAPE); Foto "$($n + 2)-voltou-ao-launcher"
     '-- registro do app --'
     Get-Content $log
 }

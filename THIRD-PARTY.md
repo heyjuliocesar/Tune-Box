@@ -26,12 +26,24 @@ Todos vêm só do nuget.org (ver `nuget.config`).
 Os ícones são da fonte Segoe Fluent Icons, que já vem instalada no Windows 11. O TuneBox só
 pede os ícones ao Windows; a fonte não é copiada nem distribuída com o app.
 
+## Referência de desenho (1.1)
+
+A organização das telas e o movimento da 1.1 foram inspirados em **"PS5 Interactive UI"**, de
+Jarrett Harris, na Comunidade do Figma
+(https://www.figma.com/community/file/1059509432545988663/ps5-interactive-ui), licença CC BY 4.0.
+
+Só as ideias foram aproveitadas: fileira de ícones no alto, o item em foco cresce, o fundo muda
+com ele, a explicação aparece quando se para no item e as configurações são uma lista simples.
+Nenhum ícone, imagem, fonte, som, capa ou marca veio de lá nem da Sony: tudo no TuneBox é
+desenhado pelo projeto (código, formas próprias e a fonte de ícones do Windows). O logo do
+coração foi desenhado pelo projeto (`scripts/gerar-icone.ps1`).
+
 ## Código de outros projetos
 
 Nenhum. Os projetos citados em `docs/planejamento.md` (winutil, winscript, RepairKit, Optimizer,
 Sparkle, optimizerDuck, Microsoft PC Manager) serviram só de referência de funções; o código
-deles não foi lido nem copiado. Os fundos animados são formas próprias, feitas de retângulos e
-arcos.
+deles não foi lido nem copiado. Os fundos animados são formas próprias: retângulos e arcos nos
+da 1.0, elipses com degradê nos da 1.1.
 
 ## Ponto em aberto
 

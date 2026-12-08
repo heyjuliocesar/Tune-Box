@@ -56,6 +56,37 @@ internal static class ToolCatalog
         "Lista tudo o que o TuneBox alterou neste PC.",
         "Só desfaz o que o próprio TuneBox mudou.",
         () => new HistoryView(), Alters: true);
+
+    // As Configurações também: são o outro botão do canto.
+    public static readonly ToolInfo Settings = new("configuracoes", "Configurações", "",
+        "Escolhe o papel de parede e o movimento do TuneBox.",
+        "Só muda o próprio TuneBox, nada no Windows.",
+        () => new SettingsView());
+}
+
+// As preferências do usuário (papel de parede e movimento), lidas do arquivo uma vez ao abrir.
+// Quem muda é a tela Configurações; a janela principal se inscreve em Changed para aplicar na hora.
+internal static class Prefs
+{
+    public static AppSettings Current { get; private set; } = SettingsStore.Load(SettingsStore.DefaultPath);
+
+    public static event Action? Changed;
+
+    public static void Set(AppSettings settings)
+    {
+        if (settings == Current) return;
+        Current = settings;
+        try
+        {
+            SettingsStore.Save(SettingsStore.DefaultPath, settings);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Não conseguiu gravar: a mudança vale agora, só não será lembrada na próxima abertura.
+            Diag.Log("configuração: não gravou (" + ex.Message + ")");
+        }
+        Changed?.Invoke();
+    }
 }
 
 // Os lugares de verdade onde o Windows guarda os programas da inicialização.

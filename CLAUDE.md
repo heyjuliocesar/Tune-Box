@@ -17,7 +17,8 @@ dotnet test                                  # rodar os testes
 dotnet run --project src/TuneBox.App -c Release   # compilar e abrir o app
 powershell -ExecutionPolicy Bypass -File scripts\medir.ps1   # medir abertura, memória, CPU e GPU
 powershell -ExecutionPolicy Bypass -File scripts\conferir-telas.ps1 -Pasta C:\fotos    # percorrer as telas pelo teclado e fotografar
-powershell -ExecutionPolicy Bypass -File scripts\conferir-fundos.ps1 -Pasta C:\fotos   # trocar o fundo pelo menu e fotografar
+powershell -ExecutionPolicy Bypass -File scripts\conferir-visual.ps1 -Pasta C:\fotos   # percorrer as telas SEM tomar o foco (dá para rodar com o Júlio usando o PC) e fotografar
+powershell -ExecutionPolicy Bypass -File scripts\conferir-fundos.ps1 -Pasta C:\fotos   # trocar o fundo e o movimento pelas Configurações, fotografar e conferir se a imagem se mexe
 powershell -ExecutionPolicy Bypass -File scripts\conferir-confirmacao.ps1 -Pasta C:\fotos   # abrir uma confirmação, cancelar e provar que nada mudou (-Tela inicializacao, perfis ou reparo)
 powershell -ExecutionPolicy Bypass -File scripts\conferir-atualizacoes.ps1 -Pasta C:\fotos  # clicar em "Procurar" na tela Atualizações (usa a internet; não instala nada)
 powershell -ExecutionPolicy Bypass -File scripts\conferir-setas.ps1    # setas com o ponteiro do mouse sobre a fileira (mexe no ponteiro e devolve)

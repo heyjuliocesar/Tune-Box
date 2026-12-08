@@ -18,9 +18,9 @@ public sealed partial class LauncherView : UserControl
     private readonly DispatcherQueueTimer _infoTimer;           // conta os 1,2 s até a explicação
     private Area? _selected;                                    // "?" = pode ser null (nenhuma ainda)
 
-    // Avisa a janela principal que o usuário pediu para abrir uma área.
-    // O segundo parâmetro é o ícone, de onde a animação de abrir começa.
-    internal event Action<Area, FrameworkElement>? AreaRequested;
+    // Avisam a janela principal: o usuário pediu para abrir uma área / o foco mudou de área.
+    internal event Action<Area>? AreaRequested;
+    internal event Action<Area>? AreaSelected;
 
     public LauncherView()
     {
@@ -39,13 +39,6 @@ public sealed partial class LauncherView : UserControl
         _infoTimer.IsRepeating = false;
         _infoTimer.Tick += (_, _) => ShowInfo(true);
 
-        // Com as animações do Windows ligadas, a explicação aparece aos poucos e sobe 10 pixels.
-        // Uma "Transition" anima sozinha toda mudança da propriedade; sem ela, a troca é imediata.
-        if (Ui.Motion)
-        {
-            Info.OpacityTransition = new ScalarTransition();
-            Info.TranslationTransition = new Vector3Transition();
-        }
         ShowInfo(false);
 
         Loaded += (_, _) =>
@@ -74,17 +67,12 @@ public sealed partial class LauncherView : UserControl
             Content = new FontIcon { Glyph = area.Glyph, FontSize = 30 },
             CenterPoint = new Vector3(39, 39, 0), // o ícone cresce a partir do meio (78 / 2)
         };
-        if (Ui.Motion)
-        {
-            tile.ScaleTransition = new Vector3Transition();
-            tile.TranslationTransition = new Vector3Transition();
-        }
         AutomationProperties.SetName(tile, area.Name); // o nome lido pelo leitor de tela
 
         // Só o foco do teclado (ou um clique) escolhe a área. Passar o mouse NÃO muda o foco
         // (defeito 2 do QA da 1.0): o mouse só clareia o ícone, pelo molde do botão.
         tile.GotFocus += (_, _) => Select(area);
-        tile.Click += (_, _) => AreaRequested?.Invoke(area, tile);
+        tile.Click += (_, _) => AreaRequested?.Invoke(area);
         return tile;
     }
 
@@ -96,11 +84,15 @@ public sealed partial class LauncherView : UserControl
         // Redesenha a fileira: o escolhido cresce e ganha contorno. Crescer (Scale) não empurra
         // os vizinhos, então quem vem depois é deslocado (Translation) para a distância entre
         // os ícones continuar igual.
-        bool passed = false;
+        // Uma "Transition" anima sozinha toda mudança da propriedade; sem ela (null), a troca é
+        // imediata. É decidido a cada vez porque o "Movimento" pode ser mudado nas Configurações.
+        bool passed = false, motion = Ui.CanAnimate;
         foreach (Area other in Areas.All)
         {
             Button tile = _tiles[other.Id];
             bool chosen = other == area;
+            tile.ScaleTransition = motion ? new Vector3Transition() : null;
+            tile.TranslationTransition = motion ? new Vector3Transition() : null;
             tile.Scale = new Vector3(chosen ? Grow : 1);
             tile.BorderThickness = new Thickness(chosen ? 1.5 : 0);
             tile.Translation = new Vector3(chosen ? Extra : passed ? 2 * Extra : 0, 0, 0);
@@ -115,11 +107,16 @@ public sealed partial class LauncherView : UserControl
         {
             ShowInfo(false);
             _infoTimer.Start(); // Start num relógio já ligado recomeça do zero
+            AreaSelected?.Invoke(area);
         }
     }
 
     private void ShowInfo(bool on)
     {
+        // Com movimento, a explicação aparece aos poucos e sobe 10 pixels.
+        bool motion = Ui.CanAnimate;
+        Info.OpacityTransition = motion ? new ScalarTransition() : null;
+        Info.TranslationTransition = motion ? new Vector3Transition() : null;
         Info.Opacity = on ? 1 : 0;
         Info.Translation = new Vector3(0, on ? 0 : 10, 0);
         // Escondida, a explicação não pode ser clicada nem receber o foco das setas.
@@ -159,6 +156,6 @@ public sealed partial class LauncherView : UserControl
 
     private void OpenButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_selected is not null) AreaRequested?.Invoke(_selected, _tiles[_selected.Id]);
+        if (_selected is not null) AreaRequested?.Invoke(_selected);
     }
 }

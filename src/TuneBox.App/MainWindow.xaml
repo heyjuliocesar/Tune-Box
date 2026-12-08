@@ -16,7 +16,7 @@
         <local:LauncherView x:Name="Launcher" />
 
         <!-- Camada 3: o que foi aberto: a lista de ferramentas de uma área ou uma ferramenta.
-             Começa escondida. Os 72 de cima deixam livre a faixa do alto (camada 5). -->
+             Começa escondida. Os 72 de cima deixam livre a faixa do alto (camada 4). -->
         <Grid x:Name="ToolLayer" Visibility="Collapsed" Padding="32,72,32,28" RowSpacing="16">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -45,15 +45,7 @@
             </ScrollViewer>
         </Grid>
 
-        <!-- Camada 4: o retângulo que cresce do cartão até a janela na hora de abrir. -->
-        <Border x:Name="ZoomLayer" Visibility="Collapsed" IsHitTestVisible="False"
-                Background="{ThemeResource TuneBoxCardBrush}" CornerRadius="12">
-            <Border.RenderTransform>
-                <CompositeTransform x:Name="ZoomTransform" />
-            </Border.RenderTransform>
-        </Border>
-
-        <!-- Camada 5: a faixa do alto. Ela ocupa o lugar da barra de título do Windows, que foi
+        <!-- Camada 4: a faixa do alto. Ela ocupa o lugar da barra de título do Windows, que foi
              escondida (ver MainWindow.xaml.cs): o fundo do app vai até a borda de cima da janela.
              Três colunas: o logo e o nome (por onde se arrasta a janela), os dois botões do
              canto, e um espaço vazio para os botões de minimizar, maximizar e fechar, que o
@@ -95,35 +87,18 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Os dois botões do canto, sempre visíveis: o Histórico e a escolha do fundo. -->
+            <!-- Os dois botões do canto, que aparecem na home: o Histórico e as Configurações. -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-        <Button x:Name="HistoryButton" Click="HistoryButton_Click" Style="{StaticResource TuneBoxRoundButtonStyle}"
-                AutomationProperties.Name="Histórico do que o TuneBox alterou"
-                ToolTipService.ToolTip="Histórico">
-            <FontIcon Glyph="&#xE81C;" FontSize="16" />
-        </Button>
-        <Button x:Name="BackgroundButton" Style="{StaticResource TuneBoxRoundButtonStyle}"
-                AutomationProperties.Name="Escolher o fundo animado"
-                ToolTipService.ToolTip="Fundo animado">
-            <FontIcon Glyph="&#xE771;" FontSize="16" />
-            <Button.Flyout>
-                <!-- A Tag de cada item é o nome do valor em BackgroundKind (no Core). -->
-                <MenuFlyout x:Name="BackgroundMenu" Placement="BottomEdgeAlignedRight">
-                    <RadioMenuFlyoutItem Text="Hiperespaço" Tag="Hyperspace"
-                                         GroupName="Fundo" Click="BackgroundMenu_Click" />
-                    <RadioMenuFlyoutItem Text="Partículas" Tag="Particles"
-                                         GroupName="Fundo" Click="BackgroundMenu_Click" />
-                    <RadioMenuFlyoutItem Text="Retrô neon" Tag="RetroNeon"
-                                         GroupName="Fundo" Click="BackgroundMenu_Click" />
-                    <RadioMenuFlyoutItem Text="Fase em pixel" Tag="PixelStage"
-                                         GroupName="Fundo" Click="BackgroundMenu_Click" />
-                    <RadioMenuFlyoutItem Text="Painel de jogo" Tag="GamePanel"
-                                         GroupName="Fundo" Click="BackgroundMenu_Click" />
-                    <RadioMenuFlyoutItem Text="Desligado" Tag="Off"
-                                         GroupName="Fundo" Click="BackgroundMenu_Click" />
-                </MenuFlyout>
-            </Button.Flyout>
-        </Button>
+                <Button x:Name="HistoryButton" Click="HistoryButton_Click" Style="{StaticResource TuneBoxRoundButtonStyle}"
+                        AutomationProperties.Name="Histórico do que o TuneBox alterou"
+                        ToolTipService.ToolTip="Histórico">
+                    <FontIcon Glyph="&#xE81C;" FontSize="16" />
+                </Button>
+                <Button x:Name="SettingsButton" Click="SettingsButton_Click" Style="{StaticResource TuneBoxRoundButtonStyle}"
+                        AutomationProperties.Name="Configurações"
+                        ToolTipService.ToolTip="Configurações">
+                    <FontIcon Glyph="&#xE713;" FontSize="16" />
+                </Button>
             </StackPanel>
         </Grid>
     </Grid>

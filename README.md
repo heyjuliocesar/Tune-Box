@@ -7,33 +7,41 @@ fazer, qual é o risco e como desfazer.
 
 *English summary at the end.*
 
-![O menu do TuneBox](docs/img/launcher.png)
+![A tela inicial do TuneBox](docs/img/launcher.png)
 
 ## Situação
 
-Versão **1.0.0 em validação**. O código está completo e os testes automáticos passam. Falta
+Versão **1.1.0 em validação**. O código está completo e os testes automáticos passam. Falta
 validar numa máquina virtual tudo o que altera o sistema e usar o app por uma semana. Ainda não
 há release para baixar. O andamento fica em [docs/planejamento.md](docs/planejamento.md), seção 13.
 
 ## O que faz
 
-| Ferramenta | O que faz | Altera o PC? |
-|---|---|---|
-| Desempenho | Uso de memória, processador e discos, ao vivo | Não |
-| Disco | Cada disco e o que o Windows diz da saúde dele | Não |
-| Segurança | Se o antivírus e o firewall estão ligados | Não |
-| Limpeza | Apaga temporários, sobras de erros, cache do DirectX e a lixeira | Sim |
-| Inicialização | Liga e desliga o que abre junto com o Windows | Sim, com Desfazer |
-| Atualizações | Atualiza aplicativos pelo winget e lista o Windows Update | Só o que você marcar |
-| Perfis | Animações, transparência, plano de energia e Modo de Jogo de uma vez | Sim, com Desfazer |
-| Reparo | Roda DISM, sfc e chkdsk e guarda o relatório | Sim |
-| Histórico | Tudo o que o TuneBox já alterou, com Desfazer onde há volta | — |
+A tela inicial tem quatro áreas. Parar numa delas mostra para que serve, o risco e a situação de
+agora; abrir mostra as ferramentas da área.
 
-Cinco fundos animados (Hiperespaço, Partículas, Retrô neon, Fase em pixel, Painel de jogo). Eles
-congelam quando a janela perde o foco ou as animações do Windows estão desligadas, e somem na
-bateria e no modo de alto contraste.
+| Área | Ferramenta | O que faz | Altera o PC? |
+|---|---|---|---|
+| Meu PC | Desempenho | Uso de memória, processador e discos, ao vivo | Não |
+| Meu PC | Disco | Cada disco e o que o Windows diz da saúde dele | Não |
+| Meu PC | Segurança | Se o antivírus e o firewall estão ligados | Não |
+| Limpeza | Limpeza | Apaga temporários, sobras de erros, cache do DirectX e a lixeira | Sim |
+| Limpeza | Inicialização | Liga e desliga o que abre junto com o Windows | Sim, com Desfazer |
+| Perfis | Perfis | Animações, transparência, plano de energia e Modo de Jogo de uma vez | Sim, com Desfazer |
+| Manutenção | Atualizações | Atualiza aplicativos pelo winget e lista o Windows Update | Só o que você marcar |
+| Manutenção | Reparo | Roda DISM, sfc e chkdsk e guarda o relatório | Sim |
+| (canto) | Histórico | Tudo o que o TuneBox já alterou, com Desfazer onde há volta | — |
+| (canto) | Configurações | Papel de parede e movimento do próprio TuneBox | Não |
 
-![O fundo Retrô neon](docs/img/fundo-retro-neon.png)
+![A lista de ferramentas de uma área](docs/img/lista-da-area.png)
+
+Oito papéis de parede animados. Os três da 1.1 (Palco de luz, que é o padrão, Esferas e Aurora)
+mudam de cor conforme a área em foco e se deslocam um pouco com o mouse; os cinco da 1.0
+(Hiperespaço, Partículas, Retrô neon, Fase em pixel, Painel de jogo) continuam à escolha. Todos
+ficam parados quando a janela perde o foco, quando as animações do Windows estão desligadas ou
+quando se escolhe "Movimento reduzido" nas Configurações, e somem na bateria e no alto contraste.
+
+![O papel de parede Esferas na cor da área Perfis](docs/img/fundo-esferas.png)
 
 ![Confirmação antes de aplicar um perfil](docs/img/confirmacao.png)
 
@@ -80,13 +88,14 @@ dotnet run --project src/TuneBox.App -c Release
 - `src/TuneBox.Core`: o catálogo de ações e as leituras do sistema, sem tela.
 - `src/TuneBox.Helper`: o ajudante que roda como administrador.
 - `tests/TuneBox.Tests`: os testes (xUnit).
-- `scripts`: medição e conferência das telas pelo teclado.
+- `scripts`: medição e conferência das telas (pelo teclado, ou sem tomar o foco de quem usa o PC).
 - `docs`: o plano, as medições do protótipo e o desenho de cada entrega.
 
 ## Licença
 
-[GPL-3.0](LICENSE). Os componentes de terceiros estão em [THIRD-PARTY.md](THIRD-PARTY.md).
-O TuneBox não tem vínculo com a Microsoft nem com fabricantes de consoles.
+[GPL-3.0](LICENSE). Os componentes de terceiros e a referência de desenho estão em
+[THIRD-PARTY.md](THIRD-PARTY.md). O TuneBox não tem vínculo com a Microsoft nem com fabricantes
+de consoles.
 
 ---
 
@@ -103,6 +112,9 @@ reversible changes store the previous value before applying. The app runs unelev
 helper is elevated on demand and accepts only an action identifier from a fixed catalog, never
 commands, paths or registry keys.
 
-Status: 1.0.0 in validation. Code and automated tests are complete; virtual-machine validation
+Version 1.1 groups the tools into four areas on a new home screen, with animated wallpapers
+tinted by the focused area.
+
+Status: 1.1.0 in validation. Code and automated tests are complete; virtual-machine validation
 of the system-changing actions is pending, and there is no release yet. The interface is in
 Brazilian Portuguese.

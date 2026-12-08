@@ -1,10 +1,11 @@
 using System.Diagnostics;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 using TuneBox.App.Backgrounds;
 using TuneBox.Core;
 using Windows.Foundation;
@@ -18,19 +19,20 @@ namespace TuneBox.App;
 public sealed partial class MainWindow : Window
 {
     private readonly DispatcherQueueTimer _pulseTimer;
-    private readonly UISettings _uiSettings = new();                   // animações do Windows ligadas?
     private readonly AccessibilitySettings _accessibility = new();     // alto contraste ligado?
 
-    private AppSettings _settings = SettingsStore.Load(SettingsStore.DefaultPath);
     private AnimatedBackground? _background;
+    private BackgroundKind _backgroundKind;   // qual fundo está criado agora
     private BackgroundMode _backgroundMode = BackgroundMode.Hidden;
+    private Area _colorArea = Areas.All[0];   // a área que dá a cor ao fundo
+    private Vector2 _mouse;                   // onde o mouse está, de -0,5 a 0,5 (0 = meio da janela)
     private bool _titleBarHighContrast; // com qual valor as cores da barra de título foram aplicadas
 
-    // Onde o usuário está. Home: os dois null. Lista de uma área: só _area. Ferramenta: _openTool
-    // (com _area dizendo de qual área ela veio; o Histórico não vem de nenhuma).
+    // Onde o usuário está. Home: _inside falso. Lista de uma área: só _area. Ferramenta: _openTool
+    // (com _area dizendo de qual área ela veio; Histórico e Configurações não vêm de nenhuma).
+    private bool _inside;
     private Area? _area;
     private ToolInfo? _openTool;
-    private bool _opening;       // true enquanto a animação de abrir roda
 
     public MainWindow()
     {
@@ -40,12 +42,31 @@ public sealed partial class MainWindow : Window
         SetUpTitleBar();
 
         Launcher.AreaRequested += OpenArea;
+        // A área em foco na home dá a cor do fundo e puxa a "câmera" um pouco para o lado dela.
+        Launcher.AreaSelected += area =>
+        {
+            _colorArea = area;
+            _background?.SetHue(area.Hue);
+            AimCamera();
+        };
 
-        // Marca no menu o fundo gravado e cria o fundo.
-        // OfType filtra a lista: fica só com os itens que são RadioMenuFlyoutItem.
-        foreach (RadioMenuFlyoutItem item in BackgroundMenu.Items.OfType<RadioMenuFlyoutItem>())
-            item.IsChecked = (string)item.Tag == _settings.Background.ToString();
+        // A camada de dentro começa escondida, transparente e um pouco menor (ver Swap). As
+        // duas camadas crescem e encolhem a partir do meio da janela.
+        ToolLayer.Opacity = 0;
+        ToolLayer.Scale = new Vector3(InsideAway, InsideAway, 1);
+        Root.SizeChanged += (_, e) => Launcher.CenterPoint = ToolLayer.CenterPoint =
+            new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
+
         CreateBackground();
+        // Trocar o fundo ou o movimento nas Configurações vale na hora.
+        Prefs.Changed += () =>
+        {
+            if (Prefs.Current.Background != _backgroundKind) CreateBackground();
+            UpdateBackground(focused: true); // o usuário acabou de clicar aqui
+        };
+        // O mouse desloca as camadas do fundo. "handledEventsToo: true" = avisar mesmo quando
+        // um botão por cima já tratou o movimento.
+        Root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnPointerMoved), handledEventsToo: true);
 
         // O pulso: uma vez por segundo, na própria thread da interface.
         // As leituras feitas aqui (memória e processador) levam microssegundos.
@@ -151,8 +172,13 @@ public sealed partial class MainWindow : Window
     private void CreateBackground()
     {
         _background?.Detach();
-        _background = _settings.Background switch
+        _backgroundKind = Prefs.Current.Background;
+        // Um fundo novo = uma classe nova em Backgrounds, uma linha aqui e uma em SettingsView.
+        _background = _backgroundKind switch
         {
+            BackgroundKind.LightStage => new LightStageBackground(BackgroundHost),
+            BackgroundKind.Spheres => new SpheresBackground(BackgroundHost),
+            BackgroundKind.Aurora => new AuroraBackground(BackgroundHost),
             BackgroundKind.Hyperspace => new HyperspaceBackground(BackgroundHost),
             BackgroundKind.Particles => new ParticlesBackground(BackgroundHost),
             BackgroundKind.RetroNeon => new RetroNeonBackground(BackgroundHost),
@@ -161,13 +187,16 @@ public sealed partial class MainWindow : Window
             _ => null,
         };
         _backgroundMode = BackgroundMode.Hidden; // um fundo novo nasce escondido
+        _background?.SetHue(_colorArea.Hue);
+        AimCamera();
+        Diag.Log($"fundo: {_backgroundKind}");
     }
 
     // Pergunta ao BackgroundPolicy (no Core) o que fazer e aplica. A regra em si não mora aqui.
     private void UpdateBackground(bool focused)
     {
-        BackgroundMode mode = BackgroundPolicy.Decide(_settings.Background, focused,
-            _uiSettings.AnimationsEnabled, IsOnBattery(), _accessibility.HighContrast);
+        BackgroundMode mode = BackgroundPolicy.Decide(_backgroundKind, focused,
+            Ui.CanAnimate, IsOnBattery(), _accessibility.HighContrast);
         if (mode == _backgroundMode) return;
 
         _backgroundMode = mode;
@@ -175,60 +204,93 @@ public sealed partial class MainWindow : Window
         Diag.Log($"fundo: {mode}");
     }
 
-    private void BackgroundMenu_Click(object sender, RoutedEventArgs e)
+    // O mouse andou: guarda a posição dele como fração da janela e reaponta a câmera.
+    // Com o fundo parado ou escondido não faz nada, para a janela sem foco não trabalhar.
+    private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        // A Tag de cada item do menu é o nome do valor do enum (ver o XAML).
-        var kind = Enum.Parse<BackgroundKind>((string)((FrameworkElement)sender).Tag);
-        if (kind == _settings.Background) return;
+        if (_backgroundMode != BackgroundMode.Running) return;
+        Point p = e.GetCurrentPoint(Root).Position;
+        _mouse = new Vector2((float)(p.X / Root.ActualWidth - 0.5), (float)(p.Y / Root.ActualHeight - 0.5));
+        AimCamera();
+    }
 
-        _settings = _settings with { Background = kind }; // "with" copia o record trocando um campo
-        try
-        {
-            SettingsStore.Save(SettingsStore.DefaultPath, _settings);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Não conseguiu gravar: o fundo troca agora, só não será lembrado na próxima abertura.
-            Diag.Log("configuração: não gravou (" + ex.Message + ")");
-        }
-
-        CreateBackground();
-        UpdateBackground(focused: true); // o usuário acabou de clicar aqui
+    // A "câmera" do fundo olha para onde o mouse está, mais um desvio conforme a área em foco
+    // (a primeira puxa para a esquerda, a última para a direita). É isso que dá profundidade.
+    private void AimCamera()
+    {
+        int index = Areas.All.ToList().IndexOf(_colorArea);
+        _background?.Look(_mouse + new Vector2((index - 1.5f) * 0.22f, 0));
     }
 
     // ---------- Navegação: home, lista de uma área, ferramenta ----------
 
     // Abrir uma área, a partir da home. Área com uma ferramenta só (Perfis) abre direto nela;
     // as outras abrem a lista das suas ferramentas.
-    private void OpenArea(Area area, FrameworkElement tile) => LeaveHome(tile, () =>
+    private void OpenArea(Area area)
     {
+        if (_inside) return;
         _area = area;
+        Swap(inside: true);
         if (area.ToolIds.Count == 1) ShowTool(ToolCatalog.Get(area.ToolIds[0]));
         else ShowList(area, focusToolId: null);
-    });
+    }
 
-    // O Histórico abre como uma ferramenta; a animação parte do próprio botão.
-    private void HistoryButton_Click(object sender, RoutedEventArgs e) =>
-        LeaveHome(HistoryButton, () => ShowTool(ToolCatalog.History));
+    // O Histórico e as Configurações abrem como uma ferramenta, a partir dos botões do canto.
+    private void HistoryButton_Click(object sender, RoutedEventArgs e) => OpenCorner(ToolCatalog.History);
+    private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenCorner(ToolCatalog.Settings);
 
-    // Sai da home: roda a animação a partir de "from" e chama "show", que põe o conteúdo na tela.
-    // "Action" é o tipo de uma função sem parâmetros e sem retorno (como void (*)(void) em C).
-    // "async void" só é aceitável em tratadores de evento como este: permite usar "await"
-    // para esperar a animação sem congelar a janela.
-    private async void LeaveHome(FrameworkElement from, Action show)
+    private void OpenCorner(ToolInfo tool)
     {
-        if (_opening || ToolLayer.Visibility == Visibility.Visible) return;
-        _opening = true;
+        if (_inside) return;
+        Swap(inside: true);
+        ShowTool(tool);
+    }
 
-        if (_uiSettings.AnimationsEnabled)
-            await ZoomFromAsync(from);
+    // Quanto cada camada fica maior ou menor quando está fora da tela: a home sai crescendo
+    // (como se viesse para a frente e passasse por quem olha) e o conteúdo entra de um pouco menor.
+    private const float HomeAway = 1.3f, InsideAway = 0.92f;
 
-        Launcher.Visibility = Visibility.Collapsed;
-        HistoryButton.Visibility = Visibility.Collapsed; // o Histórico só abre a partir da home
-        ToolLayer.Visibility = Visibility.Visible;
-        show();
-        ZoomLayer.Visibility = Visibility.Collapsed;
-        _opening = false;
+    // A troca entre a home e a camada de dentro. Abrir leva 450 ms e voltar 250 ms; sem
+    // movimento (ver Motion, no Core) o tempo é 0 e a troca é imediata.
+    // Uma "Transition" anima sozinha toda mudança da propriedade: aqui basta dizer o valor final.
+    // "async void" só é aceitável em tratadores de evento e funções como esta, que ninguém
+    // espera: permite usar "await" para esperar a animação sem congelar a janela.
+    private async void Swap(bool inside)
+    {
+        _inside = inside;
+        int ms = Motion.Milliseconds(opening: inside, Ui.CanAnimate);
+        TimeSpan time = TimeSpan.FromMilliseconds(ms);
+
+        foreach (FrameworkElement layer in new FrameworkElement[] { Launcher, ToolLayer })
+        {
+            layer.OpacityTransition = ms > 0 ? new ScalarTransition { Duration = time } : null;
+            layer.ScaleTransition = ms > 0 ? new Vector3Transition { Duration = time } : null;
+            layer.Visibility = Visibility.Visible;
+            // Só a camada que está entrando responde ao mouse durante a troca.
+            layer.IsHitTestVisible = (layer == ToolLayer) == inside;
+        }
+        float home = inside ? HomeAway : 1, content = inside ? 1 : InsideAway;
+        Launcher.Opacity = inside ? 0 : 1;
+        Launcher.Scale = new Vector3(home, home, 1);
+        ToolLayer.Opacity = inside ? 1 : 0;
+        ToolLayer.Scale = new Vector3(content, content, 1);
+        // Os botões do canto só valem na home.
+        HistoryButton.Visibility = SettingsButton.Visibility = inside ? Visibility.Collapsed : Visibility.Visible;
+
+        if (ms > 0) await Task.Delay(ms);
+        if (_inside != inside) return; // o usuário já pediu o caminho contrário: deixa com ele
+
+        // A animação acabou: a camada que saiu é tirada de vez (some também para o teclado
+        // e para o leitor de tela).
+        if (inside)
+        {
+            Launcher.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            ToolLayer.Visibility = Visibility.Collapsed;
+            ToolContent.Content = null; // a tela da ferramenta sai e se desinscreve do pulso
+        }
     }
 
     // Mostra a lista das ferramentas de uma área, com o foco na linha pedida.
@@ -257,7 +319,7 @@ public sealed partial class MainWindow : Window
     // Voltar (o botão ou Esc) sobe um nível: da ferramenta para a lista da área, e daí para a home.
     private void BackButton_Click(object sender, RoutedEventArgs e)
     {
-        if (ToolLayer.Visibility != Visibility.Visible) return;
+        if (!_inside) return;
         string? left = _openTool?.Id; // de qual ferramenta o usuário está saindo (null = da lista)
 
         // "is { ToolIds.Count: > 1 }" = não é null e tem mais de uma ferramenta, ou seja, tem lista.
@@ -268,59 +330,13 @@ public sealed partial class MainWindow : Window
         else
         {
             _openTool = null;
-            ToolContent.Content = null;
-            ToolLayer.Visibility = Visibility.Collapsed;
-            Launcher.Visibility = Visibility.Visible;
+            Swap(inside: false);
             Launcher.FocusArea(_area?.Id); // o foco volta para o ícone da mesma área
             _area = null;
-            HistoryButton.Visibility = Visibility.Visible;
             Diag.Log("tela: launcher");
         }
         // Saiu de uma ferramenta: ela pode ter mudado alguma coisa, então relê as situações.
         if (left is not null) ToolStatus.Refresh(left);
-    }
-
-    // Faz o retângulo ZoomLayer crescer da posição do cartão até ocupar a janela, em 450 ms.
-    // Devolve uma Task que termina quando a animação acaba, para o chamador poder dar "await".
-    private Task ZoomFromAsync(FrameworkElement card)
-    {
-        // Onde o cartão está, em coordenadas da janela.
-        Rect from = card.TransformToVisual(Root).TransformBounds(new Rect(0, 0, card.ActualWidth, card.ActualHeight));
-
-        // ZoomLayer tem o tamanho da janela; começamos com ele encolhido e deslocado para
-        // coincidir com o cartão, e animamos até escala 1 e deslocamento 0.
-        ZoomTransform.ScaleX = from.Width / Root.ActualWidth;
-        ZoomTransform.ScaleY = from.Height / Root.ActualHeight;
-        ZoomTransform.TranslateX = from.X;
-        ZoomTransform.TranslateY = from.Y;
-        ZoomLayer.Visibility = Visibility.Visible;
-
-        var storyboard = new Storyboard();
-        void Animate(string property, double to)
-        {
-            var animation = new DoubleAnimation
-            {
-                To = to,
-                Duration = TimeSpan.FromMilliseconds(450),
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, // rápido no início, suave no fim
-            };
-            Storyboard.SetTarget(animation, ZoomTransform);
-            Storyboard.SetTargetProperty(animation, property);
-            storyboard.Children.Add(animation);
-        }
-        Animate("ScaleX", 1);
-        Animate("ScaleY", 1);
-        Animate("TranslateX", 0);
-        Animate("TranslateY", 0);
-
-        var finished = new TaskCompletionSource();
-        storyboard.Completed += (_, _) =>
-        {
-            storyboard.Stop(); // solta os valores, para a próxima abertura poder defini-los de novo
-            finished.SetResult();
-        };
-        storyboard.Begin();
-        return finished.Task;
     }
 
     // ---------- API do Windows ----------

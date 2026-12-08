@@ -17,7 +17,42 @@ public sealed class AppSettingsTests : IDisposable
     public void Arquivo_ausente_devolve_o_padrao()
     {
         Assert.Equal(new AppSettings(), SettingsStore.Load(Arquivo));
-        Assert.Equal(BackgroundKind.Hyperspace, new AppSettings().Background);
+        Assert.Equal(BackgroundKind.LightStage, new AppSettings().Background); // o Palco de luz
+        Assert.False(new AppSettings().ReducedMotion);
+    }
+
+    // O Júlio quer ver o Palco de luz ao abrir a 1.1, mesmo tendo escolhido outro fundo na 1.0.
+    // O arquivo da 1.0 não tem o campo Version: é assim que ele é reconhecido.
+    [Fact]
+    public void Preferencia_gravada_pela_1_0_volta_uma_vez_para_o_Palco_de_luz()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Arquivo)!);
+        File.WriteAllText(Arquivo, "{\"Background\":\"Particles\"}");
+
+        AppSettings lido = SettingsStore.Load(Arquivo);
+        Assert.Equal(BackgroundKind.LightStage, lido.Background);
+
+        // "Uma vez": se depois disso o usuário escolher um fundo antigo, a escolha fica.
+        SettingsStore.Save(Arquivo, lido with { Background = BackgroundKind.Particles });
+        Assert.Equal(BackgroundKind.Particles, SettingsStore.Load(Arquivo).Background);
+    }
+
+    [Fact]
+    public void Movimento_reduzido_e_gravado_e_lido()
+    {
+        SettingsStore.Save(Arquivo, new AppSettings(ReducedMotion: true));
+
+        Assert.True(SettingsStore.Load(Arquivo).ReducedMotion);
+    }
+
+    // Arquivo da versão atual em que falta um campo: o que falta vem com o valor padrão.
+    [Fact]
+    public void Campo_ausente_vem_com_o_valor_padrao()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Arquivo)!);
+        File.WriteAllText(Arquivo, "{\"Version\":2}");
+
+        Assert.Equal(new AppSettings(), SettingsStore.Load(Arquivo));
     }
 
     [Theory]
@@ -44,16 +79,20 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Contains("Particles", File.ReadAllText(Arquivo)); // gravado por nome, legível por gente
     }
 
-    // Os três fundos da 1.0: cada um é gravado pelo nome, lido de volta e tratado pela regra
-    // do fundo como qualquer fundo animado (roda com foco, some na bateria).
+    // Os fundos que vieram depois dos dois primeiros (três na 1.0, três na 1.1): cada um é
+    // gravado pelo nome, lido de volta e tratado pela regra do fundo como qualquer fundo animado
+    // (roda com foco, some na bateria).
     [Theory]
     [InlineData("RetroNeon")]
     [InlineData("PixelStage")]
     [InlineData("GamePanel")]
+    [InlineData("LightStage")]
+    [InlineData("Spheres")]
+    [InlineData("Aurora")]
     public void Os_fundos_novos_sao_gravados_pelo_nome_e_seguem_a_regra(string nome)
     {
-        File.WriteAllText(Directory.CreateDirectory(Path.GetDirectoryName(Arquivo)!).FullName + "\\settings.json",
-            $"{{\"Background\":\"{nome}\"}}");
+        SettingsStore.Save(Arquivo, new AppSettings(Enum.Parse<BackgroundKind>(nome)));
+        Assert.Contains($"\"{nome}\"", File.ReadAllText(Arquivo));
 
         BackgroundKind fundo = SettingsStore.Load(Arquivo).Background;
 

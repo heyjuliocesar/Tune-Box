@@ -17,7 +17,6 @@
                 <ResourceDictionary x:Key="Default">
                     <SolidColorBrush x:Key="TuneBoxBackdropBrush" Color="#05060A" />
                     <SolidColorBrush x:Key="TuneBoxPanelBrush" Color="#E60B0D14" />
-                    <SolidColorBrush x:Key="TuneBoxCardBrush" Color="#F2141829" />
                     <!-- As cores "#AARRGGBB" começam pela opacidade: 29 = 16%, 0D = 5%, D9 = 85%. -->
                     <!-- Ícone da home: branco quase transparente, mais claro em cima. -->
                     <LinearGradientBrush x:Key="TuneBoxTileBrush" StartPoint="0.3,0" EndPoint="0.7,1">
@@ -35,7 +34,6 @@
                 <ResourceDictionary x:Key="HighContrast">
                     <SolidColorBrush x:Key="TuneBoxBackdropBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="TuneBoxPanelBrush" Color="{ThemeResource SystemColorWindowColor}" />
-                    <SolidColorBrush x:Key="TuneBoxCardBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
                     <SolidColorBrush x:Key="TuneBoxTileBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
                     <SolidColorBrush x:Key="TuneBoxTileBorderBrush" Color="{ThemeResource SystemColorHighlightColor}" />
                     <SolidColorBrush x:Key="TuneBoxHoverBrush" Color="{ThemeResource SystemColorHighlightColor}" Opacity="0.3" />
