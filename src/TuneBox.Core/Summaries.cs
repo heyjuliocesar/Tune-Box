@@ -101,4 +101,10 @@ public static class Summaries
             ? "Perfil atual: Personalizado"
             : "Ajustes personalizados (nenhum dos perfis)";
     }
+
+    // Quantos dos ajustes de privacidade estão ligados.
+    public static string Privacy(int total, int on) =>
+        on == 0 ? $"{total} ajustes de privacidade, todos desligados"
+        : on == total ? $"{total} ajustes de privacidade, todos ligados"
+        : $"{on} de {total} ajustes de privacidade ligados";
 }

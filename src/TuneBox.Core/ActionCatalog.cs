@@ -30,6 +30,8 @@ public static class ActionCatalog
     public const string EndProcess = "processos.encerrar";
     public const string UninstallApp = "apps.desinstalar";
     public const string TaskToggle = "tarefas.alternar";
+    public const string PrivacyToggle = "privacidade.alternar";
+    public const string RemovePreinstalled = "apps.remover-pre-instalado";
 
     private const string NoUndo = "Não tem como desfazer: os arquivos são apagados de vez.";
 
@@ -104,6 +106,18 @@ public static class ActionCatalog
             "Muda só o interruptor da tarefa no Agendador de Tarefas do Windows. A tarefa não é apagada e o programa continua instalado.",
             Risk.Caution, Evidence.Plausible, RequiresAdmin: false, Reversible: true,
             "Mude o interruptor de volta nesta tela ou use Desfazer no Histórico."),
+
+        new(PrivacyToggle, "Ligar ou desligar um ajuste de privacidade",
+            "Escolhe o que o Windows pode fazer com os dados da sua conta: anúncios, sugestões e recursos de IA.",
+            "Muda um ajuste da sua conta do Windows, o mesmo que as Configurações do Windows mudam. Nenhum programa é instalado ou removido. Alguns ajustes só aparecem depois de sair da conta e entrar de novo.",
+            Risk.Safe, Evidence.Plausible, RequiresAdmin: false, Reversible: true,
+            "Mude o interruptor de volta nesta tela ou use Desfazer no Histórico."),
+
+        new(RemovePreinstalled, "Remover um aplicativo pré-instalado",
+            "Tira da sua conta um aplicativo que veio com o Windows e que você não usa.",
+            "Remove o aplicativo da sua conta do Windows, com os dados que ele guardou no PC. As outras contas do PC não mudam.",
+            Risk.Caution, Evidence.Plausible, RequiresAdmin: false, Reversible: false,
+            "Não tem desfazer pelo TuneBox. Para ter o aplicativo de volta, instale de novo pela Microsoft Store."),
 
         new(RestorePoint.ActionId, "Criar um ponto de restauração",
             "Pede ao Windows uma \"foto\" do sistema, para onde dá para voltar pela Restauração do Sistema.",

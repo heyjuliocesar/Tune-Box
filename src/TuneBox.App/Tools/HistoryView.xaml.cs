@@ -39,7 +39,8 @@ public sealed partial class HistoryView : UserControl
         // Só tem Desfazer o que guardou o valor anterior, ainda não foi desfeito e é de um tipo
         // que esta versão sabe desfazer (liga/desliga da inicialização ou de uma tarefa, e perfil aplicado).
         bool canUndo = entry.UndoData is not null && !undone
-            && entry.ActionId is ActionCatalog.StartupToggle or ActionCatalog.ApplyProfile or ActionCatalog.TaskToggle;
+            && entry.ActionId is ActionCatalog.StartupToggle or ActionCatalog.ApplyProfile or ActionCatalog.TaskToggle
+                or ActionCatalog.PrivacyToggle;
 
         var texts = new StackPanel { Spacing = 2 };
         texts.Children.Add(new TextBlock
@@ -85,6 +86,11 @@ public sealed partial class HistoryView : UserControl
             UndoTask(entry);
             return;
         }
+        if (entry.ActionId == ActionCatalog.PrivacyToggle)
+        {
+            UndoPrivacy(entry);
+            return;
+        }
         try
         {
             // Para um perfil, lê os ajustes de agora e os de antes (guardados no histórico) para
@@ -111,6 +117,30 @@ public sealed partial class HistoryView : UserControl
             History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
                 profile ? "Os ajustes voltaram ao que eram antes." : "O interruptor voltou ao valor anterior.",
                 undoes: entry.Id));
+            State.Text = "Desfeito.";
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or SecurityException)
+        {
+            State.Text = "Não foi possível desfazer: " + e.Message;
+        }
+        Load();
+    }
+
+    // Desfazer de um ajuste de privacidade: o valor do registro volta ao que o histórico guardou.
+    private async void UndoPrivacy(HistoryEntry entry)
+    {
+        try
+        {
+            if (!await Ui.ConfirmAsync(XamlRoot, "Desfazer esta alteração?",
+                    $"\"{entry.Title}\" será desfeito: o ajuste volta ao valor que tinha antes.",
+                    "Seguro. Só muda um ajuste da sua conta do Windows.",
+                    "Mude o interruptor de novo na tela Privacidade.",
+                    "Desfazer"))
+                return;
+
+            Privacy.Restore(Registry.CurrentUser, entry.UndoData!);
+            History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
+                "O ajuste voltou ao valor anterior.", undoes: entry.Id));
             State.Text = "Desfeito.";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or SecurityException)

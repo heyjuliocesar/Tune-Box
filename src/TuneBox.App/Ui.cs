@@ -97,7 +97,8 @@ internal static class Ui
 
     // Uma linha de lista: título em destaque e explicação à esquerda; à direita, o controle que
     // age sobre ela (um botão, um interruptor) ou nada.
-    public static Grid ActionRow(string title, string detail, FrameworkElement? right = null)
+    // "wrap" = a explicação quebra em várias linhas em vez de terminar em "...".
+    public static Grid ActionRow(string title, string detail, FrameworkElement? right = null, bool wrap = false)
     {
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(new TextBlock
@@ -110,10 +111,10 @@ internal static class Ui
         {
             Text = detail,
             Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-            TextWrapping = TextWrapping.NoWrap,
+            TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
             TextTrimming = TextTrimming.CharacterEllipsis, // texto comprido termina em "..."
         };
-        ToolTipService.SetToolTip(hint, detail);            // e aparece inteiro ao parar o mouse
+        if (!wrap) ToolTipService.SetToolTip(hint, detail); // e aparece inteiro ao parar o mouse
         texts.Children.Add(hint);
 
         var row = new Grid { ColumnSpacing = 16 };

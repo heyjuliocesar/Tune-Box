@@ -49,6 +49,10 @@ internal static class ToolCatalog
             "Mostra os programas que o Windows abre sozinho em horas marcadas e liga ou desliga as tarefas deles.",
             "Muda o interruptor de uma tarefa. Dá para desfazer pelo Histórico.",
             () => new TasksView(), Alters: true),
+        new("pre-instalados", "Apps pré-instalados", "",
+            "Remove da sua conta aplicativos que vieram com o Windows e que você não usa.",
+            "Remover não tem volta pelo TuneBox: só reinstalando pela Microsoft Store.",
+            () => new PreinstalledView(), Alters: true),
         new("atualizacoes", "Atualizações", "",
             "Procura versões novas dos seus aplicativos e do Windows, e instala as que você escolher.",
             "Só instala depois da sua confirmação. Usa a internet só quando você clica em Procurar.",
@@ -60,6 +64,10 @@ internal static class ToolCatalog
             "Troca de uma vez as animações, a transparência e o plano de energia: mais FPS ou mais visual.",
             "Muda ajustes do Windows. Mostra antes o que muda e dá para desfazer pelo Histórico.",
             () => new ProfilesView(), Alters: true),
+        new("privacidade", "Privacidade", "",
+            "Liga e desliga o que o Windows pode fazer com os dados da sua conta: anúncios, sugestões e recursos de IA.",
+            "Muda ajustes da sua conta do Windows. Dá para desfazer pelo Histórico.",
+            () => new PrivacyView(), Alters: true),
         new("reparo", "Reparo", "",
             "Roda as ferramentas de conserto do próprio Windows (DISM, sfc e chkdsk) e guarda o relatório.",
             "Pede administrador e pode demorar bastante. Só roda depois da sua confirmação.",
@@ -155,6 +163,7 @@ internal static class ToolStatus
         Lines["drivers"] = ("Abra para ver os drivers instalados", Ui.Info);
 
         Lines["tarefas"] = ("Abra para ver as tarefas agendadas", Ui.Info);
+        Lines["pre-instalados"] = ("Abra para ver os aplicativos que vieram com o Windows", Ui.Info);
         // A lista de aplicativos vem do winget, que demora: só com a tela aberta.
         Lines["desinstalar"] = ("Abra para ver os aplicativos instalados", Ui.Info);
         // Processos mudam o tempo todo: a lista só é lida com a tela aberta.
@@ -225,6 +234,20 @@ internal static class ToolStatus
         Set("perfis", await Task.Run(() =>
             (Summaries.Profile(Tuning.Read(Microsoft.Win32.Registry.CurrentUser), Tuning.PowerPlans(),
                 Prefs.Current.CustomProfile), Ui.Info)));
+
+        // Seis leituras do registro da conta.
+        Set("privacidade", await Task.Run(() =>
+        {
+            try
+            {
+                int on = Privacy.Settings.Count(s => Privacy.IsOn(Microsoft.Win32.Registry.CurrentUser, s));
+                return (Summaries.Privacy(Privacy.Settings.Count, on), Ui.Info);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                return ("Não foi possível ler os ajustes de privacidade", Ui.Unknown);
+            }
+        }));
 
         // Medir a limpeza percorre milhares de arquivos: só ao abrir o app e ao voltar da Limpeza.
         if (leftTool is null or "limpeza")

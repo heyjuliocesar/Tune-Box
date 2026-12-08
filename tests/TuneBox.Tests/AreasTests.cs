@@ -19,7 +19,7 @@ public class AreasTests
 
         // Ordenadas, as duas listas têm de ser iguais: nenhuma ferramenta sobrando, faltando ou repetida.
         Assert.Equal(
-            new[] { "atualizacoes", "desempenho", "desinstalar", "disco", "drivers", "espaco", "inicializacao", "limpeza", "perfis", "processos", "reparo", "seguranca", "tarefas" },
+            new[] { "atualizacoes", "desempenho", "desinstalar", "disco", "drivers", "espaco", "inicializacao", "limpeza", "perfis", "pre-instalados", "privacidade", "processos", "reparo", "seguranca", "tarefas" },
             ferramentas.Order());
     }
 
@@ -27,8 +27,8 @@ public class AreasTests
     public void As_ferramentas_de_cada_area_sao_as_do_desenho_aprovado()
     {
         Assert.Equal(["desempenho", "processos", "disco", "espaco", "seguranca"], Areas.All[0].ToolIds);
-        Assert.Equal(["limpeza", "inicializacao", "desinstalar", "tarefas"], Areas.All[1].ToolIds);
-        Assert.Equal(["perfis"], Areas.All[2].ToolIds); // uma só: a área abre direto nela
+        Assert.Equal(["limpeza", "inicializacao", "desinstalar", "pre-instalados", "tarefas"], Areas.All[1].ToolIds);
+        Assert.Equal(["perfis", "privacidade"], Areas.All[2].ToolIds);
         Assert.Equal(["atualizacoes", "drivers", "reparo"], Areas.All[3].ToolIds);
     }
 

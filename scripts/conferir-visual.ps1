@@ -62,8 +62,8 @@ function Voltar([int]$esperaMs = 900) { Apertar (AcharId 'BackButton'); Start-Sl
 $cedilha = [char]0xE7; $aTil = [char]0xE3; $oTil = [char]0xF5
 $areas = @(
     @{ nome = 'Meu PC'; foto = 'meupc'; telas = @(@('Desempenho', 'desempenho', 1500), @('Processos', 'processos', 3500), @('Disco', 'disco', 2500), @("Espa${cedilha}o", 'espaco', 6000), @("Seguran${cedilha}a", 'seguranca', 2500)) },
-    @{ nome = 'Limpeza'; foto = 'limpeza'; telas = @(@('Limpeza', 'limpeza', 8000), @("Inicializa${cedilha}${aTil}o", 'inicializacao', 2000), @('Desinstalar', 'desinstalar', 12000), @('Tarefas agendadas', 'tarefas', 3500)) },
-    @{ nome = 'Perfis'; foto = 'perfis'; telas = @() },
+    @{ nome = 'Limpeza'; foto = 'limpeza'; telas = @(@('Limpeza', 'limpeza', 8000), @("Inicializa${cedilha}${aTil}o", 'inicializacao', 2000), @('Desinstalar', 'desinstalar', 12000), @("Apps pr$([char]0xE9)-instalados", 'pre-instalados', 4000), @('Tarefas agendadas', 'tarefas', 3500)) },
+    @{ nome = 'Perfis'; foto = 'perfis'; telas = @(@('Perfis', 'perfis', 2300), @('Privacidade', 'privacidade', 1500)) },
     @{ nome = "Manuten${cedilha}${aTil}o"; foto = 'manutencao'; telas = @(@("Atualiza${cedilha}${oTil}es", 'atualizacoes', 1500), @('Drivers', 'drivers', 7000), @('Reparo', 'reparo', 1500)) }
 )
 
@@ -76,18 +76,15 @@ try {
         Apertar (Achar $area.nome $Tipo::Button)
         Start-Sleep -Milliseconds 120; Foto "$n-abrindo-$($area.foto)"   # no meio dos 450 ms da troca
         Start-Sleep -Milliseconds 1500
-        if ($area.telas.Count -eq 0) {
-            Start-Sleep -Milliseconds 800; Foto "$n-$($area.foto)"
-            # Perfis: marca a opcao "Personalizado" (so marcar nao muda nada) para ver os ajustes dela.
-            Marcar "Personalizado. Voc$([char]0xEA) escolhe cada ajuste. O TuneBox guarda a sua escolha."
-            Start-Sleep -Milliseconds 800; Foto "$n-$($area.foto)-personalizado"
-        }
-        else {
-            Foto "$n-lista-$($area.foto)"
-            foreach ($tela in $area.telas) {
-                Apertar (Achar $tela[0] $Tipo::Button); Start-Sleep -Milliseconds $tela[2]; Foto "$n-$($tela[1])"
-                Voltar
+        Foto "$n-lista-$($area.foto)"
+        foreach ($tela in $area.telas) {
+            Apertar (Achar $tela[0] $Tipo::Button); Start-Sleep -Milliseconds $tela[2]; Foto "$n-$($tela[1])"
+            if ($tela[1] -eq 'perfis') {
+                # Perfis: marca a opcao "Personalizado" (so marcar nao muda nada) para ver os ajustes dela.
+                Marcar "Personalizado. Voc$([char]0xEA) escolhe cada ajuste. O TuneBox guarda a sua escolha."
+                Start-Sleep -Milliseconds 800; Foto "$n-perfis-personalizado"
             }
+            Voltar
         }
         Apertar (AcharId 'BackButton'); Start-Sleep -Milliseconds 60; Foto "$n-voltando-$($area.foto)"   # no meio dos 250 ms
         Start-Sleep -Milliseconds 900

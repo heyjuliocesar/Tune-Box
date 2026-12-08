@@ -39,6 +39,8 @@ public class HelperTests
     [InlineData("processos.encerrar")]
     [InlineData("apps.desinstalar")]
     [InlineData("tarefas.alternar")]
+    [InlineData("privacidade.alternar")]
+    [InlineData("apps.remover-pre-instalado")]
     public void Recusa_acao_do_catalogo_que_nao_exige_administrador(string id)
     {
         Assert.True(ActionCatalog.TryGet(id, out _)); // existe no catálogo...

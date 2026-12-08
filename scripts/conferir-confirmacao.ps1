@@ -4,7 +4,7 @@
 # Uso: powershell -ExecutionPolicy Bypass -File scripts\conferir-confirmacao.ps1 -Pasta C:\algum\lugar [-Tela perfis]
 param(
     [Parameter(Mandatory)][string]$Pasta,
-    [ValidateSet('inicializacao', 'perfis', 'personalizado', 'reparo', 'processos', 'desinstalar', 'tarefas')][string]$Tela = 'inicializacao'
+    [ValidateSet('inicializacao', 'perfis', 'personalizado', 'reparo', 'processos', 'desinstalar', 'tarefas', 'privacidade', 'pre-instalados')][string]$Tela = 'inicializacao'
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\win32.ps1"
@@ -19,8 +19,8 @@ $prefsAntes = if (Test-Path $prefs) { Get-Content $prefs -Raw } else { $null }
 
 # O caminho ate cada tela: quantas setas para a direita ate a area e, na lista da area, quantas
 # para baixo ate a ferramenta. -1 = a area nao tem lista (Perfis abre direto).
-$caminho = @{ inicializacao = @(1, 1); perfis = @(2, -1); personalizado = @(2, -1); reparo = @(3, 2)
-    processos = @(0, 1); desinstalar = @(1, 2); tarefas = @(1, 3) }
+$caminho = @{ inicializacao = @(1, 1); perfis = @(2, 0); personalizado = @(2, 0); reparo = @(3, 2)
+    processos = @(0, 1); desinstalar = @(1, 2); 'pre-instalados' = @(1, 3); tarefas = @(1, 4); privacidade = @(2, 1) }
 
 # Tudo o que estas telas poderiam mudar, como texto, para comparar antes e depois.
 function Estado {
@@ -35,6 +35,14 @@ function Estado {
         @('HKCU:\Control Panel\Desktop', 'UserPreferencesMask')
     )
     $linhas += foreach ($v in $valores) { "$($v[1])|" + ((Get-ItemProperty $v[0] -Name $v[1] -ErrorAction SilentlyContinue).($v[1]) -join ' ') }
+    # Os ajustes de privacidade da conta.
+    $cv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
+    $privacidade = @(@("$cv\AdvertisingInfo", 'Enabled'), @("$cv\Privacy", 'TailoredExperiencesWithDiagnosticDataEnabled'),
+        @("$cv\ContentDeliveryManager", 'SubscribedContent-338389Enabled'), @("$cv\Explorer\Advanced", 'Start_IrisRecommendations'),
+        @("$cv\Search", 'BingSearchEnabled'), @("$cv\Explorer\Advanced", 'ShowCopilotButton'))
+    $linhas += foreach ($v in $privacidade) { "$($v[1])|" + (Get-ItemProperty $v[0] -Name $v[1] -ErrorAction SilentlyContinue).($v[1]) }
+    # Os pacotes de aplicativos da conta (o que a tela Apps pre-instalados poderia remover).
+    $linhas += 'pacotes|' + ((Get-AppxPackage | ForEach-Object { $_.PackageFullName } | Sort-Object) -join ',')
     $linhas += & "$env:SystemRoot\System32\powercfg.exe" /getactivescheme     # o plano de energia ativo
     # As tarefas agendadas de fora da pasta do Windows: caminho e se estao ligadas.
     $agendador = New-Object -ComObject Schedule.Service; $agendador.Connect()
@@ -116,6 +124,18 @@ try {
         }
         if (-not $botao) { throw 'O botao Aplicar nao ligou depois de mudar um ajuste.' }
         Foto 'previa'
+        $botao[1].Invoke()
+    }
+    elseif ($Tela -eq 'privacidade') {
+        $alvo = @(Controles ([System.Windows.Automation.TogglePattern]::Pattern) { param($e) $e.Current.Name -like 'Identificador de an*' })[0]
+        if (-not $alvo) { throw 'Nao achei o interruptor do identificador de anuncios.' }
+        "interruptor: $($alvo[0].Current.Name)"
+        $alvo[1].Toggle()
+    }
+    elseif ($Tela -eq 'pre-instalados') {
+        $botao = @(Controles $Invoke { param($e) $e.Current.Name -like 'Remover: *' })[0]
+        if (-not $botao) { throw 'Nenhum aplicativo da lista esta instalado nesta conta.' }
+        "botao: $($botao[0].Current.Name)"
         $botao[1].Invoke()
     }
     elseif ($Tela -eq 'tarefas') {

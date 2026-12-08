@@ -11,7 +11,7 @@ fazer, qual é o risco e como desfazer.
 
 ## Situação
 
-Versão **1.3.0 em validação**. O código está completo e os testes automáticos passam. Falta
+Versão **1.4.0 em validação**. O código está completo e os testes automáticos passam. Falta
 validar numa máquina virtual tudo o que altera o sistema e usar o app por uma semana. Ainda não
 há release para baixar. O andamento fica em [docs/planejamento.md](docs/planejamento.md), seção 13.
 
@@ -30,8 +30,10 @@ agora; abrir mostra as ferramentas da área.
 | Limpeza | Limpeza | Apaga temporários, sobras de erros, cache do DirectX e a lixeira | Sim |
 | Limpeza | Inicialização | Liga e desliga o que abre junto com o Windows | Sim, com Desfazer |
 | Limpeza | Desinstalar | Lista os aplicativos que o winget conhece e desinstala um por vez | Sim |
+| Limpeza | Apps pré-instalados | Remove da sua conta apps que vieram com o Windows, de uma lista fechada (nunca Edge, Store ou peças do sistema) | Sim |
 | Limpeza | Tarefas agendadas | Liga e desliga as tarefas que não são do Windows e que a sua conta pode alterar | Sim, com Desfazer |
 | Perfis | Perfis | Animações, transparência, plano de energia e Modo de Jogo de uma vez: quatro perfis prontos e um personalizado | Sim, com Desfazer |
+| Perfis | Privacidade | Seis interruptores da sua conta: anúncios, sugestões, busca na web e botão do Copilot | Sim, com Desfazer |
 | Manutenção | Atualizações | Atualiza aplicativos pelo winget e instala as atualizações do Windows (menos drivers, opcionais e prévias) | Só depois de você confirmar |
 | Manutenção | Drivers | Lista os drivers instalados e leva à página oficial do fabricante; não baixa nem instala | Não |
 | Manutenção | Reparo | Roda DISM, sfc e chkdsk e guarda o relatório | Sim |
@@ -125,6 +127,8 @@ Version 1.2 adds a read-only driver list, a read-only disk space view and a cust
 Version 1.3 adds a process list with End, app uninstall through winget, scheduled-task switches
 and Windows Update installation through the elevated helper.
 
-Status: 1.3.0 in validation. Code and automated tests are complete; virtual-machine validation
+Version 1.4 adds per-account privacy switches and removal of preinstalled apps from a fixed list.
+
+Status: 1.4.0 in validation. Code and automated tests are complete; virtual-machine validation
 of the system-changing actions is pending, and there is no release yet. The interface is in
 Brazilian Portuguese.
