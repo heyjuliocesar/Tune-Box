@@ -11,7 +11,7 @@ fazer, qual é o risco e como desfazer.
 
 ## Situação
 
-Versão **1.1.0 em validação**. O código está completo e os testes automáticos passam. Falta
+Versão **1.2.0 em validação**. O código está completo e os testes automáticos passam. Falta
 validar numa máquina virtual tudo o que altera o sistema e usar o app por uma semana. Ainda não
 há release para baixar. O andamento fica em [docs/planejamento.md](docs/planejamento.md), seção 13.
 
@@ -24,11 +24,13 @@ agora; abrir mostra as ferramentas da área.
 |---|---|---|---|
 | Meu PC | Desempenho | Uso de memória, processador e discos, ao vivo | Não |
 | Meu PC | Disco | Cada disco e o que o Windows diz da saúde dele | Não |
+| Meu PC | Espaço | Quais pastas ocupam mais espaço, da maior para a menor | Não |
 | Meu PC | Segurança | Se o antivírus e o firewall estão ligados | Não |
 | Limpeza | Limpeza | Apaga temporários, sobras de erros, cache do DirectX e a lixeira | Sim |
 | Limpeza | Inicialização | Liga e desliga o que abre junto com o Windows | Sim, com Desfazer |
-| Perfis | Perfis | Animações, transparência, plano de energia e Modo de Jogo de uma vez | Sim, com Desfazer |
+| Perfis | Perfis | Animações, transparência, plano de energia e Modo de Jogo de uma vez: quatro perfis prontos e um personalizado | Sim, com Desfazer |
 | Manutenção | Atualizações | Atualiza aplicativos pelo winget e lista o Windows Update | Só o que você marcar |
+| Manutenção | Drivers | Lista os drivers instalados e leva à página oficial do fabricante; não baixa nem instala | Não |
 | Manutenção | Reparo | Roda DISM, sfc e chkdsk e guarda o relatório | Sim |
 | (canto) | Histórico | Tudo o que o TuneBox já alterou, com Desfazer onde há volta | — |
 | (canto) | Configurações | Papel de parede e movimento do próprio TuneBox | Não |
@@ -115,6 +117,8 @@ commands, paths or registry keys.
 Version 1.1 groups the tools into four areas on a new home screen, with animated wallpapers
 tinted by the focused area.
 
-Status: 1.1.0 in validation. Code and automated tests are complete; virtual-machine validation
+Version 1.2 adds a read-only driver list, a read-only disk space view and a custom profile.
+
+Status: 1.2.0 in validation. Code and automated tests are complete; virtual-machine validation
 of the system-changing actions is pending, and there is no release yet. The interface is in
 Brazilian Portuguese.

@@ -61,10 +61,10 @@ function Voltar([int]$esperaMs = 900) { Apertar (AcharId 'BackButton'); Start-Sl
 # Os acentos sao montados com [char] porque o PowerShell 5.1 le este arquivo sem acentos.
 $cedilha = [char]0xE7; $aTil = [char]0xE3; $oTil = [char]0xF5
 $areas = @(
-    @{ nome = 'Meu PC'; foto = 'meupc'; telas = @(@('Desempenho', 'desempenho', 1500), @('Disco', 'disco', 2500), @("Seguran${cedilha}a", 'seguranca', 2500)) },
+    @{ nome = 'Meu PC'; foto = 'meupc'; telas = @(@('Desempenho', 'desempenho', 1500), @('Disco', 'disco', 2500), @("Espa${cedilha}o", 'espaco', 6000), @("Seguran${cedilha}a", 'seguranca', 2500)) },
     @{ nome = 'Limpeza'; foto = 'limpeza'; telas = @(@('Limpeza', 'limpeza', 8000), @("Inicializa${cedilha}${aTil}o", 'inicializacao', 2000)) },
     @{ nome = 'Perfis'; foto = 'perfis'; telas = @() },
-    @{ nome = "Manuten${cedilha}${aTil}o"; foto = 'manutencao'; telas = @(@("Atualiza${cedilha}${oTil}es", 'atualizacoes', 1500), @('Reparo', 'reparo', 1500)) }
+    @{ nome = "Manuten${cedilha}${aTil}o"; foto = 'manutencao'; telas = @(@("Atualiza${cedilha}${oTil}es", 'atualizacoes', 1500), @('Drivers', 'drivers', 7000), @('Reparo', 'reparo', 1500)) }
 )
 
 try {
@@ -76,7 +76,12 @@ try {
         Apertar (Achar $area.nome $Tipo::Button)
         Start-Sleep -Milliseconds 120; Foto "$n-abrindo-$($area.foto)"   # no meio dos 450 ms da troca
         Start-Sleep -Milliseconds 1500
-        if ($area.telas.Count -eq 0) { Start-Sleep -Milliseconds 800; Foto "$n-$($area.foto)" }
+        if ($area.telas.Count -eq 0) {
+            Start-Sleep -Milliseconds 800; Foto "$n-$($area.foto)"
+            # Perfis: marca a opcao "Personalizado" (so marcar nao muda nada) para ver os ajustes dela.
+            Marcar "Personalizado. Voc$([char]0xEA) escolhe cada ajuste. O TuneBox guarda a sua escolha."
+            Start-Sleep -Milliseconds 800; Foto "$n-$($area.foto)-personalizado"
+        }
         else {
             Foto "$n-lista-$($area.foto)"
             foreach ($tela in $area.telas) {

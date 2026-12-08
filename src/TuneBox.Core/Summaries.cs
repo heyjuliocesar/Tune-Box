@@ -78,10 +78,27 @@ public static class Summaries
         var n => $"{n} programas abrem junto com o Windows",
     };
 
+    // O espaço livre do disco onde o Windows está (é o que costuma encher). windowsFolder é a
+    // pasta do Windows ("C:\Windows"); o disco dela é o que começa igual ("C:\").
+    public static string Space(IReadOnlyList<DriveSpace> drives, string windowsFolder)
+    {
+        DriveSpace? system = drives.FirstOrDefault(d =>
+            windowsFolder.StartsWith(d.Name, StringComparison.OrdinalIgnoreCase));
+        return system is null
+            ? "Abra para ver o que ocupa espaço"
+            : $"{system.Name.TrimEnd('\\')} {Format.Bytes(system.FreeBytes)} livres de {Format.Bytes(system.TotalBytes)}";
+    }
+
     // O perfil cujo alvo é igual ao estado atual; se nenhum for, os ajustes são "personalizados".
-    public static string Profile(TuningState current, IReadOnlyCollection<Guid> existingPlans)
+    public static string Profile(TuningState current, IReadOnlyCollection<Guid> existingPlans,
+        TuningState? custom = null)
     {
         Profile? match = Tuning.Profiles.FirstOrDefault(p => Tuning.Target(p, current, existingPlans) == current);
-        return match is null ? "Ajustes personalizados (nenhum dos perfis)" : "Perfil atual: " + match.Name;
+        if (match is not null) return "Perfil atual: " + match.Name;
+
+        // "custom" é o perfil personalizado que o usuário guardou (null = não guardou nenhum).
+        return custom is not null && Tuning.Target(custom, current, existingPlans) == current
+            ? "Perfil atual: Personalizado"
+            : "Ajustes personalizados (nenhum dos perfis)";
     }
 }

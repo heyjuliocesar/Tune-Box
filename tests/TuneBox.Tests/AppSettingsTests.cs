@@ -45,6 +45,39 @@ public sealed class AppSettingsTests : IDisposable
         Assert.True(SettingsStore.Load(Arquivo).ReducedMotion);
     }
 
+    // ---------- Perfil personalizado (1.2) ----------
+
+    [Fact]
+    public void Perfil_personalizado_e_gravado_e_lido()
+    {
+        var meu = new TuningState(false, true, false, Tuning.HighPerformance, GameMode: false);
+
+        SettingsStore.Save(Arquivo, new AppSettings(CustomProfile: meu));
+
+        Assert.Equal(meu, SettingsStore.Load(Arquivo).CustomProfile);
+    }
+
+    [Fact]
+    public void Arquivo_da_1_1_sem_perfil_personalizado_continua_valendo()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Arquivo)!);
+        File.WriteAllText(Arquivo, "{\"Background\":\"Aurora\",\"ReducedMotion\":true,\"Version\":2}");
+
+        Assert.Equal(new AppSettings(BackgroundKind.Aurora, ReducedMotion: true), SettingsStore.Load(Arquivo));
+    }
+
+    [Fact]
+    public void Perfil_personalizado_sem_plano_de_energia_e_ignorado_e_o_resto_fica()
+    {
+        // O arquivo é texto e pode ter sido editado à mão: um plano "zerado" não é um plano.
+        Directory.CreateDirectory(Path.GetDirectoryName(Arquivo)!);
+        File.WriteAllText(Arquivo, "{\"Background\":\"Aurora\",\"Version\":2,\"CustomProfile\":" +
+            "{\"WindowAnimations\":true,\"ContentAnimations\":true,\"Transparency\":true," +
+            "\"PowerPlan\":\"00000000-0000-0000-0000-000000000000\",\"GameMode\":true}}");
+
+        Assert.Equal(new AppSettings(BackgroundKind.Aurora), SettingsStore.Load(Arquivo));
+    }
+
     // Arquivo da versão atual em que falta um campo: o que falta vem com o valor padrão.
     [Fact]
     public void Campo_ausente_vem_com_o_valor_padrao()

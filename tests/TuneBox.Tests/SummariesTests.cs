@@ -114,4 +114,19 @@ public class SummariesTests
         Assert.Equal("1 programa abre junto com o Windows", Summaries.Startup([Entrada("a", true), Entrada("b", false)]));
         Assert.Equal("2 programas abrem junto com o Windows", Summaries.Startup([Entrada("a", true), Entrada("b", true)]));
     }
+
+    [Fact]
+    public void Space_mostra_o_espaco_livre_do_disco_do_Windows()
+    {
+        const long GB = 1024L * 1024 * 1024;
+        DriveSpace[] discos = [new("D:\\", "Jogos", 1000 * GB, 900 * GB), new("C:\\", "", 465 * GB, 120 * GB)];
+
+        Assert.Equal("C: 120,0 GB livres de 465,0 GB", Summaries.Space(discos, @"C:\Windows"));
+    }
+
+    [Fact]
+    public void Space_sem_o_disco_do_Windows_na_lista_convida_a_abrir()
+    {
+        Assert.Equal("Abra para ver o que ocupa espaço", Summaries.Space([], @"C:\Windows"));
+    }
 }

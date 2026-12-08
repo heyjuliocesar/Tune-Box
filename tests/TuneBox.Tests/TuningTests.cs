@@ -177,6 +177,64 @@ public sealed class TuningTests : IDisposable
         ], Tuning.Describe(new TuningState(false, true, false, Tuning.HighPerformance, true)));
     }
 
+    // ---------- Perfil personalizado (1.2) ----------
+
+    [Fact]
+    public void O_alvo_do_personalizado_e_exatamente_o_que_o_usuario_escolheu()
+    {
+        // Diferente dos quatro perfis prontos, o personalizado pode até desligar o Modo de Jogo.
+        var escolhido = new TuningState(false, true, false, Tuning.HighPerformance, GameMode: false);
+
+        TuningState alvo = Tuning.Target(escolhido, Tudo, [Tuning.Balanced, Tuning.HighPerformance]);
+
+        Assert.Equal(escolhido, alvo);
+    }
+
+    [Fact]
+    public void Personalizado_com_plano_que_o_PC_nao_tem_mantem_o_plano_atual()
+    {
+        var escolhido = new TuningState(false, false, false, Tuning.HighPerformance, true);
+
+        TuningState alvo = Tuning.Target(escolhido, Tudo, [Tuning.Balanced]); // notebook só com o Equilibrado
+
+        Assert.Equal(escolhido with { PowerPlan = Tuning.Balanced }, alvo);
+    }
+
+    [Fact]
+    public void Economia_de_energia_tem_nome()
+    {
+        Assert.Equal("Economia de energia", Tuning.PlanName(Tuning.PowerSaver));
+    }
+
+    [Fact]
+    public void Os_planos_oferecidos_sao_os_que_o_PC_tem_numa_ordem_fixa()
+    {
+        Guid outro = Guid.NewGuid(); // plano criado pelo fabricante do notebook, por exemplo
+
+        // O PC devolve os planos em qualquer ordem; a tela mostra sempre na mesma.
+        Assert.Equal([Tuning.Balanced, Tuning.HighPerformance, Tuning.PowerSaver],
+            Tuning.PlanChoices([Tuning.PowerSaver, outro, Tuning.HighPerformance, Tuning.Balanced], Tuning.Balanced));
+        // Plano que o PC não tem não é oferecido.
+        Assert.Equal([Tuning.Balanced], Tuning.PlanChoices([Tuning.Balanced], Tuning.Balanced));
+        // O plano em uso entra mesmo sem nome conhecido, para "deixar como está" ser possível.
+        Assert.Equal([Tuning.Balanced, outro], Tuning.PlanChoices([outro, Tuning.Balanced], outro));
+    }
+
+    [Fact]
+    public void Resumo_diz_Personalizado_quando_o_PC_esta_no_perfil_do_usuario()
+    {
+        Guid[] planos = [Tuning.Balanced, Tuning.HighPerformance];
+        var meu = new TuningState(true, true, true, Tuning.Balanced, GameMode: false);
+
+        Assert.Equal("Perfil atual: Personalizado", Summaries.Profile(meu, planos, custom: meu));
+        // Outro estado: nem os quatro, nem o do usuário.
+        Assert.Equal("Ajustes personalizados (nenhum dos perfis)",
+            Summaries.Profile(meu with { Transparency = false }, planos, custom: meu));
+        // Personalizado igual a um perfil pronto: vale o nome do pronto.
+        var igualAoVisual = new TuningState(true, true, true, Tuning.Balanced, true);
+        Assert.Equal("Perfil atual: Visual completo", Summaries.Profile(igualAoVisual, planos, custom: igualAoVisual));
+    }
+
     [Fact]
     public void Resumo_diz_qual_perfil_esta_valendo_ou_que_e_personalizado()
     {

@@ -11,7 +11,7 @@ public enum BackgroundKind { LightStage, Spheres, Aurora, Hyperspace, Particles,
 // As preferências do usuário; novas opções entram como novos campos com valor padrão.
 // Version é a versão do FORMATO do arquivo (não a do app): o arquivo da 1.0 não tinha esse campo.
 public sealed record AppSettings(BackgroundKind Background = BackgroundKind.LightStage,
-    bool ReducedMotion = false, int Version = SettingsStore.CurrentVersion);
+    bool ReducedMotion = false, int Version = SettingsStore.CurrentVersion, TuningState? CustomProfile = null);
 
 // Guarda as preferências num arquivo JSON (texto legível). Nada vai para o registro do Windows.
 public static class SettingsStore
@@ -36,6 +36,11 @@ public static class SettingsStore
             // JsonNode é o arquivo "aberto" como uma árvore, para dar para perguntar se um campo existe.
             JsonNode? node = JsonNode.Parse(File.ReadAllText(path));
             AppSettings settings = node.Deserialize<AppSettings>(Options) ?? new AppSettings();
+
+            // O perfil personalizado só vale com um plano de energia de verdade (o arquivo é
+            // texto e pode ter sido editado à mão). Sem isso é como se não houvesse perfil.
+            if (settings.CustomProfile is { } custom && custom.PowerPlan == Guid.Empty)
+                settings = settings with { CustomProfile = null };
 
             // Arquivo gravado pela 1.0 (sem Version): o fundo escolhido lá é esquecido uma vez,
             // para o Palco de luz aparecer ao abrir a versão nova. Quando o usuário escolher

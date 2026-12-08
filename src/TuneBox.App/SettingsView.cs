@@ -46,7 +46,7 @@ internal sealed class SettingsView : UserControl
         // A versão vem do próprio programa (a do .csproj). ToString(3) = três números: 1.1.0.
         string version = typeof(SettingsView).Assembly.GetName().Version?.ToString(3) ?? "";
         var about = new StackPanel { Spacing = 8 };
-        about.Children.Add(Heading("Sobre"));
+        about.Children.Add(Ui.Heading("Sobre"));
         about.Children.Add(Text($"TuneBox {version}. Uma vida extra para o seu PC."));
         about.Children.Add(Text("Software livre, licença GPL-3.0: você pode usar, estudar, modificar e compartilhar."));
         about.Children.Add(Text("A organização das telas e o movimento foram inspirados em \"PS5 Interactive UI\", " +
@@ -77,17 +77,10 @@ internal sealed class SettingsView : UserControl
         };
 
         var part = new StackPanel { Spacing = 6 };
-        part.Children.Add(Heading(title));
+        part.Children.Add(Ui.Heading(title));
         part.Children.Add(new TextBlock { Text = hint, Style = (Style)Application.Current.Resources["TuneBoxHintStyle"] });
         part.Children.Add(group);
         return part;
-    }
-
-    private static TextBlock Heading(string text)
-    {
-        var heading = new TextBlock { Text = text, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] };
-        AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        return heading;
     }
 
     private static TextBlock Text(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };

@@ -4,7 +4,7 @@
 # Uso: powershell -ExecutionPolicy Bypass -File scripts\conferir-confirmacao.ps1 -Pasta C:\algum\lugar [-Tela perfis]
 param(
     [Parameter(Mandatory)][string]$Pasta,
-    [ValidateSet('inicializacao', 'perfis', 'reparo')][string]$Tela = 'inicializacao'
+    [ValidateSet('inicializacao', 'perfis', 'personalizado', 'reparo')][string]$Tela = 'inicializacao'
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\win32.ps1"
@@ -13,10 +13,13 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $exe = Join-Path $PSScriptRoot '..\src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\TuneBox.App.exe'
 $historicos = (Join-Path $env:LOCALAPPDATA 'TuneBox\history.jsonl'), (Join-Path $env:ProgramData 'TuneBox\history.jsonl')
 New-Item -ItemType Directory -Force $Pasta | Out-Null
+# A tela do perfil personalizado guarda a escolha nas preferencias do TuneBox: no fim, voltam as de antes.
+$prefs = Join-Path $env:LOCALAPPDATA 'TuneBox\settings.json'
+$prefsAntes = if (Test-Path $prefs) { Get-Content $prefs -Raw } else { $null }
 
 # O caminho ate cada tela: quantas setas para a direita ate a area e, na lista da area, quantas
 # para baixo ate a ferramenta. -1 = a area nao tem lista (Perfis abre direto).
-$caminho = @{ inicializacao = @(1, 1); perfis = @(2, -1); reparo = @(3, 1) }
+$caminho = @{ inicializacao = @(1, 1); perfis = @(2, -1); personalizado = @(2, -1); reparo = @(3, 2) }
 
 # Tudo o que estas telas poderiam mudar, como texto, para comparar antes e depois.
 function Estado {
@@ -90,6 +93,23 @@ try {
         Foto 'previa'
         $botao[1].Invoke()
     }
+    elseif ($Tela -eq 'personalizado') {
+        # Marca "Personalizado"; se os ajustes dele forem iguais aos do PC (botao Aplicar desligado),
+        # troca um deles. Isso so mexe na preferencia do TuneBox, nao no Windows.
+        $opcao = @(Controles ([System.Windows.Automation.SelectionItemPattern]::Pattern) { param($e) $e.Current.Name -like 'Personalizado.*' })[0]
+        if (-not $opcao) { throw 'Nao achei a opcao Personalizado.' }
+        $opcao[1].Select(); Start-Sleep -Milliseconds 800
+        $botao = @(Controles $Invoke { param($e) $e.Current.Name -eq 'Aplicar este perfil' })[0]
+        if (-not $botao) {
+            $caixa = @(Controles ([System.Windows.Automation.TogglePattern]::Pattern) { param($e) $e.Current.Name -eq 'Modo de Jogo' })[0]
+            if (-not $caixa) { throw 'Nao achei a caixa Modo de Jogo.' }
+            $caixa[1].Toggle(); Start-Sleep -Milliseconds 800
+            $botao = @(Controles $Invoke { param($e) $e.Current.Name -eq 'Aplicar este perfil' })[0]
+        }
+        if (-not $botao) { throw 'O botao Aplicar nao ligou depois de mudar um ajuste.' }
+        Foto 'previa'
+        $botao[1].Invoke()
+    }
     else {
         $botao = @(Controles $Invoke { param($e) $e.Current.Name -like 'Rodar: *sfc*' })[0]
         if (-not $botao) { throw 'Nao achei o botao Rodar do sfc.' }
@@ -105,6 +125,8 @@ try {
 finally {
     Stop-Process -Id $p.Id -Confirm:$false -ErrorAction SilentlyContinue
     [Win32]::Focus($anterior) | Out-Null
+    Start-Sleep -Milliseconds 500
+    if ($null -ne $prefsAntes) { Set-Content $prefs $prefsAntes -NoNewline -Encoding utf8 } else { Remove-Item $prefs -ErrorAction SilentlyContinue }
 }
 
 "Windows e historico identicos depois de cancelar: $($antes -eq (Estado))"

@@ -53,6 +53,15 @@ internal static class Ui
         _ => "TextFillColorSecondaryBrush",
     }];
 
+    // O título de uma parte da tela. O leitor de tela o anuncia como título de nível 2.
+    public static TextBlock Heading(string text)
+    {
+        var heading = new TextBlock { Text = text, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading,
+            Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        return heading;
+    }
+
     // Uma linha de estado: ícone à esquerda, título em destaque e explicação embaixo.
     public static FrameworkElement StatusRow(string glyph, string title, string detail)
     {

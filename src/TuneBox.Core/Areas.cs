@@ -18,9 +18,9 @@ public static class Areas
     public static readonly IReadOnlyList<Area> All =
     [
         new("meupc", "Meu PC", "", 172,
-            "Vê como estão a memória, o processador, os discos e a segurança.",
+            "Vê como estão a memória, o processador, os discos, o espaço e a segurança.",
             "Só leitura: não altera nada no PC.",
-            ["desempenho", "disco", "seguranca"]),
+            ["desempenho", "disco", "espaco", "seguranca"]),
         new("limpeza", "Limpeza", "", 215,
             "Libera espaço e escolhe o que abre junto com o Windows.",
             "Mostra antes o que vai mudar e pede sua confirmação.",
@@ -30,8 +30,8 @@ public static class Areas
             "Muda ajustes do Windows. Dá para desfazer pelo Histórico.",
             ["perfis"]),
         new("manutencao", "Manutenção", "", 24,
-            "Atualiza aplicativos e roda os consertos do próprio Windows.",
+            "Atualiza aplicativos, mostra os drivers e roda os consertos do próprio Windows.",
             "Só roda depois da sua confirmação.",
-            ["atualizacoes", "reparo"]),
+            ["atualizacoes", "drivers", "reparo"]),
     ];
 }

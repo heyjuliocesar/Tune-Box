@@ -23,6 +23,9 @@ internal static class ToolCatalog
         new("disco", "Disco", "",
             "Mostra cada disco do PC e o que o Windows diz sobre a saúde dele.",
             ReadOnly, () => new DiskView()),
+        new("espaco", "Espaço", "",
+            "Mostra quais pastas ocupam mais espaço, da maior para a menor.",
+            ReadOnly, () => new SpaceView()),
         new("seguranca", "Segurança", "",
             "Mostra se o antivírus e o firewall do Windows estão ligados.",
             ReadOnly, () => new SecurityView()),
@@ -38,6 +41,9 @@ internal static class ToolCatalog
             "Procura versões novas dos seus aplicativos e mostra o que o Windows Update tem pendente.",
             "Só atualiza os aplicativos que você marcar. Usa a internet só quando você clica em Procurar.",
             () => new UpdatesView(), Alters: true),
+        new("drivers", "Drivers", "",
+            "Lista os drivers instalados e leva à página oficial de cada fabricante.",
+            ReadOnly, () => new DriversView()),
         new("perfis", "Perfis", "",
             "Troca de uma vez as animações, a transparência e o plano de energia: mais FPS ou mais visual.",
             "Muda ajustes do Windows. Mostra antes o que muda e dá para desfazer pelo Histórico.",
@@ -131,6 +137,8 @@ internal static class ToolStatus
         Lines["atualizacoes"] = ("Abra para procurar atualizações", Ui.Info);
         // Reparo não tem o que ler: só roda quando o usuário pede.
         Lines["reparo"] = ("Use quando o Windows estiver com erros", Ui.Info);
+        // Ler os drivers leva alguns segundos: só quando o usuário abre a tela.
+        Lines["drivers"] = ("Abra para ver os drivers instalados", Ui.Info);
 
         // A cada segundo: a situação do Desempenho (memória e processador já lidos pelo pulso).
         Pulse.Tick += () => Set("desempenho", (Summaries.Performance(Live.Memory, Live.Cpu), Ui.Info));
@@ -164,6 +172,20 @@ internal static class ToolStatus
             }
         }));
 
+        // O espaço livre do disco do Windows: leitura rápida, o Windows já sabe o número.
+        Set("espaco", await Task.Run(() =>
+        {
+            try
+            {
+                return (Summaries.Space(Drives.ReadFixed(),
+                    Environment.GetFolderPath(Environment.SpecialFolder.Windows)), Ui.Info);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return ("Abra para ver o que ocupa espaço", Ui.Info);
+            }
+        }));
+
         Set("seguranca", await Task.Run(() =>
         {
             SecurityReport report = SecurityStatus.Read();
@@ -181,7 +203,8 @@ internal static class ToolStatus
 
         // Leitura rápida (algumas chamadas ao Windows), mas fora da thread da interface mesmo assim.
         Set("perfis", await Task.Run(() =>
-            (Summaries.Profile(Tuning.Read(Microsoft.Win32.Registry.CurrentUser), Tuning.PowerPlans()), Ui.Info)));
+            (Summaries.Profile(Tuning.Read(Microsoft.Win32.Registry.CurrentUser), Tuning.PowerPlans(),
+                Prefs.Current.CustomProfile), Ui.Info)));
 
         // Medir a limpeza percorre milhares de arquivos: só ao abrir o app e ao voltar da Limpeza.
         if (leftTool is null or "limpeza")

@@ -18,6 +18,7 @@ public static class Tuning
     // Os planos de energia que vêm com o Windows têm sempre estes identificadores.
     public static readonly Guid Balanced = new("381b4222-f694-41f0-9685-ff5bb260df2e");
     public static readonly Guid HighPerformance = new("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c");
+    public static readonly Guid PowerSaver = new("a1841308-3541-4fab-bc81-f71556f20b4a");
 
     public static IReadOnlyList<Profile> Profiles { get; } =
     [
@@ -42,8 +43,26 @@ public static class Tuning
             existingPlans.Contains(profile.PowerPlan) ? profile.PowerPlan : current.PowerPlan,
             GameMode: true);
 
+    // O alvo do perfil personalizado: exatamente o que o usuário escolheu (pode até desligar o
+    // Modo de Jogo). Só o plano de energia é conferido: se este PC não o tem, o plano atual fica.
+    public static TuningState Target(TuningState wanted, TuningState current, IReadOnlyCollection<Guid> existingPlans) =>
+        existingPlans.Contains(wanted.PowerPlan) ? wanted : wanted with { PowerPlan = current.PowerPlan };
+
+    // Os planos que a tela do perfil personalizado oferece: dos três que vêm com o Windows, os
+    // que este PC tem, sempre na mesma ordem; e o plano em uso, mesmo que seja de outro tipo
+    // (criado pelo fabricante, por exemplo), para o usuário poder deixá-lo como está.
+    public static IReadOnlyList<Guid> PlanChoices(IReadOnlyCollection<Guid> existingPlans, Guid current)
+    {
+        var choices = new[] { Balanced, HighPerformance, PowerSaver }.Where(existingPlans.Contains).ToList();
+        if (!choices.Contains(current)) choices.Add(current);
+        return choices;
+    }
+
     public static string PlanName(Guid plan) =>
-        plan == Balanced ? "Equilibrado" : plan == HighPerformance ? "Alto desempenho" : "outro plano";
+        plan == Balanced ? "Equilibrado"
+        : plan == HighPerformance ? "Alto desempenho"
+        : plan == PowerSaver ? "Economia de energia"
+        : "outro plano";
 
     // A prévia: uma frase para cada ajuste que muda, e nada para o que fica igual.
     public static IReadOnlyList<string> Changes(TuningState from, TuningState to)
