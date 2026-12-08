@@ -36,7 +36,7 @@ agora; abrir mostra as ferramentas da área.
 | Perfis | Privacidade | Seis interruptores da sua conta: anúncios, sugestões, busca na web e botão do Copilot | Sim, com Desfazer |
 | Manutenção | Atualizações | Atualiza aplicativos pelo winget e instala as atualizações do Windows (menos drivers, opcionais e prévias) | Só depois de você confirmar |
 | Manutenção | Drivers | Lista os drivers instalados e leva à página oficial do fabricante; não baixa nem instala | Não |
-| Manutenção | Reparo | Roda DISM, sfc e chkdsk e guarda o relatório | Sim |
+| Manutenção | Reparo | Roda DISM, sfc e o exame do disco e guarda o relatório | Sim |
 | (canto) | Histórico | Tudo o que o TuneBox já alterou, com Desfazer onde há volta | — |
 | (canto) | Configurações | Papel de parede e movimento do próprio TuneBox | Não |
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Management;
 using System.Text;
 
 namespace TuneBox.Core;
@@ -22,7 +23,11 @@ public static class Repair
     [
         new(Dism, System32("Dism.exe"), ["/Online", "/Cleanup-Image", "/RestoreHealth"], Utf16: false),
         new(Sfc, System32("sfc.exe"), ["/scannow"], Utf16: true),
-        new(Chkdsk, System32("chkdsk.exe"), [Path.GetPathRoot(Environment.SystemDirectory)!.TrimEnd('\\'), "/scan"], Utf16: false),
+        // O exame do disco não abre programa nenhum (Exe vazio): é pedido direto ao Windows, por
+        // ScanVolume. Até a 1.4 era o chkdsk.exe com /scan; no PC do Júlio o Windows recusa abrir
+        // o chkdsk.exe até no Terminal de administrador (visto em 08/12/2026), e este caminho,
+        // o mesmo do comando Repair-Volume -Scan, funciona. O relatório é escrito por nós, em UTF-16.
+        new(Chkdsk, "", [], Utf16: true),
     ];
 
     private static string System32(string file) => Path.Combine(Environment.SystemDirectory, file);
@@ -108,6 +113,63 @@ public static class Repair
         return lines;
     }
 
+    // ---------- Exame do disco ----------
+
+    // Pede ao Windows o exame de um volume com o PC funcionando (o que o chkdsk /scan faz) e
+    // devolve o resultado como número (ver DescribeScan). Exige administrador e leva alguns
+    // minutos. O Windows pode consertar na hora erros pequenos que encontrar.
+    // Não há como testar sem administrador: os testes cobrem só DescribeScan.
+    public static uint ScanVolume(char driveLetter)
+    {
+        // MSFT_Volume é a classe do Windows para volumes ("C:", "D:"...); Repair é o método dela.
+        var scope = new ManagementScope(@"\\.\root\Microsoft\Windows\Storage");
+        using var searcher = new ManagementObjectSearcher(scope,
+            new ObjectQuery($"SELECT * FROM MSFT_Volume WHERE DriveLetter='{driveLetter}'"));
+        foreach (ManagementObject volume in searcher.Get())
+        {
+            using (volume)
+            {
+                using ManagementBaseObject parameters = volume.GetMethodParameters("Repair");
+                parameters["Scan"] = true;               // só o exame com o PC funcionando
+                parameters["OfflineScanAndFix"] = false; // nada de desmontar o disco
+                parameters["SpotFix"] = false;
+                using ManagementBaseObject result = volume.InvokeMethod("Repair", parameters, null);
+                uint returned = Convert.ToUInt32(result["ReturnValue"]);
+                if (returned != 0)
+                    throw new InvalidOperationException($"O Windows recusou o exame do disco (código {returned}).");
+                return Convert.ToUInt32(result["Output"]);
+            }
+        }
+        throw new InvalidOperationException($"O Windows não encontrou o volume {driveLetter}:.");
+    }
+
+    // O resultado do exame em palavras, e se o disco ficou sem pendência. Os números são os do
+    // Windows (lista "Volume.RepairStatus" do módulo Storage).
+    public static (bool Ok, string Text) DescribeScan(uint result)
+    {
+        const string offline = " com o disco parado: reinicie o PC e o Windows faz isso ao ligar.";
+        return result switch
+        {
+            0 or 4 => (true, "Nenhum erro encontrado."),
+            1 or 2 or 5 => (true, "O Windows achou erros e já consertou, com o PC funcionando."),
+            6 => (false, "O Windows consertou parte dos erros. O resto precisa de um conserto" + offline),
+            7 or 13 => (false, "O Windows achou erros que precisam de um conserto" + offline),
+            _ => (false, $"O exame não terminou (resultado {result} do Windows). Tente de novo mais tarde."),
+        };
+    }
+
+    // Faz o exame do disco do sistema escrevendo o relatório, e devolve a frase do resultado.
+    private static string RunScan(string logPath)
+    {
+        char drive = Environment.SystemDirectory[0]; // "C:\Windows\System32" -> 'C'
+        Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+        File.WriteAllText(logPath, $"Examinando o volume {drive}: pelo Windows (o mesmo exame do chkdsk /scan). Leva alguns minutos...\n",
+            Encoding.Unicode);
+        string text = DescribeScan(ScanVolume(drive)).Text;
+        File.AppendAllText(logPath, text + "\n", Encoding.Unicode);
+        return text;
+    }
+
     public static string Describe(int exitCode, bool restorePoint) =>
         (exitCode == 0 ? "Terminou sem apontar erro (código 0)." : $"Terminou com o código {exitCode}: veja o relatório.")
         + (restorePoint ? " Ponto de restauração criado antes." : " Não foi possível criar o ponto de restauração.");
@@ -120,9 +182,10 @@ public static class Repair
         History.ProtectFolder(Path.GetDirectoryName(History.MachinePath)!);
 
         bool restorePoint = RestorePoint.TryCreate("TuneBox: antes de " + action!.Name);
-        int code = RunTool(tool, LogPath(actionId));
-        History.Append(History.MachinePath, HistoryEntry.New(actionId, "Reparo: " + action.Name,
-            Describe(code, restorePoint)));
+        string detail = tool.Exe.Length == 0
+            ? RunScan(LogPath(actionId)) + (restorePoint ? " Ponto de restauração criado antes." : " Não foi possível criar o ponto de restauração.")
+            : Describe(RunTool(tool, LogPath(actionId)), restorePoint);
+        History.Append(History.MachinePath, HistoryEntry.New(actionId, "Reparo: " + action.Name, detail));
         return AdminCode.Done;
     }
 }

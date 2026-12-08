@@ -147,11 +147,11 @@ public static class ActionCatalog
             "Não tem desfazer: é um conserto. Antes de rodar, o TuneBox pede ao Windows um ponto de restauração; o resultado diz se ele foi criado.",
             () => Repair.RunElevated(Repair.Sfc)),
 
-        new(Repair.Chkdsk, "Examinar o disco do sistema (chkdsk)",
+        new(Repair.Chkdsk, "Examinar o disco do sistema",
             "Procura erros na organização dos arquivos do disco onde o Windows está.",
-            "Roda o chkdsk com /scan: só examina, com o Windows funcionando, e não conserta nada sozinho. Leva alguns minutos.",
+            "Pede ao Windows o exame do disco com o PC funcionando (o mesmo do chkdsk /scan). Erros pequenos o Windows conserta na hora; os outros ele só aponta. Leva alguns minutos.",
             Risk.Safe, Evidence.Plausible, RequiresAdmin: true, Reversible: false,
-            "Não há o que desfazer: este exame não altera o disco.",
+            "Não há o que desfazer: o exame só conserta erros da organização do disco, e não mexe nos seus arquivos.",
             () => Repair.RunElevated(Repair.Chkdsk)),
     }.ToDictionary(a => a.Id, StringComparer.Ordinal);
 

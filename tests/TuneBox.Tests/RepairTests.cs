@@ -18,17 +18,33 @@ public sealed class RepairTests : IDisposable
     public void Os_comandos_sao_fixos_e_com_caminho_completo()
     {
         string sys = Environment.SystemDirectory;
-        string unidade = Path.GetPathRoot(sys)!.TrimEnd('\\'); // "C:"
-
         var esperado = new (string, string, string)[]
         {
             ("reparo.dism", Path.Combine(sys, "Dism.exe"), "/Online /Cleanup-Image /RestoreHealth"),
             ("reparo.sfc", Path.Combine(sys, "sfc.exe"), "/scannow"),
-            ("reparo.chkdsk", Path.Combine(sys, "chkdsk.exe"), unidade + " /scan"),
+            // O exame do disco não abre programa nenhum: pede o exame ao próprio Windows (ver
+            // Repair.ScanVolume). No PC do Júlio o chkdsk.exe não abre nem como administrador.
+            ("reparo.chkdsk", "", ""),
         };
 
         Assert.Equal(esperado, Repair.Tools.Select(t => (t.ActionId, t.Exe, string.Join(" ", t.Arguments))));
-        Assert.All(Repair.Tools, t => Assert.True(Path.IsPathFullyQualified(t.Exe)));
+        Assert.All(Repair.Tools.Where(t => t.Exe.Length > 0), t => Assert.True(Path.IsPathFullyQualified(t.Exe)));
+    }
+
+    // Os resultados que o Windows devolve para o exame de um volume (lista lida no módulo Storage
+    // do Windows em 08/12/2026). Cada um vira uma frase; "ok" diz se o disco está sem pendência.
+    [Theory]
+    [InlineData(0u, true, "Nenhum erro encontrado.")]
+    [InlineData(4u, true, "Nenhum erro encontrado.")]
+    [InlineData(5u, true, "O Windows achou erros e já consertou, com o PC funcionando.")]
+    [InlineData(6u, false, "O Windows consertou parte dos erros. O resto precisa de um conserto com o disco parado: reinicie o PC e o Windows faz isso ao ligar.")]
+    [InlineData(7u, false, "O Windows achou erros que precisam de um conserto com o disco parado: reinicie o PC e o Windows faz isso ao ligar.")]
+    [InlineData(13u, false, "O Windows achou erros que precisam de um conserto com o disco parado: reinicie o PC e o Windows faz isso ao ligar.")]
+    [InlineData(8u, false, "O exame não terminou (resultado 8 do Windows). Tente de novo mais tarde.")]
+    [InlineData(3u, false, "O exame não terminou (resultado 3 do Windows). Tente de novo mais tarde.")]
+    public void Descreve_o_resultado_do_exame_do_disco(uint resultado, bool ok, string frase)
+    {
+        Assert.Equal((ok, frase), Repair.DescribeScan(resultado));
     }
 
     [Fact]

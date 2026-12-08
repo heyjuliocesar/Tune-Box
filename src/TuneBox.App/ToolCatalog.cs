@@ -69,7 +69,7 @@ internal static class ToolCatalog
             "Muda ajustes da sua conta do Windows. Dá para desfazer pelo Histórico.",
             () => new PrivacyView(), Alters: true),
         new("reparo", "Reparo", "",
-            "Roda as ferramentas de conserto do próprio Windows (DISM, sfc e chkdsk) e guarda o relatório.",
+            "Roda as ferramentas de conserto do próprio Windows (DISM, sfc e o exame do disco) e guarda o relatório.",
             "Pode demorar bastante. Só roda depois da sua confirmação.",
             () => new RepairView(), Alters: true),
     ];
