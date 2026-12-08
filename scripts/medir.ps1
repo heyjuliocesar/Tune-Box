@@ -5,8 +5,7 @@
 param(
     [int]$Aberturas = 10,   # quantas vezes abrir o app para medir a abertura
     [int]$Segundos = 30,    # duracao de cada amostra de CPU/GPU
-    [int]$Amostras = 3,     # amostras de CPU/GPU por estado
-    [switch]$TestarAnimacoesReduzidas  # desliga "Efeitos de animacao" do Windows por alguns segundos e religa
+    [int]$Amostras = 3      # amostras de CPU/GPU por estado
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\win32.ps1"
@@ -107,7 +106,7 @@ $cargas += 1..$Amostras | ForEach-Object { Measure-Carga $p 'fundo ligado (em fo
 
 [Win32]::Focus([Win32]::GetShellWindow()) | Out-Null; Start-Sleep -Seconds 3
 "Visivel sem foco: imagem mudando = $([Win32]::Moving($h, 150))"
-$cargas += 1..$Amostras | ForEach-Object { Measure-Carga $p 'visivel, sem foco (fundo pausado)' { [Win32]::GetForegroundWindow() -ne $h -and -not [Win32]::IsIconic($h) } }
+$cargas += 1..$Amostras | ForEach-Object { Measure-Carga $p 'visivel, sem foco (fundo animado)' { [Win32]::GetForegroundWindow() -ne $h -and -not [Win32]::IsIconic($h) } }
 
 [Win32]::ShowWindow($h, [Win32]::SW_MINIMIZE) | Out-Null; Start-Sleep -Seconds 3
 $cargas += 1..$Amostras | ForEach-Object { Measure-Carga $p 'minimizado' { [Win32]::IsIconic($h) } }
@@ -118,22 +117,6 @@ $cargas | Format-Table -AutoSize | Out-String
 Get-Content $log
 Stop-Process -Id $p.Id -Confirm:$false; $p.WaitForExit()
 
-if ($TestarAnimacoesReduzidas) {
-    '== ANIMACOES REDUZIDAS =='
-    $antes = [Win32]::GetAnimations()
-    try {
-        [Win32]::SetAnimations($false)
-        $a = Start-App; [Win32]::Focus($a.Janela) | Out-Null; Start-Sleep -Seconds 3
-        "Aberto com animacoes desligadas, em foco: imagem mudando = $([Win32]::Moving($a.Janela, 150))  (esperado: False)"
-        [Win32]::SetAnimations($true); Start-Sleep -Seconds 3
-        "Animacoes religadas com o app aberto:     imagem mudando = $([Win32]::Moving($a.Janela, 150))  (esperado: True)"
-        [Win32]::SetAnimations($false); Start-Sleep -Seconds 3
-        "Animacoes desligadas com o app aberto:    imagem mudando = $([Win32]::Moving($a.Janela, 150))  (esperado: False)"
-        '-- registro do app --'
-        Get-Content $log
-        Stop-Process -Id $a.Processo.Id -Confirm:$false
-    }
-    finally { [Win32]::SetAnimations($antes); "Opcao do Windows restaurada para: $([Win32]::GetAnimations())" }
-}
+# (O teste de 'animacoes reduzidas do Windows' saiu na 1.5: o app nao obedece mais a esse ajuste.)
 
 [Win32]::Focus($anterior) | Out-Null

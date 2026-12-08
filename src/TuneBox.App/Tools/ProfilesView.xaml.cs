@@ -161,7 +161,10 @@ public sealed partial class ProfilesView : UserControl
         if (!await Ui.ConfirmAsync(XamlRoot, $"Aplicar o perfil {name}?",
                 action!.Changes + "\n" + Preview.Text + (wantRestorePoint
                     ? "\nAntes, o TuneBox pede ao Windows um ponto de restauração (o Windows vai pedir permissão de administrador)."
-                    : ""),
+                    : "")
+                // Desde a 1.5 o TuneBox não obedece mais às animações do Windows: avisa, para o
+                // usuário não estranhar o app continuar se mexendo depois do perfil.
+                + "\nO TuneBox continua animado. Para parar o movimento dele, use Movimento reduzido nas Configurações do TuneBox.",
                 ActionCatalog.Label(action.Risk) + ". Ganho não medido: o TuneBox ainda não mede FPS.",
                 action.Undo, "Aplicar"))
             return;

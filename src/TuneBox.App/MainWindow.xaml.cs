@@ -26,6 +26,7 @@ public sealed partial class MainWindow : Window
     private BackgroundMode _backgroundMode = BackgroundMode.Hidden;
     private Area _colorArea = Areas.All[0];   // a área que dá a cor ao fundo
     private Vector2 _mouse;                   // onde o mouse está, de -0,5 a 0,5 (0 = meio da janela)
+    private bool _visible = true;             // falso com a janela minimizada ou escondida
     private bool _titleBarHighContrast; // com qual valor as cores da barra de título foram aplicadas
 
     // Onde o usuário está. Home: _inside falso. Lista de uma área: só _area. Ferramenta: _openTool
@@ -62,7 +63,7 @@ public sealed partial class MainWindow : Window
         Prefs.Changed += () =>
         {
             if (Prefs.Current.Background != _backgroundKind) CreateBackground();
-            UpdateBackground(focused: true); // o usuário acabou de clicar aqui
+            UpdateBackground();
         };
         // O mouse desloca as camadas do fundo. "handledEventsToo: true" = avisar mesmo quando
         // um botão por cima já tratou o movimento.
@@ -76,9 +77,9 @@ public sealed partial class MainWindow : Window
         _pulseTimer.Start();
 
         VisibilityChanged += OnVisibilityChanged; // minimizou / restaurou
-        Activated += OnActivated;                 // ganhou / perdeu o foco
 
         LogFirstFrame();
+        Diag.CountFrames();
     }
 
     // ---------- Barra de título ----------
@@ -141,17 +142,16 @@ public sealed partial class MainWindow : Window
     {
         Live.Update();
         Pulse.Raise();
-        // Rede de segurança: se o app abrir sem receber o foco (iniciado por outro programa,
-        // por exemplo), o WinUI avisa "ativado" mesmo assim e nunca avisa "desativado".
-        // Conferir o foco real aqui corrige o fundo em no máximo 1 segundo. De quebra, o mesmo
-        // ponto percebe mudanças de bateria, de animações e de alto contraste.
-        UpdateBackground(GetForegroundWindow() == WinRT.Interop.WindowNative.GetWindowHandle(this));
+        // O mesmo ponto percebe mudanças de bateria e de alto contraste.
+        UpdateBackground();
         if (_accessibility.HighContrast != _titleBarHighContrast) ApplyTitleBarColors();
     }
 
-    // Janela minimizada não é visível: para o pulso. Ao voltar, atualiza na hora e religa.
+    // Janela minimizada não é visível: para o pulso e o fundo. Ao voltar, atualiza na hora e religa.
     private void OnVisibilityChanged(object sender, WindowVisibilityChangedEventArgs e)
     {
+        _visible = e.Visible;
+        UpdateBackground();
         if (e.Visible)
         {
             OnPulse();
@@ -163,9 +163,6 @@ public sealed partial class MainWindow : Window
         }
         Diag.Log(e.Visible ? "pulso: ligado" : "pulso: parado");
     }
-
-    private void OnActivated(object sender, WindowActivatedEventArgs e) =>
-        UpdateBackground(e.WindowActivationState != WindowActivationState.Deactivated);
 
     // ---------- Fundo ----------
 
@@ -193,9 +190,9 @@ public sealed partial class MainWindow : Window
     }
 
     // Pergunta ao BackgroundPolicy (no Core) o que fazer e aplica. A regra em si não mora aqui.
-    private void UpdateBackground(bool focused)
+    private void UpdateBackground()
     {
-        BackgroundMode mode = BackgroundPolicy.Decide(_backgroundKind, focused,
+        BackgroundMode mode = BackgroundPolicy.Decide(_backgroundKind, _visible,
             Ui.CanAnimate, IsOnBattery(), _accessibility.HighContrast);
         if (mode == _backgroundMode) return;
 
@@ -340,10 +337,6 @@ public sealed partial class MainWindow : Window
     }
 
     // ---------- API do Windows ----------
-
-    // Devolve a janela que está com o foco agora.
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
 
     // Cópia da struct SYSTEM_POWER_STATUS do <windows.h>.
     [StructLayout(LayoutKind.Sequential)]

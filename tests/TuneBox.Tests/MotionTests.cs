@@ -4,16 +4,14 @@ namespace TuneBox.Tests;
 
 public class MotionTests
 {
+    // Desde a 1.5 o TuneBox segue só o próprio ajuste: as animações do Windows desligadas (por
+    // um perfil, por exemplo) não param mais o app.
     [Theory]
-    //          animações do Windows, movimento reduzido, esperado
-    [InlineData(true,  false, true)]
-    [InlineData(false, false, false)] // o Windows está com as animações desligadas
-    [InlineData(true,  true,  false)] // o usuário pediu "Movimento reduzido" no TuneBox
-    [InlineData(false, true,  false)]
-    public void So_ha_movimento_com_as_animacoes_do_Windows_ligadas_e_sem_movimento_reduzido(
-        bool windows, bool reduzido, bool esperado)
+    [InlineData(false, true)]
+    [InlineData(true, false)] // o usuário pediu "Movimento reduzido" no TuneBox
+    public void So_o_movimento_reduzido_do_TuneBox_tira_o_movimento(bool reduzido, bool esperado)
     {
-        Assert.Equal(esperado, Motion.Allowed(windows, reduzido));
+        Assert.Equal(esperado, Motion.Allowed(reduzido));
     }
 
     [Fact]
@@ -33,9 +31,9 @@ public class MotionTests
     [Fact]
     public void Com_movimento_reduzido_o_fundo_fica_parado()
     {
-        bool animar = Motion.Allowed(windowsAnimations: true, reducedMotion: true);
+        bool animar = Motion.Allowed(reducedMotion: true);
 
         Assert.Equal(BackgroundMode.Frozen,
-            BackgroundPolicy.Decide(BackgroundKind.LightStage, focused: true, animar, onBattery: false, highContrast: false));
+            BackgroundPolicy.Decide(BackgroundKind.LightStage, visible: true, animar, onBattery: false, highContrast: false));
     }
 }

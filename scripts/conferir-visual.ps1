@@ -1,7 +1,7 @@
 # Percorre o TuneBox SEM tomar o foco de quem esta usando o PC: aciona os botoes do jeito que
 # um leitor de tela faria e fotografa a janela mesmo coberta por outras. Serve para conferir o
 # desenho das telas, as cores do fundo por area, a troca de tela e as Configuracoes.
-# Sem foco o fundo fica parado (e a regra): quem prova que ele se mexe e o conferir-fundos.ps1.
+# Desde a 1.5 o fundo anima mesmo sem foco (so para minimizado ou com Movimento reduzido).
 # So muda a preferencia do proprio TuneBox, e no fim devolve a que estava antes. Leva uns 2 minutos.
 # Uso: powershell -ExecutionPolicy Bypass -File scripts\conferir-visual.ps1 -Pasta C:\algum\lugar
 param([Parameter(Mandatory)][string]$Pasta)

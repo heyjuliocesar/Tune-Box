@@ -20,4 +20,26 @@ internal static class Diag
             // de diagnóstico é aceitável; derrubar o app por causa dela não é.
         }
     }
+
+    // Conta os quadros que a interface desenha, para as medições de fluidez. O evento Rendering
+    // dispara uma vez por quadro; a cada segundo anotamos quantos foram e o maior intervalo entre
+    // dois deles (um intervalo grande = uma travada visível). Só liga em medição, porque escutar
+    // esse evento faz a interface desenhar sem parar.
+    public static void CountFrames()
+    {
+        if (LogPath is null) return;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        double last = 0, second = 0, worst = 0;
+        int frames = 0;
+        Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += (_, _) =>
+        {
+            double now = clock.Elapsed.TotalMilliseconds;
+            worst = Math.Max(worst, now - last);
+            last = now;
+            frames++;
+            if (now - second < 1000) return;
+            Log($"quadros: {frames} pior: {worst:F0} ms");
+            second = now; frames = 0; worst = 0;
+        };
+    }
 }

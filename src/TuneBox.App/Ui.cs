@@ -14,12 +14,10 @@ internal static class Ui
     public const string Unknown = "";  // interrogação
     public const string Info = "";     // informação
 
-    // O app pode animar? Falso quando o usuário desligou os "Efeitos de animação" do Windows ou
-    // escolheu "Movimento reduzido" nas Configurações: aí tudo troca na hora, sem movimento.
+    // O app pode animar? Falso só quando o usuário escolheu "Movimento reduzido" nas
+    // Configurações do TuneBox: aí tudo troca na hora, sem movimento.
     // A regra em si mora no Core (Motion), onde é testada.
-    private static readonly Windows.UI.ViewManagement.UISettings WindowsSettings = new();
-    public static bool CanAnimate =>
-        TuneBox.Core.Motion.Allowed(WindowsSettings.AnimationsEnabled, Prefs.Current.ReducedMotion);
+    public static bool CanAnimate => TuneBox.Core.Motion.Allowed(Prefs.Current.ReducedMotion);
 
     // Cadeado: o ícone de "só leitura", ao lado do texto de risco.
     public const string ReadOnly = "";
