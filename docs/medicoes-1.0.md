@@ -62,6 +62,9 @@ O que dá para afirmar (*verificado*):
 
 O que **não** dá para afirmar:
 
+- **Que esse custo vale em qualquer condição.** Em 08/12/2026 esta mesma compilação custou de 27%
+  a 30% de um núcleo com o Hiperespaço, e não 6%. A causa não foi investigada; veja
+  `docs/medicoes-1.1.md`.
 - **Qual fundo é o mais leve.** Os quatro últimos têm uma amostra só de 30 s. A diferença entre
   eles pode ser acaso.
 - **Por que o Retrô neon gastou 1,72% sem foco**, mais que os outros. É uma amostra só e a causa

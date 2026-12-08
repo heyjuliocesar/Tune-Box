@@ -1,0 +1,87 @@
+﻿######## medir.ps1, Palco de luz (15:22 a 15:27) ########
+== MAQUINA ==
+AMD Ryzen 5 3600 6-Core Processor              
+NVIDIA GeForce GTX 1650 SUPER | 1920x1080 @ 60 Hz
+Nucleos logicos: 12 | Windows 10.0.26300.0 | Animacoes do Windows ligadas: True
+== ABERTURA (10 vezes) e memoria 5 s depois ==
+
+ N VisivelMs PrimeiroQuadroMs PrivadaMB TotalMB ReservadaMB
+ - --------- ---------------- --------- ------- -----------
+ 1       855              870      51.1   160.2       109.9
+ 2       762              864      51.2   160.1       110.4
+ 3       756              849      50.8   159.6       109.5
+ 4       817              896      50.3     159       109.5
+ 5       795              867      50.8   159.6       109.1
+ 6       776              862      50.6   159.4       109.5
+ 7       741              832      50.7   159.7       110.5
+ 8       784              893      50.5   159.4       109.4
+ 9       764              862      50.7   159.6       110.2
+10       766              849      50.7   159.6       110.4
+
+
+
+VisivelMs         min   741.0  mediana   771.0  media   781.6  max   855.0
+PrimeiroQuadroMs  min   832.0  mediana   863.0  media   864.4  max   896.0
+PrivadaMB         min    50.3  mediana    50.7  media    50.7  max    51.2
+TotalMB           min   159.0  mediana   159.6  media   159.6  max   160.2
+ReservadaMB       min   109.1  mediana   109.7  media   109.8  max   110.5
+== CPU e GPU (3 amostras de 30 s por estado) ==
+Fundo ligado, em foco: imagem mudando = True
+Memoria apos as amostras com fundo ligado: @{PrivadaMB=56.2; TotalMB=165.8; ReservadaMB=116.7}
+Visivel sem foco: imagem mudando = False
+Memoria minimizado: @{PrivadaMB=55.3; TotalMB=165.3; ReservadaMB=114.4}
+
+Estado                            Valida CpuAppPct CpuDwmPct GpuAppPct GpuDwmPct
+------                            ------ --------- --------- --------- ---------
+fundo ligado (em foco)              True      25.9     40.77         1      1.04
+fundo ligado (em foco)              True     25.46     39.54         1         1
+fundo ligado (em foco)              True      24.1     40.08         1         1
+visivel, sem foco (fundo pausado)   True       0.5     18.15         0         0
+visivel, sem foco (fundo pausado)   True       0.5     21.58         0         0
+visivel, sem foco (fundo pausado)   True      0.65     23.23         0      0.42
+minimizado                          True       0.3     20.24         0      3.04
+minimizado                          True         0     13.85         0      3.08
+minimizado                          True      0.15     15.89         0      3.25
+
+
+
+-- registro do app --
+15:22:51.306 fundo: LightStage
+15:22:51.341 fundo: Running
+15:22:51.356 fundo: Frozen
+15:22:51.356 pulso: ligado
+15:22:51.460 primeiro quadro: 862 ms
+15:22:52.367 fundo: Running
+15:24:29.293 fundo: Frozen
+15:26:06.962 pulso: parado
+
+######## Custo de cada fundo, 20 s em foco cada (15:32 a 15:35) ########
+
+Fundo      Valida  Mexe PrimeiroQuadro CpuAppPct CpuDwmPct
+-----      ------  ---- -------------- --------- ---------
+Off          True False 806 ms              1.63     19.18
+LightStage   True  True 799 ms             24.39     41.97
+Spheres     False  True 855 ms             26.81     43.92
+Aurora       True  True 892 ms             22.46     43.12
+Hyperspace   True  True 836 ms             29.37     38.76
+LightStage   True  True 834 ms             24.57     43.61
+
+
+
+
+######## Mesma medida em versoes diferentes (15:38 a 15:42) ########
+
+Versao Fundo      Valida  Mexe PrimeiroQuadro CpuAppPct CpuDwmPct
+------ -----      ------  ---- -------------- --------- ---------
+1.1    Off          True False 804 ms              1.32     17.24
+1.0    Off          True False 1199 ms             0.31     19.35
+1.0    Hyperspace   True  True 630 ms             30.07     39.07
+passo1 Hyperspace   True  True 1234 ms            32.25     41.88
+passo2 Hyperspace   True  True 1170 ms            31.15     43.11
+1.1    Hyperspace  False  True 859 ms             19.97     32.32
+1.1    LightStage   True  True 761 ms             22.16     32.57
+1.0    Hyperspace   True  True 623 ms             27.29     32.26
+
+
+
+

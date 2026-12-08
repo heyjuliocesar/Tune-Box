@@ -145,6 +145,8 @@ A máquina virtual não serve para FPS, Modo de Jogo, energia de notebook nem fl
 - ~~Quanto os três fundos novos (Retrô neon, Fase em pixel, Painel de jogo) custam de processador e vídeo.~~ *Verificado* em 07/12/2026: cada um dos cinco fundos custa perto de 1% da CPU total desta máquina e para sem foco (`docs/medicoes-1.0.md`). Qual é o mais leve não dá para dizer: uma amostra só por fundo.
 - ~~Qual medida de memória vale para a meta de 150 MB.~~ Decidido pelo Júlio em 07/12/2026: a do Gerenciador de Tarefas (49 MB, cumprida). A que conta DLLs compartilhadas deu 154 MB.
 - Quanta memória o app usa com cada ferramenta aberta. Só a tela inicial foi medida.
+- Quanto o fundo animado custa de verdade. A mesma compilação da 1.0 deu 6% de um núcleo em 07/12/2026 e de 27% a 30% em 08/12/2026; os fundos da 1.1 ficaram entre 22% e 25% nesse segundo dia (`docs/medicoes-1.1.md`). Falta descobrir o que muda de um dia para o outro (monitor apagado? outros programas?) e medir numa condição conhecida.
+- Se a memória continua subindo com o fundo rodando: na 1.1 foi de 50,7 para 56,2 MB em 1 min 37 s.
 - Na 1.1: o fundo seguir o ponteiro do mouse, as setas com o ponteiro sobre os ícones (falta a mão do Júlio; o app não percebe o mouse simulado), a leitura pelo Narrador e as cores no alto contraste.
 - Se o tempo de boot dá para medir sem administrador. *Verificado* em 07/12/2026 que o registro de eventos de desempenho do boot não abre para usuário comum; a medição de boot ficou fora da 1.0.
 - Registro de marca e domínio do nome TuneBox; existem apps de áudio com esse nome.
@@ -169,7 +171,7 @@ aprova um desenho curto antes de cada versão.
 | 0.2 Limpar | Pronto | Telas com dados reais só de leitura; confirmação cancelada não muda nada | Executar limpeza, liga/desliga, desfazer e UAC na máquina virtual |
 | 0.3 Atualizar | Pronto | "Procurar" achou os mesmos 14 apps do `winget upgrade` e a mesma pendência do Windows Update | Atualizar um app de verdade na máquina virtual |
 | 1.0 Ajustar e reparar | Pronto (209 testes no total) | Perfis mostra o estado real e a prévia; as confirmações de Perfis e Reparo abrem e, canceladas, não mudam nada; os cinco fundos aparecem, foram medidos e param sem foco | Aplicar e desfazer um perfil, criar ponto de restauração e rodar DISM, sfc e chkdsk na máquina virtual |
-| 1.1 Novo visual | Pronto (241 testes no total) | Home com quatro áreas, listas, transições, três papéis de parede novos nas quatro cores, Configurações e "Movimento reduzido": percorridos pelo teclado e fotografados; os fundos se mexem em foco e param com "Reduzido"; confirmações canceladas não mudam nada | O Júlio passar o mouse sobre os ícones e usar as setas (defeito 2 do QA) e ver o fundo seguir o ponteiro; Narrador e alto contraste; o que depende da máquina virtual continua igual |
+| 1.1 Novo visual | Pronto (241 testes no total) | Home com quatro áreas, listas, transições, três papéis de parede novos nas quatro cores, Configurações e "Movimento reduzido": percorridos pelo teclado e fotografados; os fundos se mexem em foco e param com "Reduzido"; confirmações canceladas não mudam nada; medido (`docs/medicoes-1.1.md`): abre em 0,86 s, 50,7 MB, 0,15% de CPU minimizado | O Júlio passar o mouse sobre os ícones e usar as setas (defeito 2 do QA) e ver o fundo seguir o ponteiro; Narrador e alto contraste; o que depende da máquina virtual continua igual |
 
 Desenho de cada entrega em `docs/superpowers/specs/`. Nenhuma ação que altera o sistema foi
 executada no PC do Júlio: só nos testes automáticos, em pastas e chaves de teste.
