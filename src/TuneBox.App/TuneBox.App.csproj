@@ -8,6 +8,9 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <RootNamespace>TuneBox.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- O ícone gravado dentro do .exe: é o que o Explorador de Arquivos e os atalhos mostram.
+         O arquivo é gerado por scripts\gerar-icone.ps1. -->
+    <ApplicationIcon>Assets\TuneBox.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>1.0.0</Version>
@@ -28,6 +31,12 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Copia o ícone para a pasta do app: a janela o lê de lá ao abrir (MainWindow.SetUpTitleBar). -->
+    <None Remove="Assets\TuneBox.ico" />
+    <Content Include="Assets\TuneBox.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

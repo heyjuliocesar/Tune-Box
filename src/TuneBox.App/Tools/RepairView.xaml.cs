@@ -7,13 +7,14 @@ using TuneBox.Core;
 namespace TuneBox.App.Tools;
 
 // Tela "Reparo": chama DISM, sfc e chkdsk pelo ajudante (administrador) e mostra o relatório.
+//
+// A tela não guarda se algo está rodando: quem guarda é Jobs.Repair, que vive fora dela. Sair e
+// voltar cria uma tela nova, e a tela nova se desenha a partir dessa ficha (função Render).
 public sealed partial class RepairView : UserControl
 {
+    private readonly Job _job = Jobs.Repair;
     private readonly List<Button> _buttons = [];
     private readonly DispatcherQueueTimer _progress; // a cada 2 s, relê o relatório enquanto a ferramenta roda
-
-    private RepairTool? _running;
-    private DateTime _startedUtc;
 
     public RepairView()
     {
@@ -28,7 +29,18 @@ public sealed partial class RepairView : UserControl
         _progress = DispatcherQueue.CreateTimer();
         _progress.Interval = TimeSpan.FromSeconds(2);
         _progress.Tick += (_, _) => ShowProgress();
-        Unloaded += (_, _) => _progress.Stop();
+
+        // Enquanto a tela existe, ela ouve a ficha. Ao sair, para de ouvir; a tarefa continua.
+        Loaded += (_, _) =>
+        {
+            _job.Changed += Render;
+            Render();
+        };
+        Unloaded += (_, _) =>
+        {
+            _job.Changed -= Render;
+            _progress.Stop();
+        };
     }
 
     private FrameworkElement CreateRow(RepairTool tool, CatalogAction action)
@@ -62,79 +74,86 @@ public sealed partial class RepairView : UserControl
 
     private async void Run(RepairTool tool, CatalogAction action)
     {
+        if (_job.Running) return;
         if (!await Ui.ConfirmAsync(XamlRoot, action.Name + "?",
                 action.Changes,
                 ActionCatalog.Label(action.Risk) + ". Depois de começar, deixe terminar: não feche o TuneBox nem desligue o PC. O Windows vai pedir permissão de administrador.",
                 action.Undo, "Rodar"))
             return;
 
-        _running = tool;
-        _startedUtc = DateTime.UtcNow;
-        SetBusy(true);
-        Report.Text = "";
-        ReportTitle.Visibility = Visibility.Collapsed;
-        State.Text = "Esperando a permissão de administrador...";
-        _progress.Start();
+        // TryBegin é quem garante "um por vez": devolve false se outra ferramenta já estiver rodando.
+        if (!_job.TryBegin(tool.ActionId, "Esperando a permissão de administrador...", DateTime.UtcNow))
+            return;
+
+        string result;
         try
         {
             int? code = await HelperLauncher.RunAsync(tool.ActionId);
-            _progress.Stop();
-
             if (code is null)
-            {
-                State.Text = "Você não autorizou o administrador. Nada foi executado.";
-            }
+                result = "Você não autorizou o administrador. Nada foi executado.";
             else if (code != HelperExit.Done)
-            {
-                State.Text = "O ajudante não conseguiu rodar a ferramenta.";
-            }
+                result = "O ajudante não conseguiu rodar a ferramenta.";
             else
-            {
                 // O ajudante devolve só um código; o resumo ele grava no histórico da máquina.
-                HistoryEntry? done = History.Read(History.MachinePath).FirstOrDefault(h => h.ActionId == tool.ActionId);
-                State.Text = done?.Detail ?? "Concluído.";
-                ShowReport(tool);
-            }
+                result = History.Read(History.MachinePath).FirstOrDefault(h => h.ActionId == tool.ActionId)?.Detail
+                         ?? "Concluído.";
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
         {
-            State.Text = "Não foi possível iniciar o ajudante: " + ex.Message;
+            result = "Não foi possível iniciar o ajudante: " + ex.Message;
         }
-        finally
+        // Esta linha roda mesmo que o usuário tenha saído da tela: o resultado fica na ficha.
+        _job.End(result);
+    }
+
+    // Desenha a tela a partir da ficha. Chamada ao abrir a tela e a cada mudança da ficha.
+    private void Render()
+    {
+        Busy.IsActive = _job.Running;
+        foreach (Button button in _buttons) button.IsEnabled = !_job.Running;
+        State.Text = _job.State;
+
+        if (_job.Running)
+        {
+            Report.Text = "";
+            ReportTitle.Visibility = Visibility.Collapsed;
+            _progress.Start();
+        }
+        else
         {
             _progress.Stop();
-            _running = null;
-            SetBusy(false);
+            ShowReport();
         }
+    }
+
+    // O relatório da tarefa atual (ou da última): null se ela ainda não escreveu nada.
+    // Um arquivo mais antigo que o começo é de uma rodada anterior e não vale.
+    private (RepairTool Tool, string Path)? CurrentLog()
+    {
+        RepairTool? tool = Repair.Tools.FirstOrDefault(t => t.ActionId == _job.Key);
+        if (tool is null) return null;
+        string path = Repair.LogPath(tool.ActionId);
+        if (!File.Exists(path) || File.GetLastWriteTimeUtc(path) < _job.StartedUtc) return null;
+        return (tool, path);
     }
 
     // Enquanto roda: tempo decorrido e a última linha que a ferramenta escreveu.
     private void ShowProgress()
     {
-        if (_running is not { } tool) return;
-        string path = Repair.LogPath(tool.ActionId);
-        // Um relatório mais antigo que este começo é de uma rodada anterior: ainda não vale.
-        if (!File.Exists(path) || File.GetLastWriteTimeUtc(path) < _startedUtc) return;
+        if (!_job.Running || CurrentLog() is not { } log) return;
 
-        TimeSpan elapsed = DateTime.UtcNow - _startedUtc;
-        string last = Repair.LastLine(Repair.ReadLog(tool, path));
-        State.Text = $"Rodando há {(int)elapsed.TotalMinutes} min {elapsed.Seconds} s. {last}";
+        TimeSpan elapsed = DateTime.UtcNow - _job.StartedUtc;
+        string last = Repair.LastLine(Repair.ReadLog(log.Tool, log.Path));
+        _job.Report($"Rodando há {(int)elapsed.TotalMinutes} min {elapsed.Seconds} s. {last}");
     }
 
     // Mostra o fim do relatório (as últimas 40 linhas com texto).
-    private void ShowReport(RepairTool tool)
+    private void ShowReport()
     {
-        string[] lines = Repair.ReadLog(tool, Repair.LogPath(tool.ActionId))
-            .Split('\r', '\n')
-            .Where(l => l.Trim().Length > 0)
-            .ToArray();
+        string[] lines = CurrentLog() is { } log
+            ? Repair.ReadLog(log.Tool, log.Path).Split('\r', '\n').Where(l => l.Trim().Length > 0).ToArray()
+            : [];
         Report.Text = string.Join("\n", lines.TakeLast(40));
         ReportTitle.Visibility = lines.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void SetBusy(bool busy)
-    {
-        Busy.IsActive = busy;
-        foreach (Button button in _buttons) button.IsEnabled = !busy;
     }
 }

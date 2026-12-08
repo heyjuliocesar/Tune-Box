@@ -11,6 +11,9 @@ public partial class App : Application
     public App()
     {
         InitializeComponent(); // carrega o App.xaml
+        // Se algo quebrar sem tratamento, o motivo vai para o registro de diagnóstico (que só
+        // existe quando os scripts de conferência ligam a variável TUNEBOX_MEDIR).
+        UnhandledException += (_, e) => Diag.Log("erro sem tratamento: " + e.Exception);
     }
 
     // Chamado uma vez, quando o app começa.

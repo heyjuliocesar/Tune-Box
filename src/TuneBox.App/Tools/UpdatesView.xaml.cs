@@ -7,11 +7,25 @@ using TuneBox.Core;
 namespace TuneBox.App.Tools;
 
 // Tela "Atualizações": aplicativos pelo winget e a lista de pendências do Windows Update.
+//
+// A rodada de atualização pode durar minutos. O estado dela (rodando, texto, pedido de parar)
+// mora em Jobs.AppUpgrade, fora da tela: sair e voltar não deixa começar outra rodada, e o
+// botão "Parar depois deste" continua valendo para a rodada que já estava em andamento.
 public sealed partial class UpdatesView : UserControl
 {
-    private bool _stop; // o usuário pediu para parar depois do aplicativo atual
+    private readonly Job _job = Jobs.AppUpgrade;
+    private bool _searching; // a busca no winget é só leitura e pertence a esta tela
 
-    public UpdatesView() => InitializeComponent();
+    public UpdatesView()
+    {
+        InitializeComponent();
+        Loaded += (_, _) =>
+        {
+            _job.Changed += RenderJob;
+            RenderJob();
+        };
+        Unloaded += (_, _) => _job.Changed -= RenderJob;
+    }
 
     // ---------- Aplicativos ----------
 
@@ -24,9 +38,9 @@ public sealed partial class UpdatesView : UserControl
         }
 
         AppsList.Children.Clear();
-        AppsUpgrade.Visibility = Visibility.Collapsed;
         AppsState.Text = "Perguntando ao winget... Pode levar alguns segundos.";
-        SetAppsBusy(true);
+        _searching = true;
+        RenderButtons();
         try
         {
             WingetList list = await Winget.ListAsync();
@@ -47,7 +61,6 @@ public sealed partial class UpdatesView : UserControl
                 AppsList.Children.Add(new CheckBox { Content = texts, Tag = app });
             }
 
-            AppsUpgrade.Visibility = list.Apps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             AppsState.Text = list.Apps.Count switch
             {
                 0 when list.ExitCode == 0 => "Nenhum aplicativo com versão nova.",
@@ -62,7 +75,8 @@ public sealed partial class UpdatesView : UserControl
         }
         finally
         {
-            SetAppsBusy(false);
+            _searching = false;
+            RenderButtons();
         }
     }
 
@@ -85,15 +99,17 @@ public sealed partial class UpdatesView : UserControl
                 action.Undo, "Atualizar"))
             return;
 
-        _stop = false;
-        SetAppsBusy(true, upgrading: true);
+        // TryBegin é quem garante "uma rodada por vez": devolve false se já houver uma em andamento.
+        if (!_job.TryBegin(ActionCatalog.UpgradeApps, "Preparando...", DateTime.UtcNow))
+            return;
+
         var lines = new List<string>();
         try
         {
-            for (int i = 0; i < chosen.Count && !_stop; i++)
+            for (int i = 0; i < chosen.Count && !_job.StopRequested; i++)
             {
                 var app = (AppUpgrade)chosen[i].Tag;
-                AppsState.Text = $"Atualizando {app.Name} ({i + 1} de {chosen.Count})... Não feche o TuneBox.";
+                _job.Report($"Atualizando {app.Name} ({i + 1} de {chosen.Count})... Não feche o TuneBox.");
 
                 string result;
                 try
@@ -111,30 +127,38 @@ public sealed partial class UpdatesView : UserControl
                 }
                 lines.Add($"{app.Name}: {result}");
             }
-            if (_stop) lines.Add("Parado a pedido. Os aplicativos restantes não foram tocados.");
-            AppsState.Text = string.Join("\n", lines);
+            if (_job.StopRequested) lines.Add("Parado a pedido. Os aplicativos restantes não foram tocados.");
         }
         finally
         {
-            SetAppsBusy(false);
-            AppsUpgrade.Visibility = AppsList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            // Roda mesmo que o usuário tenha saído da tela: o resultado fica guardado na ficha.
+            _job.End(string.Join("\n", lines));
         }
     }
 
-    private void AppsStop_Click(object sender, RoutedEventArgs e)
+    private void AppsStop_Click(object sender, RoutedEventArgs e) => _job.RequestStop();
+
+    // A ficha mudou (ou a tela acabou de abrir): mostra o texto dela e acerta os botões.
+    private void RenderJob()
     {
-        _stop = true;
-        AppsStop.IsEnabled = false;
+        // Key null = nenhuma rodada aconteceu desde que o app abriu: não há o que mostrar.
+        if (_job.Key is not null) AppsState.Text = _job.State;
+        RenderButtons();
     }
 
-    private void SetAppsBusy(bool busy, bool upgrading = false)
+    // Os botões dependem de duas coisas: a busca desta tela e a rodada guardada na ficha.
+    private void RenderButtons()
     {
+        bool busy = _searching || _job.Running;
+        List<CheckBox> boxes = AppsList.Children.OfType<CheckBox>().ToList();
+
         AppsBusy.IsActive = busy;
         AppsSearch.IsEnabled = !busy;
         AppsUpgrade.IsEnabled = !busy;
-        AppsStop.IsEnabled = true;
-        AppsStop.Visibility = busy && upgrading ? Visibility.Visible : Visibility.Collapsed;
-        foreach (CheckBox box in AppsList.Children.OfType<CheckBox>()) box.IsEnabled = !busy;
+        AppsUpgrade.Visibility = boxes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AppsStop.Visibility = _job.Running ? Visibility.Visible : Visibility.Collapsed;
+        AppsStop.IsEnabled = !_job.StopRequested; // depois de pedido, não há mais o que clicar
+        foreach (CheckBox box in boxes) box.IsEnabled = !busy;
     }
 
     // ---------- Windows ----------

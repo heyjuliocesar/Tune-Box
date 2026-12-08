@@ -22,6 +22,20 @@ public static class Win32
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
     [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
+
+    // Leva o ponteiro do mouse a um ponto da tela e o balanca 1 pixel, como uma mao faria:
+    // so mudar a posicao nem sempre faz a janela perceber que o mouse chegou.
+    public static void MovePointer(int x, int y)
+    {
+        SetCursorPos(x, y);
+        mouse_event(1, 1, 0, 0, UIntPtr.Zero);  // 1 = MOUSEEVENTF_MOVE
+        mouse_event(1, -1, 0, 0, UIntPtr.Zero);
+    }
+
     public const int SW_MINIMIZE = 6, SW_RESTORE = 9;
 
     // Aperta e solta uma tecla (codigo virtual do Windows) na janela que esta em foco.

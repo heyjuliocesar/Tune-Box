@@ -39,9 +39,9 @@ public sealed class StartupAppsTests : IDisposable
         _maquina.Dispose();
         Registry.CurrentUser.DeleteSubKeyTree(_nomeChave, throwOnMissingSubKey: false);
         // Remove também a chave-mãe dos testes, se não sobrou nada dentro dela.
-        using (RegistryKey? mae = Registry.CurrentUser.OpenSubKey(@"SoftwareTuneBox.Tests"))
+        using (RegistryKey? mae = Registry.CurrentUser.OpenSubKey(@"Software\TuneBox.Tests"))
             if (mae is { SubKeyCount: 0, ValueCount: 0 })
-                Registry.CurrentUser.DeleteSubKey(@"SoftwareTuneBox.Tests", throwOnMissingSubKey: false);
+                Registry.CurrentUser.DeleteSubKey(@"Software\TuneBox.Tests", throwOnMissingSubKey: false);
         Directory.Delete(_pasta, recursive: true);
     }
 
@@ -55,6 +55,21 @@ public sealed class StartupAppsTests : IDisposable
     {
         using RegistryKey? k = _usuario.OpenSubKey(Approved + sub);
         return (byte[]?)k?.GetValue(nome);
+    }
+
+    // Defeito 3 do QA da 1.0: ao LIGAR um programa, a confirmação falava de "menos programas".
+    [Fact]
+    public void O_texto_de_risco_muda_conforme_liga_ou_desliga()
+    {
+        string ligar = StartupApps.RiskNote(enabling: true);
+        string desligar = StartupApps.RiskNote(enabling: false);
+
+        Assert.Contains("Mais um programa", ligar);
+        Assert.DoesNotContain("Menos programas", ligar);
+        Assert.Contains("Menos programas", desligar);
+        // Regra 5 do projeto: nenhum dos dois promete ganho sem medição.
+        Assert.Contains("ainda não mede", ligar);
+        Assert.Contains("ainda não mede", desligar);
     }
 
     [Theory]

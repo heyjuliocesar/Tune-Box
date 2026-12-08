@@ -20,6 +20,8 @@ powershell -ExecutionPolicy Bypass -File scripts\conferir-telas.ps1 -Pasta C:\fo
 powershell -ExecutionPolicy Bypass -File scripts\conferir-fundos.ps1 -Pasta C:\fotos   # trocar o fundo pelo menu e fotografar
 powershell -ExecutionPolicy Bypass -File scripts\conferir-confirmacao.ps1 -Pasta C:\fotos   # abrir uma confirmação, cancelar e provar que nada mudou (-Tela inicializacao, perfis ou reparo)
 powershell -ExecutionPolicy Bypass -File scripts\conferir-atualizacoes.ps1 -Pasta C:\fotos  # clicar em "Procurar" na tela Atualizações (usa a internet; não instala nada)
+powershell -ExecutionPolicy Bypass -File scripts\conferir-setas.ps1    # setas com o ponteiro do mouse sobre a fileira (mexe no ponteiro e devolve)
+powershell -ExecutionPolicy Bypass -File scripts\gerar-icone.ps1       # redesenhar o logo e gravar src\TuneBox.App\Assets\TuneBox.ico
 ```
 
 O executável fica em `src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\TuneBox.App.exe`.

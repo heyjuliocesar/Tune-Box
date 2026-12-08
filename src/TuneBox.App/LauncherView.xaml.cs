@@ -144,7 +144,9 @@ public sealed partial class LauncherView : UserControl
             Select(tool);
         };
         card.LostFocus += (_, _) => card.Scale = Vector3.One;
-        card.PointerEntered += (_, _) => card.Focus(FocusState.Pointer); // passar o mouse também foca
+        // Passar o mouse NÃO muda o foco (defeito 2 do QA da 1.0): quando a fileira rolava, o
+        // cartão que parava embaixo do ponteiro tomava o foco das setas. O mouse só destaca o
+        // cartão (efeito padrão do botão); clicar é que escolhe e abre.
         card.Click += (_, _) => ToolRequested?.Invoke(tool, card);
         return card;
     }

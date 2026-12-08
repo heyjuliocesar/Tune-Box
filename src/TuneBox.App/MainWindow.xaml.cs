@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window
     private AppSettings _settings = SettingsStore.Load(SettingsStore.DefaultPath);
     private AnimatedBackground? _background;
     private BackgroundMode _backgroundMode = BackgroundMode.Hidden;
+    private bool _titleBarHighContrast; // com qual valor as cores da barra de título foram aplicadas
 
     private ToolInfo? _openTool; // null = o launcher está na tela
     private bool _opening;       // true enquanto a animação de abrir roda
@@ -33,6 +34,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent(); // monta os controles descritos no XAML
         Title = "TuneBox";
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1100, 700));
+        SetUpTitleBar();
 
         Launcher.ToolRequested += OpenTool;
 
@@ -55,6 +57,60 @@ public sealed partial class MainWindow : Window
         LogFirstFrame();
     }
 
+    // ---------- Barra de título ----------
+
+    // Tira a faixa branca do Windows: o conteúdo do app passa a ocupar a janela inteira e a
+    // nossa faixa do alto (TitleBarArea, no XAML) faz o papel de barra de título.
+    private void SetUpTitleBar()
+    {
+        ExtendsContentIntoTitleBar = true; // o nosso conteúdo sobe até a borda de cima
+        SetTitleBar(TitleBarArea);         // arrastar a janela = arrastar esta área
+        // "Tall" deixa os botões de minimizar, maximizar e fechar com 48 pixels de altura.
+        AppWindow.TitleBar.PreferredHeightOption = Microsoft.UI.Windowing.TitleBarHeightOption.Tall;
+
+        // O ícone da janela e da barra de tarefas. O arquivo é copiado para a pasta do app
+        // na compilação (ver o .csproj); sem ele a janela só fica com o ícone padrão.
+        string icon = Path.Combine(AppContext.BaseDirectory, "Assets", "TuneBox.ico");
+        if (File.Exists(icon)) AppWindow.SetIcon(icon);
+
+        ApplyTitleBarColors();
+
+        // Os botões do Windows ficam por cima do nosso conteúdo, no canto direito. RightInset
+        // é a largura deles em pixels da tela; dividir pela escala dá a medida usada no XAML
+        // (com a tela em 150%, 1 unidade do XAML vale 1,5 pixel).
+        Root.Loaded += (_, _) =>
+        {
+            void Fit() => CaptionButtonsColumn.Width =
+                new GridLength(AppWindow.TitleBar.RightInset / Root.XamlRoot.RasterizationScale + 8);
+            Fit();
+            Root.XamlRoot.Changed += (_, _) => Fit(); // a escala mudou (outro monitor, por exemplo)
+        };
+    }
+
+    // As cores dos botões de minimizar, maximizar e fechar. O app é sempre escuro, então eles
+    // ficam transparentes com o desenho branco. No alto contraste, null devolve a decisão ao
+    // Windows, que usa as cores escolhidas pelo usuário.
+    //
+    // É chamada ao abrir e, depois, pelo pulso de 1 segundo quando o alto contraste muda. (O
+    // aviso próprio do Windows para isso, HighContrastChanged, não funciona num app sem pacote:
+    // inscrever-se nele derruba o app com o erro 0x80070490. Verificado em 08/12/2026.)
+    private void ApplyTitleBarColors()
+    {
+        var bar = AppWindow.TitleBar;
+        _titleBarHighContrast = _accessibility.HighContrast;
+        bool own = !_titleBarHighContrast;
+        Windows.UI.Color? Pick(byte alpha, byte gray) => own ? Windows.UI.Color.FromArgb(alpha, gray, gray, gray) : null;
+
+        bar.ButtonBackgroundColor = Pick(0, 0);            // transparente
+        bar.ButtonInactiveBackgroundColor = Pick(0, 0);
+        bar.ButtonForegroundColor = Pick(255, 255);        // desenho branco
+        bar.ButtonInactiveForegroundColor = Pick(255, 140); // cinza quando a janela não está em foco
+        bar.ButtonHoverBackgroundColor = Pick(36, 255);    // leve clarão ao passar o mouse
+        bar.ButtonHoverForegroundColor = Pick(255, 255);
+        bar.ButtonPressedBackgroundColor = Pick(56, 255);
+        bar.ButtonPressedForegroundColor = Pick(255, 255);
+    }
+
     // ---------- Pulso ----------
 
     private void OnPulse()
@@ -66,6 +122,7 @@ public sealed partial class MainWindow : Window
         // Conferir o foco real aqui corrige o fundo em no máximo 1 segundo. De quebra, o mesmo
         // ponto percebe mudanças de bateria, de animações e de alto contraste.
         UpdateBackground(GetForegroundWindow() == WinRT.Interop.WindowNative.GetWindowHandle(this));
+        if (_accessibility.HighContrast != _titleBarHighContrast) ApplyTitleBarColors();
     }
 
     // Janela minimizada não é visível: para o pulso. Ao voltar, atualiza na hora e religa.

@@ -62,6 +62,15 @@ internal static class Places
     public static readonly StartupPlaces Startup = StartupPlaces.Real();
 }
 
+// As tarefas demoradas que continuam rodando quando o usuário sai da tela (ver Job, no Core).
+// "static readonly" = criadas uma vez e vivas enquanto o app estiver aberto. É por morarem aqui,
+// e não dentro da tela, que voltar à tela não deixa começar a mesma tarefa de novo.
+internal static class Jobs
+{
+    public static readonly Job Repair = new();     // DISM, sfc ou chkdsk: um por vez
+    public static readonly Job AppUpgrade = new(); // a rodada de atualização de aplicativos
+}
+
 // O "pulso" do app: um evento que dispara uma vez por segundo enquanto a janela está visível.
 // Quem precisa se atualizar (launcher, tela de Desempenho) se inscreve aqui, em vez de cada
 // um ter o próprio timer. Um "event" em C# é uma lista de funções a chamar quando algo acontece.

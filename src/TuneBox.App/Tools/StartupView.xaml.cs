@@ -103,8 +103,8 @@ public sealed partial class StartupView : UserControl
         bool confirmed = await Ui.ConfirmAsync(XamlRoot,
             wanted ? $"Ligar {name} na inicialização?" : $"Desligar {name} na inicialização?",
             action!.Changes,
-            // Regra do projeto: nada de prometer ganho sem medir.
-            ActionCatalog.Label(action.Risk) + ". Menos programas abrindo junto costuma deixar a entrada no Windows mais leve, mas o TuneBox ainda não mede esse ganho.",
+            // A frase depende de ligar ou desligar (ver StartupApps.RiskNote).
+            ActionCatalog.Label(action.Risk) + ". " + StartupApps.RiskNote(enabling: wanted),
             action.Undo,
             wanted ? "Ligar" : "Desligar");
 

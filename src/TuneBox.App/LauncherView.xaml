@@ -6,12 +6,9 @@
 
     <StackPanel VerticalAlignment="Center" Spacing="20">
 
-        <StackPanel HorizontalAlignment="Center" Spacing="2">
-            <TextBlock Text="TuneBox" FontSize="44" FontWeight="SemiBold" HorizontalAlignment="Center"
-                       AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Text="Uma vida extra para o seu PC" HorizontalAlignment="Center"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        </StackPanel>
+        <!-- O nome do app agora fica na faixa do alto da janela (MainWindow.xaml), ao lado do logo. -->
+        <TextBlock Text="Uma vida extra para o seu PC" HorizontalAlignment="Center" FontSize="16"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
         <!-- A fileira. Os cartões são criados no código, um por ferramenta do ToolCatalog.
              XYFocusKeyboardNavigation liga a troca de foco pelas setas do teclado. -->

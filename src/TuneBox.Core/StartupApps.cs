@@ -54,6 +54,12 @@ public static class StartupApps
         return blob;
     }
 
+    // A frase que acompanha o risco na confirmação. Ligar e desligar têm efeitos opostos, então
+    // cada um tem a sua. Nenhuma promete ganho: o TuneBox não mede o tempo de entrada (regra 5).
+    public static string RiskNote(bool enabling) => enabling
+        ? "Mais um programa abrindo junto pode deixar a entrada no Windows mais lenta; o TuneBox ainda não mede essa diferença."
+        : "Menos programas abrindo junto costuma deixar a entrada no Windows mais leve, mas o TuneBox ainda não mede esse ganho.";
+
     // Todas as entradas, primeiro as do usuário, em ordem alfabética dentro de cada lugar.
     public static IReadOnlyList<StartupEntry> Read(StartupPlaces places)
     {
