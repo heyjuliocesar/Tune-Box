@@ -26,7 +26,10 @@ public sealed partial class MainWindow : Window
     private BackgroundMode _backgroundMode = BackgroundMode.Hidden;
     private bool _titleBarHighContrast; // com qual valor as cores da barra de título foram aplicadas
 
-    private ToolInfo? _openTool; // null = o launcher está na tela
+    // Onde o usuário está. Home: os dois null. Lista de uma área: só _area. Ferramenta: _openTool
+    // (com _area dizendo de qual área ela veio; o Histórico não vem de nenhuma).
+    private Area? _area;
+    private ToolInfo? _openTool;
     private bool _opening;       // true enquanto a animação de abrir roda
 
     public MainWindow()
@@ -36,7 +39,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1100, 700));
         SetUpTitleBar();
 
-        Launcher.ToolRequested += OpenTool;
+        Launcher.AreaRequested += OpenArea;
 
         // Marca no menu o fundo gravado e cria o fundo.
         // OfType filtra a lista: fica só com os itens que são RadioMenuFlyoutItem.
@@ -193,48 +196,89 @@ public sealed partial class MainWindow : Window
         UpdateBackground(focused: true); // o usuário acabou de clicar aqui
     }
 
-    // ---------- Abrir e fechar ferramenta ----------
+    // ---------- Navegação: home, lista de uma área, ferramenta ----------
 
+    // Abrir uma área, a partir da home. Área com uma ferramenta só (Perfis) abre direto nela;
+    // as outras abrem a lista das suas ferramentas.
+    private void OpenArea(Area area, FrameworkElement tile) => LeaveHome(tile, () =>
+    {
+        _area = area;
+        if (area.ToolIds.Count == 1) ShowTool(ToolCatalog.Get(area.ToolIds[0]));
+        else ShowList(area, focusToolId: null);
+    });
+
+    // O Histórico abre como uma ferramenta; a animação parte do próprio botão.
+    private void HistoryButton_Click(object sender, RoutedEventArgs e) =>
+        LeaveHome(HistoryButton, () => ShowTool(ToolCatalog.History));
+
+    // Sai da home: roda a animação a partir de "from" e chama "show", que põe o conteúdo na tela.
+    // "Action" é o tipo de uma função sem parâmetros e sem retorno (como void (*)(void) em C).
     // "async void" só é aceitável em tratadores de evento como este: permite usar "await"
     // para esperar a animação sem congelar a janela.
-    private async void OpenTool(ToolInfo tool, FrameworkElement card)
+    private async void LeaveHome(FrameworkElement from, Action show)
     {
-        if (_opening || _openTool is not null) return;
+        if (_opening || ToolLayer.Visibility == Visibility.Visible) return;
         _opening = true;
 
         if (_uiSettings.AnimationsEnabled)
-            await ZoomFromAsync(card);
+            await ZoomFromAsync(from);
 
         Launcher.Visibility = Visibility.Collapsed;
-        HistoryButton.Visibility = Visibility.Collapsed; // só há uma ferramenta aberta por vez
-        ToolTitle.Text = tool.Title;
+        HistoryButton.Visibility = Visibility.Collapsed; // o Histórico só abre a partir da home
         ToolLayer.Visibility = Visibility.Visible;
-        ToolContent.Content = tool.CreateView();
+        show();
         ZoomLayer.Visibility = Visibility.Collapsed;
-
-        _openTool = tool;
         _opening = false;
+    }
+
+    // Mostra a lista das ferramentas de uma área, com o foco na linha pedida.
+    private void ShowList(Area area, string? focusToolId)
+    {
+        _openTool = null;
+        var list = new AreaView(area, focusToolId);
+        list.ToolRequested += ShowTool;
+
+        ToolTitle.Text = area.Name;
+        ToolPanel.Visibility = Visibility.Collapsed; // a lista fica direto sobre o fundo
+        ToolContent.Content = list;                  // a tela anterior sai e se desinscreve do pulso
+        Diag.Log($"tela: area {area.Id}");
+    }
+
+    private void ShowTool(ToolInfo tool)
+    {
+        _openTool = tool;
+        ToolTitle.Text = tool.Title;
+        ToolPanel.Visibility = Visibility.Visible;
+        ToolContent.Content = tool.CreateView();
         BackButton.Focus(FocusState.Programmatic);
         Diag.Log($"tela: {tool.Id}");
     }
 
+    // Voltar (o botão ou Esc) sobe um nível: da ferramenta para a lista da área, e daí para a home.
     private void BackButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_openTool is null) return;
-        string id = _openTool.Id;
-        _openTool = null;
+        if (ToolLayer.Visibility != Visibility.Visible) return;
+        string? left = _openTool?.Id; // de qual ferramenta o usuário está saindo (null = da lista)
 
-        ToolContent.Content = null; // tira a tela da ferramenta; ela se desinscreve do pulso
-        ToolLayer.Visibility = Visibility.Collapsed;
-        Launcher.Visibility = Visibility.Visible;
-        Launcher.FocusCard(id);     // o foco volta para o mesmo cartão
-        Launcher.RefreshStatus(id);
-        HistoryButton.Visibility = Visibility.Visible;
-        Diag.Log("tela: launcher");
+        // "is { ToolIds.Count: > 1 }" = não é null e tem mais de uma ferramenta, ou seja, tem lista.
+        if (left is not null && _area is { ToolIds.Count: > 1 })
+        {
+            ShowList(_area, left); // o foco volta para a linha da mesma ferramenta
+        }
+        else
+        {
+            _openTool = null;
+            ToolContent.Content = null;
+            ToolLayer.Visibility = Visibility.Collapsed;
+            Launcher.Visibility = Visibility.Visible;
+            Launcher.FocusArea(_area?.Id); // o foco volta para o ícone da mesma área
+            _area = null;
+            HistoryButton.Visibility = Visibility.Visible;
+            Diag.Log("tela: launcher");
+        }
+        // Saiu de uma ferramenta: ela pode ter mudado alguma coisa, então relê as situações.
+        if (left is not null) ToolStatus.Refresh(left);
     }
-
-    // O Histórico abre como qualquer ferramenta; a animação parte do próprio botão.
-    private void HistoryButton_Click(object sender, RoutedEventArgs e) => OpenTool(ToolCatalog.History, HistoryButton);
 
     // Faz o retângulo ZoomLayer crescer da posição do cartão até ocupar a janela, em 450 ms.
     // Devolve uma Task que termina quando a animação acaba, para o chamador poder dar "await".

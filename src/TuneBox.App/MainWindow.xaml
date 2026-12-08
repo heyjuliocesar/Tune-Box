@@ -12,11 +12,11 @@
         <!-- Camada 1: o fundo animado é desenhado aqui (pasta Backgrounds). -->
         <Grid x:Name="BackgroundHost" />
 
-        <!-- Camada 2: o launcher, com a fileira de cartões. -->
+        <!-- Camada 2: a home, com a fileira das quatro áreas. -->
         <local:LauncherView x:Name="Launcher" />
 
-        <!-- Camada 3: a ferramenta aberta. Começa escondida. Os 72 de cima deixam livre a faixa
-             do alto (camada 5). -->
+        <!-- Camada 3: o que foi aberto: a lista de ferramentas de uma área ou uma ferramenta.
+             Começa escondida. Os 72 de cima deixam livre a faixa do alto (camada 5). -->
         <Grid x:Name="ToolLayer" Visibility="Collapsed" Padding="32,72,32,28" RowSpacing="16">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -25,7 +25,7 @@
 
             <StackPanel Orientation="Horizontal" Spacing="14">
                 <Button x:Name="BackButton" Click="BackButton_Click" Style="{StaticResource TuneBoxRoundButtonStyle}"
-                        AutomationProperties.Name="Voltar ao início"
+                        AutomationProperties.Name="Voltar"
                         ToolTipService.ToolTip="Voltar (Esc)">
                     <!-- Atalho de teclado: Esc faz o mesmo que clicar. -->
                     <Button.KeyboardAccelerators>
@@ -33,15 +33,16 @@
                     </Button.KeyboardAccelerators>
                     <FontIcon Glyph="&#xE72B;" FontSize="16" />
                 </Button>
-                <TextBlock x:Name="ToolTitle" Style="{StaticResource TitleTextBlockStyle}"
+                <TextBlock x:Name="ToolTitle" FontSize="38" FontWeight="Light"
                            VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" />
             </StackPanel>
 
-            <Border Grid.Row="1" Background="{ThemeResource TuneBoxPanelBrush}" CornerRadius="12">
-                <ScrollViewer Padding="28,24">
-                    <ContentPresenter x:Name="ToolContent" MaxWidth="760" HorizontalAlignment="Left" />
-                </ScrollViewer>
-            </Border>
+            <!-- O painel escuro atrás de uma ferramenta. A lista de uma área não o usa (fica
+                 direto sobre o fundo), por isso ele é um elemento à parte, ligado no código. -->
+            <Border x:Name="ToolPanel" Grid.Row="1" Background="{ThemeResource TuneBoxPanelBrush}" CornerRadius="12" />
+            <ScrollViewer Grid.Row="1" Padding="28,24">
+                <ContentPresenter x:Name="ToolContent" MaxWidth="760" HorizontalAlignment="Left" />
+            </ScrollViewer>
         </Grid>
 
         <!-- Camada 4: o retângulo que cresce do cartão até a janela na hora de abrir. -->

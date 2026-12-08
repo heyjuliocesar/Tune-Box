@@ -36,8 +36,9 @@ function Texto([string]$id) {
 
 try {
     [Win32]::Focus($h) | Out-Null; Start-Sleep -Seconds 2
-    1..5 | ForEach-Object { Tecla ([Win32]::VK_RIGHT) 400 }   # ate o cartao Atualizacoes
-    Tecla ([Win32]::VK_RETURN) 1500
+    1..3 | ForEach-Object { Tecla ([Win32]::VK_RIGHT) 400 }   # ate a area Manutencao
+    Tecla ([Win32]::VK_RETURN) 1500                           # abre a lista da area
+    Tecla ([Win32]::VK_RETURN) 1500                           # Atualizacoes e a primeira linha
 
     Clicar 'AppsSearch'
     Clicar 'WindowsSearch'

@@ -14,6 +14,34 @@ internal static class Ui
     public const string Unknown = "";  // interrogação
     public const string Info = "";     // informação
 
+    // O app pode animar? Falso quando o usuário desligou os "Efeitos de animação" do Windows:
+    // aí tudo troca na hora, sem movimento.
+    private static readonly Windows.UI.ViewManagement.UISettings WindowsSettings = new();
+    public static bool Motion => WindowsSettings.AnimationsEnabled;
+
+    // Cadeado: o ícone de "só leitura", ao lado do texto de risco.
+    public const string ReadOnly = "";
+
+    // Uma linha pequena de situação: o ícone do estado e o texto, em cinza.
+    public static StackPanel StatusLine(string glyph, string text)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        line.Children.Add(new FontIcon
+        {
+            Glyph = glyph,
+            FontSize = 12,
+            Foreground = BrushFor(glyph),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        line.Children.Add(new TextBlock
+        {
+            Text = text,
+            FontSize = 13,
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        });
+        return line;
+    }
+
     // A cor que acompanha cada ícone, tirada do tema do sistema (muda sozinha no alto contraste).
     public static Brush BrushFor(string glyph) => (Brush)Application.Current.Resources[glyph switch
     {

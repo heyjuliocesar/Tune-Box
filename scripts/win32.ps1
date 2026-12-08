@@ -39,7 +39,7 @@ public static class Win32
     public const int SW_MINIMIZE = 6, SW_RESTORE = 9;
 
     // Aperta e solta uma tecla (codigo virtual do Windows) na janela que esta em foco.
-    public const byte VK_RETURN = 0x0D, VK_ESCAPE = 0x1B, VK_LEFT = 0x25, VK_RIGHT = 0x27, VK_TAB = 0x09;
+    public const byte VK_RETURN = 0x0D, VK_ESCAPE = 0x1B, VK_LEFT = 0x25, VK_RIGHT = 0x27, VK_DOWN = 0x28, VK_TAB = 0x09;
     public static void Key(byte vk)
     {
         keybd_event(vk, 0, 0, UIntPtr.Zero);

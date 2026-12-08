@@ -26,24 +26,40 @@ function Tecla([byte]$vk, [int]$esperaMs = 900) {
 }
 function Foto([string]$nome) { [Win32]::Snapshot($h, (Join-Path $Pasta "$nome.png")); "foto: $nome" }
 
-# As telas, na ordem da fileira: nome para a foto e quanto esperar a leitura terminar (ms).
-$telas = @(
-    @('desempenho', 1500), @('disco', 2500), @('seguranca', 2500),
-    @('limpeza', 8000), @('inicializacao', 2000), @('atualizacoes', 1500),
-    @('perfis', 2000), @('reparo', 1500)
+# As areas, na ordem da fileira, e as telas de cada uma: nome para a foto e quanto esperar a
+# leitura terminar (ms). Area com uma tela so (Perfis) abre direto nela, sem lista.
+$areas = @(
+    @{ nome = 'meupc'; telas = @(@('desempenho', 1500), @('disco', 2500), @('seguranca', 2500)) },
+    @{ nome = 'limpeza'; telas = @(@('limpeza', 8000), @('inicializacao', 2000)) },
+    @{ nome = 'perfis'; telas = @(, @('perfis', 2000)) },
+    @{ nome = 'manutencao'; telas = @(@('atualizacoes', 1500), @('reparo', 1500)) }
 )
 
 try {
     [Win32]::Focus($h) | Out-Null; Start-Sleep -Seconds 2
     $n = 1
-    foreach ($tela in $telas) {
-        Foto "$n-launcher-$($tela[0])"
-        Tecla ([Win32]::VK_RETURN) $tela[1]; Foto "$n-$($tela[0])"
-        Tecla ([Win32]::VK_ESCAPE)
-        Tecla ([Win32]::VK_RIGHT)
+    foreach ($area in $areas) {
+        if ($n -gt 1) {
+            # Acabou de chegar na area: a explicacao so aparece depois de 1,2 s parado nela.
+            Tecla ([Win32]::VK_RIGHT) 300; Foto "$n-home-$($area.nome)-antes-da-explicacao"
+            Start-Sleep -Milliseconds 1800
+        }
+        Foto "$n-home-$($area.nome)"
+        if ($area.telas.Count -eq 1) {
+            Tecla ([Win32]::VK_RETURN) $area.telas[0][1]; Foto "$n-$($area.telas[0][0])"
+        }
+        else {
+            Tecla ([Win32]::VK_RETURN) 1200; Foto "$n-lista-$($area.nome)"
+            foreach ($tela in $area.telas) {
+                Tecla ([Win32]::VK_RETURN) $tela[1]; Foto "$n-$($tela[0])"
+                Tecla ([Win32]::VK_ESCAPE)          # volta para a lista, na mesma linha
+                Tecla ([Win32]::VK_DOWN) 300        # proxima linha
+            }
+        }
+        Tecla ([Win32]::VK_ESCAPE)                  # volta para a home
         $n++
     }
-    # O Historico nao e um cartao: e um botao no canto. Aciona pelo nome, como um leitor de tela.
+    # O Historico nao e uma area: e um botao no canto. Aciona pelo nome, como um leitor de tela.
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
     $A = [System.Windows.Automation.AutomationElement]
     $cond = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, 'HistoryButton')

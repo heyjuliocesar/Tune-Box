@@ -14,8 +14,9 @@ $exe = Join-Path $PSScriptRoot '..\src\TuneBox.App\bin\Release\net10.0-windows10
 $historicos = (Join-Path $env:LOCALAPPDATA 'TuneBox\history.jsonl'), (Join-Path $env:ProgramData 'TuneBox\history.jsonl')
 New-Item -ItemType Directory -Force $Pasta | Out-Null
 
-# Quantas vezes apertar a seta para a direita ate chegar ao cartao de cada tela.
-$passos = @{ inicializacao = 4; perfis = 6; reparo = 7 }
+# O caminho ate cada tela: quantas setas para a direita ate a area e, na lista da area, quantas
+# para baixo ate a ferramenta. -1 = a area nao tem lista (Perfis abre direto).
+$caminho = @{ inicializacao = @(1, 1); perfis = @(2, -1); reparo = @(3, 1) }
 
 # Tudo o que estas telas poderiam mudar, como texto, para comparar antes e depois.
 function Estado {
@@ -61,8 +62,14 @@ $Invoke = [System.Windows.Automation.InvokePattern]::Pattern
 
 try {
     [Win32]::Focus($h) | Out-Null; Start-Sleep -Seconds 2
-    1..$passos[$Tela] | ForEach-Object { Tecla ([Win32]::VK_RIGHT) 400 }
-    Tecla ([Win32]::VK_RETURN) 2500
+    $direita, $baixo = $caminho[$Tela]
+    for ($i = 0; $i -lt $direita; $i++) { Tecla ([Win32]::VK_RIGHT) 400 }
+    Tecla ([Win32]::VK_RETURN) 1500                    # abre a area
+    if ($baixo -ge 0) {
+        for ($i = 0; $i -lt $baixo; $i++) { Tecla ([Win32]::VK_DOWN) 400 }
+        Tecla ([Win32]::VK_RETURN) 600                 # abre a ferramenta, na lista
+    }
+    Start-Sleep -Milliseconds 2000
 
     if ($Tela -eq 'inicializacao') {
         $alvo = @(Controles ([System.Windows.Automation.TogglePattern]::Pattern) { param($e) $e.Current.Name -like 'Abrir * junto com o Windows' })[0]

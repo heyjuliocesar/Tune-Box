@@ -18,20 +18,109 @@
                     <SolidColorBrush x:Key="TuneBoxBackdropBrush" Color="#05060A" />
                     <SolidColorBrush x:Key="TuneBoxPanelBrush" Color="#E60B0D14" />
                     <SolidColorBrush x:Key="TuneBoxCardBrush" Color="#F2141829" />
+                    <!-- As cores "#AARRGGBB" começam pela opacidade: 29 = 16%, 0D = 5%, D9 = 85%. -->
+                    <!-- Ícone da home: branco quase transparente, mais claro em cima. -->
+                    <LinearGradientBrush x:Key="TuneBoxTileBrush" StartPoint="0.3,0" EndPoint="0.7,1">
+                        <GradientStop Color="#29FFFFFF" Offset="0" />
+                        <GradientStop Color="#0DFFFFFF" Offset="1" />
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="TuneBoxTileBorderBrush" Color="#D9FFFFFF" />
+                    <!-- Clarão ao passar o mouse: cinza transparente, que clareia o que é escuro
+                         e escurece o que é branco. -->
+                    <SolidColorBrush x:Key="TuneBoxHoverBrush" Color="#33808080" />
+                    <SolidColorBrush x:Key="TuneBoxPillBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="TuneBoxPillTextBrush" Color="#0A0B12" />
+                    <SolidColorBrush x:Key="TuneBoxLineBrush" Color="#1AFFFFFF" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
                     <SolidColorBrush x:Key="TuneBoxBackdropBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="TuneBoxPanelBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="TuneBoxCardBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+                    <SolidColorBrush x:Key="TuneBoxTileBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+                    <SolidColorBrush x:Key="TuneBoxTileBorderBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="TuneBoxHoverBrush" Color="{ThemeResource SystemColorHighlightColor}" Opacity="0.3" />
+                    <SolidColorBrush x:Key="TuneBoxPillBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+                    <SolidColorBrush x:Key="TuneBoxPillTextBrush" Color="{ThemeResource SystemColorButtonTextColor}" />
+                    <SolidColorBrush x:Key="TuneBoxLineBrush" Color="{ThemeResource SystemColorButtonTextColor}" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
-            <!-- Cartão do launcher: um botão grande com cantos arredondados. -->
-            <Style x:Key="TuneBoxCardStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
-                <Setter Property="Width" Value="176" />
-                <Setter Property="Height" Value="220" />
-                <Setter Property="CornerRadius" Value="12" />
-                <Setter Property="Background" Value="{ThemeResource TuneBoxCardBrush}" />
+            <!-- O "molde" dos botões do novo visual (ícones da home, pílula "Abrir", linhas das
+                 listas). Um ControlTemplate diz como o botão é desenhado: aqui, uma forma com a
+                 cor de fundo, um clarão por cima que só aparece com o mouse, e o conteúdo.
+                 TemplateBinding copia o valor que cada botão (ou o estilo dele) definiu. -->
+            <ControlTemplate x:Key="TuneBoxFlatButtonTemplate" TargetType="Button">
+                <Grid x:Name="Root">
+                    <!-- Os "estados": o botão troca de estado sozinho e cada um muda o desenho. -->
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="CommonStates">
+                            <VisualState x:Name="Normal" />
+                            <VisualState x:Name="PointerOver">
+                                <VisualState.Setters>
+                                    <Setter Target="Hover.Opacity" Value="1" />
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="Pressed">
+                                <VisualState.Setters>
+                                    <Setter Target="Hover.Opacity" Value="1" />
+                                    <Setter Target="Root.Opacity" Value="0.85" />
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="Disabled">
+                                <VisualState.Setters>
+                                    <Setter Target="Root.Opacity" Value="0.4" />
+                                </VisualState.Setters>
+                            </VisualState>
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" />
+                    <Border x:Name="Hover" Background="{ThemeResource TuneBoxHoverBrush}" Opacity="0"
+                            CornerRadius="{TemplateBinding CornerRadius}" />
+                    <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Grid>
+            </ControlTemplate>
+
+            <!-- Ícone de uma área, na fileira da home. O tamanho e o contorno do que está em
+                 foco são trocados no código (LauncherView), por isso o contorno padrão de foco
+                 do Windows fica desligado aqui. -->
+            <Style x:Key="TuneBoxTileStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Template" Value="{StaticResource TuneBoxFlatButtonTemplate}" />
+                <Setter Property="Width" Value="78" />
+                <Setter Property="Height" Value="78" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="CornerRadius" Value="26" />
+                <Setter Property="Background" Value="{ThemeResource TuneBoxTileBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource TuneBoxTileBorderBrush}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="UseSystemFocusVisuals" Value="False" />
+            </Style>
+
+            <!-- Botão principal em forma de pílula ("Abrir"). -->
+            <Style x:Key="TuneBoxPillButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Template" Value="{StaticResource TuneBoxFlatButtonTemplate}" />
+                <Setter Property="Padding" Value="46,12" />
+                <Setter Property="CornerRadius" Value="22" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Background" Value="{ThemeResource TuneBoxPillBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource TuneBoxPillTextBrush}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="FocusVisualMargin" Value="-4" />
+            </Style>
+
+            <!-- Uma linha de lista: sem caixa; o destaque só aparece com o mouse ou o foco. -->
+            <Style x:Key="TuneBoxRowButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Template" Value="{StaticResource TuneBoxFlatButtonTemplate}" />
+                <Setter Property="Padding" Value="22,18" />
+                <Setter Property="CornerRadius" Value="18" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
             </Style>
 
             <!-- Botão redondo só com ícone (voltar, histórico, fundo): sem caixa em volta; o

@@ -12,8 +12,8 @@ $A = [System.Windows.Automation.AutomationElement]
 # Os itens da fileira, na ordem. Os acentos sao montados com [char] porque o PowerShell 5.1 le
 # este arquivo sem acentos.
 # (Nomes compridos de proposito: no PowerShell $a e $A sao a mesma variavel.)
-$cedilha = [char]0xE7; $aTil = [char]0xE3; $oTil = [char]0xF5
-$nomes = 'Desempenho', 'Disco', "Seguran${cedilha}a", 'Limpeza', "Inicializa${cedilha}${aTil}o", "Atualiza${cedilha}${oTil}es", 'Perfis', 'Reparo'
+$cedilha = [char]0xE7; $aTil = [char]0xE3
+$nomes = 'Meu PC', 'Limpeza', 'Perfis', "Manuten${cedilha}${aTil}o"
 
 $exe = Join-Path $PSScriptRoot '..\src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\TuneBox.App.exe'
 $anterior = [Win32]::GetForegroundWindow()

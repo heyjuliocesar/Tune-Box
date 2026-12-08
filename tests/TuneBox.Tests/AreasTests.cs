@@ -1,0 +1,49 @@
+using TuneBox.Core;
+
+namespace TuneBox.Tests;
+
+// A home da 1.1 mostra quatro áreas no lugar de oito cartões. Estes testes fixam quais são,
+// em que ordem e o que cada uma guarda.
+public class AreasTests
+{
+    [Fact]
+    public void Sao_quatro_areas_nesta_ordem()
+    {
+        Assert.Equal(["Meu PC", "Limpeza", "Perfis", "Manutenção"], Areas.All.Select(a => a.Name));
+    }
+
+    [Fact]
+    public void Cada_ferramenta_aparece_em_exatamente_uma_area()
+    {
+        string[] ferramentas = Areas.All.SelectMany(a => a.ToolIds).ToArray();
+
+        // Ordenadas, as duas listas têm de ser iguais: nenhuma ferramenta sobrando, faltando ou repetida.
+        Assert.Equal(
+            new[] { "atualizacoes", "desempenho", "disco", "inicializacao", "limpeza", "perfis", "reparo", "seguranca" },
+            ferramentas.Order());
+    }
+
+    [Fact]
+    public void As_ferramentas_de_cada_area_sao_as_do_desenho_aprovado()
+    {
+        Assert.Equal(["desempenho", "disco", "seguranca"], Areas.All[0].ToolIds);
+        Assert.Equal(["limpeza", "inicializacao"], Areas.All[1].ToolIds);
+        Assert.Equal(["perfis"], Areas.All[2].ToolIds); // uma só: a área abre direto nela
+        Assert.Equal(["atualizacoes", "reparo"], Areas.All[3].ToolIds);
+    }
+
+    [Fact]
+    public void Cada_area_tem_cor_explicacao_e_risco_proprios()
+    {
+        // Hue é a cor do papel de parede, em graus do círculo de cores (0 a 359).
+        Assert.Equal([172, 215, 268, 24], Areas.All.Select(a => a.Hue));
+        Assert.All(Areas.All, a =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(a.Id));
+            Assert.False(string.IsNullOrWhiteSpace(a.Glyph));
+            Assert.False(string.IsNullOrWhiteSpace(a.What));
+            Assert.False(string.IsNullOrWhiteSpace(a.Risk));
+        });
+        Assert.Equal(4, Areas.All.Select(a => a.Id).Distinct().Count());
+    }
+}

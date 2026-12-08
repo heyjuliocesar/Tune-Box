@@ -1,6 +1,5 @@
-using System.Management;
 using System.Numerics;
-using Microsoft.UI.Text;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -8,173 +7,158 @@ using TuneBox.Core;
 
 namespace TuneBox.App;
 
-// O launcher: a fileira de cartões e o resumo do cartão em foco.
+// A home: a fileira com as quatro áreas e, embaixo, o nome e a explicação da área em foco.
 public sealed partial class LauncherView : UserControl
 {
-    // A linha de "situação" de cada ferramenta: texto e ícone. A chave é o Id da ferramenta.
-    private readonly Dictionary<string, (string Text, string Glyph)> _status = new();
-    private readonly Dictionary<string, Button> _cards = new();
-    private ToolInfo _selected = ToolCatalog.All[0];
+    // O ícone em foco cresce de 78 para 106 pixels. "f" no fim = número do tipo float.
+    private const float Grow = 106f / 78f;
+    private const float Extra = (106f - 78f) / 2; // quanto ele cresce para cada lado
 
-    // Avisa a janela principal que o usuário pediu para abrir uma ferramenta.
-    // O segundo parâmetro é o cartão, de onde a animação de abrir começa.
-    internal event Action<ToolInfo, FrameworkElement>? ToolRequested;
+    private readonly Dictionary<string, Button> _tiles = new(); // a chave é o Id da área
+    private readonly DispatcherQueueTimer _infoTimer;           // conta os 1,2 s até a explicação
+    private Area? _selected;                                    // "?" = pode ser null (nenhuma ainda)
+
+    // Avisa a janela principal que o usuário pediu para abrir uma área.
+    // O segundo parâmetro é o ícone, de onde a animação de abrir começa.
+    internal event Action<Area, FrameworkElement>? AreaRequested;
 
     public LauncherView()
     {
         InitializeComponent();
 
-        foreach (ToolInfo tool in ToolCatalog.All)
+        foreach (Area area in Areas.All)
         {
-            _status[tool.Id] = ("Lendo...", Ui.Info);
-            Button card = CreateCard(tool);
-            _cards[tool.Id] = card;
-            CardRow.Children.Add(card);
+            Button tile = CreateTile(area);
+            _tiles[area.Id] = tile;
+            TileRow.Children.Add(tile);
         }
-        // Atualizações usa a internet, então nada é consultado antes de o usuário pedir.
-        _status["atualizacoes"] = ("Abra para procurar atualizações", Ui.Info);
-        // Reparo não tem o que ler: só roda quando o usuário pede.
-        _status["reparo"] = ("Use quando o Windows estiver com erros", Ui.Info);
+
+        // Um relógio de um disparo só: 1,2 s depois de Start(), mostra a explicação.
+        _infoTimer = DispatcherQueue.CreateTimer();
+        _infoTimer.Interval = TimeSpan.FromSeconds(1.2);
+        _infoTimer.IsRepeating = false;
+        _infoTimer.Tick += (_, _) => ShowInfo(true);
+
+        // Com as animações do Windows ligadas, a explicação aparece aos poucos e sobe 10 pixels.
+        // Uma "Transition" anima sozinha toda mudança da propriedade; sem ela, a troca é imediata.
+        if (Ui.Motion)
+        {
+            Info.OpacityTransition = new ScalarTransition();
+            Info.TranslationTransition = new Vector3Transition();
+        }
+        ShowInfo(false);
 
         Loaded += (_, _) =>
         {
-            Pulse.Tick += OnPulse;
-            OnPulse();
-            FocusCard(_selected.Id);
-            RefreshStatus();
+            ToolStatus.Changed += Render;
+            FocusArea(null);
+            ToolStatus.Refresh();
         };
-        Unloaded += (_, _) => Pulse.Tick -= OnPulse;
+        Unloaded += (_, _) => ToolStatus.Changed -= Render;
     }
 
-    // Põe o foco do teclado num cartão (ao abrir o app e ao voltar de uma ferramenta).
-    internal void FocusCard(string toolId)
+    // Põe o foco do teclado no ícone de uma área (ao abrir o app e ao voltar para a home).
+    // Com null, o foco vai para a última área escolhida.
+    internal void FocusArea(string? areaId)
     {
-        // O Histórico não tem cartão na fileira: ao voltar dele, o foco vai para o último cartão escolhido.
-        if (!_cards.ContainsKey(toolId)) toolId = _selected.Id;
-        _cards[toolId].Focus(FocusState.Programmatic);
-        Select((ToolInfo)_cards[toolId].Tag);
+        Area area = Areas.All.FirstOrDefault(a => a.Id == areaId) ?? _selected ?? Areas.All[0];
+        _tiles[area.Id].Focus(FocusState.Programmatic);
+        Select(area);
     }
 
-    // Relê o que é lento (discos, segurança, inicialização e limpeza) fora da thread da interface.
-    // leftTool é a ferramenta de onde o usuário acabou de voltar (null ao abrir o app).
-    // "async void" porque ninguém espera o resultado; a tela se atualiza quando a leitura chega.
-    internal async void RefreshStatus(string? leftTool = null)
+    private Button CreateTile(Area area)
     {
-        _status["disco"] = await Task.Run(() =>
+        var tile = new Button
         {
-            try
-            {
-                IReadOnlyList<PhysicalDisk> disks = DiskHealth.Read();
-                bool attention = disks.Any(d => d.Health is HealthState.Warning or HealthState.AtRisk);
-                return (Summaries.Disks(disks), attention ? Ui.Warn : Ui.Ok);
-            }
-            catch (Exception e) when (e is ManagementException or UnauthorizedAccessException)
-            {
-                return ("Não foi possível ler os discos", Ui.Unknown);
-            }
-        });
-        ShowSelected();
-
-        _status["seguranca"] = await Task.Run(() =>
+            Style = (Style)Application.Current.Resources["TuneBoxTileStyle"],
+            Content = new FontIcon { Glyph = area.Glyph, FontSize = 30 },
+            CenterPoint = new Vector3(39, 39, 0), // o ícone cresce a partir do meio (78 / 2)
+        };
+        if (Ui.Motion)
         {
-            SecurityReport report = SecurityStatus.Read();
-            return (Summaries.Security(report), Summaries.SecurityNeedsAttention(report) ? Ui.Warn : Ui.Ok);
-        });
-        ShowSelected();
+            tile.ScaleTransition = new Vector3Transition();
+            tile.TranslationTransition = new Vector3Transition();
+        }
+        AutomationProperties.SetName(tile, area.Name); // o nome lido pelo leitor de tela
 
-        _status["inicializacao"] = await Task.Run(() =>
+        // Só o foco do teclado (ou um clique) escolhe a área. Passar o mouse NÃO muda o foco
+        // (defeito 2 do QA da 1.0): o mouse só clareia o ícone, pelo molde do botão.
+        tile.GotFocus += (_, _) => Select(area);
+        tile.Click += (_, _) => AreaRequested?.Invoke(area, tile);
+        return tile;
+    }
+
+    private void Select(Area area)
+    {
+        bool changed = area != _selected;
+        _selected = area;
+
+        // Redesenha a fileira: o escolhido cresce e ganha contorno. Crescer (Scale) não empurra
+        // os vizinhos, então quem vem depois é deslocado (Translation) para a distância entre
+        // os ícones continuar igual.
+        bool passed = false;
+        foreach (Area other in Areas.All)
         {
-            try { return (Summaries.Startup(StartupApps.Read(Places.Startup)), Ui.Info); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-            {
-                return ("Não foi possível ler a inicialização", Ui.Unknown);
-            }
-        });
-        ShowSelected();
+            Button tile = _tiles[other.Id];
+            bool chosen = other == area;
+            tile.Scale = new Vector3(chosen ? Grow : 1);
+            tile.BorderThickness = new Thickness(chosen ? 1.5 : 0);
+            tile.Translation = new Vector3(chosen ? Extra : passed ? 2 * Extra : 0, 0, 0);
+            if (chosen) passed = true;
+        }
+        // Do botão "Abrir", a seta para cima volta para a área escolhida.
+        OpenButton.XYFocusUp = _tiles[area.Id];
 
-        // Leitura rápida (algumas chamadas ao Windows), mas fora da thread da interface mesmo assim.
-        _status["perfis"] = await Task.Run(() =>
-            (Summaries.Profile(Tuning.Read(Microsoft.Win32.Registry.CurrentUser), Tuning.PowerPlans()), Ui.Info));
-        ShowSelected();
-
-        // Medir a limpeza percorre milhares de arquivos: só ao abrir o app e ao voltar da Limpeza.
-        if (leftTool is null or "limpeza")
+        Render();
+        // Mudou de área: esconde a explicação e recomeça a contagem de 1,2 s.
+        if (changed)
         {
-            _status["limpeza"] = await Task.Run(() =>
-            {
-                DateTime cutoff = DateTime.UtcNow - Cleanup.MinAge;
-                long bytes = (RecycleBin.Query()?.Bytes ?? 0) + Cleanup.Targets
-                    .Where(t => t.ActionId != Cleanup.WindowsTemp) // esta só abre para administrador
-                    .Sum(t => Cleanup.Sweep(t.Folder, cutoff, delete: false).Bytes);
-                return (Summaries.Cleanup(bytes), Ui.Info);
-            });
-            ShowSelected();
+            ShowInfo(false);
+            _infoTimer.Start(); // Start num relógio já ligado recomeça do zero
         }
     }
 
-    private Button CreateCard(ToolInfo tool)
+    private void ShowInfo(bool on)
     {
-        var content = new StackPanel { Spacing = 18 };
-        content.Children.Add(new FontIcon { Glyph = tool.Glyph, FontSize = 52 });
-        content.Children.Add(new TextBlock
-        {
-            Text = tool.Title,
-            FontSize = 18,
-            FontWeight = FontWeights.SemiBold,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        });
-
-        var card = new Button
-        {
-            Style = (Style)Application.Current.Resources["TuneBoxCardStyle"],
-            Content = content,
-            Tag = tool,
-            // CenterPoint é o ponto em torno do qual o cartão cresce: o meio dele (176 x 220).
-            CenterPoint = new Vector3(88, 110, 0),
-            // ScaleTransition faz a mudança de tamanho ser animada, sem escrever a animação.
-            ScaleTransition = new Vector3Transition(),
-        };
-        // Nome e descrição para o leitor de tela.
-        AutomationProperties.SetName(card, tool.Title);
-        AutomationProperties.SetHelpText(card, tool.What);
-
-        card.GotFocus += (_, _) =>
-        {
-            card.Scale = new Vector3(1.12f); // o cartão em foco fica 12% maior
-            Select(tool);
-        };
-        card.LostFocus += (_, _) => card.Scale = Vector3.One;
-        // Passar o mouse NÃO muda o foco (defeito 2 do QA da 1.0): quando a fileira rolava, o
-        // cartão que parava embaixo do ponteiro tomava o foco das setas. O mouse só destaca o
-        // cartão (efeito padrão do botão); clicar é que escolhe e abre.
-        card.Click += (_, _) => ToolRequested?.Invoke(tool, card);
-        return card;
+        Info.Opacity = on ? 1 : 0;
+        Info.Translation = new Vector3(0, on ? 0 : 10, 0);
+        // Escondida, a explicação não pode ser clicada nem receber o foco das setas.
+        Info.IsHitTestVisible = on;
+        OpenButton.IsTabStop = on;
     }
 
-    private void Select(ToolInfo tool)
+    // Escreve os textos da área escolhida. Também roda quando a situação de alguma ferramenta muda.
+    private void Render()
     {
-        _selected = tool;
-        DetailTitle.Text = tool.Title;
-        DetailWhat.Text = tool.What;
-        DetailRisk.Text = tool.Risk;
-        // Cadeado para o que só lê; triângulo de aviso para o que pode alterar o PC.
-        DetailRiskIcon.Glyph = tool.Alters ? Ui.Warn : "";
-        ShowSelected();
+        if (_selected is null || Visibility != Visibility.Visible) return;
+
+        AreaName.Text = _selected.Name;
+        AreaWhat.Text = _selected.What;
+        AreaRisk.Text = _selected.Risk;
+        // Cadeado para a área que só lê; triângulo de aviso para a que pode alterar o PC.
+        AreaRiskIcon.Glyph = _selected.ToolIds.Any(id => ToolCatalog.Get(id).Alters) ? Ui.Warn : Ui.ReadOnly;
+
+        StatusLines.Children.Clear();
+        foreach (string id in _selected.ToolIds)
+            StatusLines.Children.Add(Ui.StatusLine(ToolStatus.Of(id).Glyph, StatusText(_selected, id)));
+
+        // O leitor de tela não espera os 1,2 s: recebe a explicação inteira junto com o nome.
+        foreach (Area area in Areas.All)
+        {
+            string status = string.Join(". ", area.ToolIds.Select(id => StatusText(area, id)));
+            AutomationProperties.SetHelpText(_tiles[area.Id], $"{area.What} {area.Risk} {status}.");
+        }
     }
 
-    private void ShowSelected()
+    // "Disco: tudo certo". Numa área de uma ferramenta só, o nome dela seria repetição.
+    private static string StatusText(Area area, string toolId)
     {
-        (string text, string glyph) = _status[_selected.Id];
-        DetailStatus.Text = text;
-        DetailStatusIcon.Glyph = glyph;
-        DetailStatusIcon.Foreground = Ui.BrushFor(glyph);
+        string text = ToolStatus.Of(toolId).Text;
+        return area.ToolIds.Count == 1 ? text : $"{ToolCatalog.Get(toolId).Title}: {text}";
     }
 
-    // A cada segundo: atualiza a situação do cartão Desempenho, se o launcher estiver na tela.
-    private void OnPulse()
+    private void OpenButton_Click(object sender, RoutedEventArgs e)
     {
-        if (Visibility != Visibility.Visible) return;
-        _status["desempenho"] = (Summaries.Performance(Live.Memory, Live.Cpu), Ui.Info);
-        if (_selected.Id == "desempenho") ShowSelected();
+        if (_selected is not null) AreaRequested?.Invoke(_selected, _tiles[_selected.Id]);
     }
 }

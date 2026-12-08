@@ -4,37 +4,34 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <StackPanel VerticalAlignment="Center" Spacing="20">
+    <!-- A home. XYFocusKeyboardNavigation liga a troca de foco pelas setas do teclado
+         (esquerda e direita na fileira; para baixo chega ao botão "Abrir"). -->
+    <Grid XYFocusKeyboardNavigation="Enabled">
 
-        <!-- O nome do app agora fica na faixa do alto da janela (MainWindow.xaml), ao lado do logo. -->
-        <TextBlock Text="Uma vida extra para o seu PC" HorizontalAlignment="Center" FontSize="16"
-                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <!-- No alto, à esquerda: a fileira das áreas. Os ícones são criados no código, um por
+             área de Areas.All (no Core). A margem de cima deixa livre a faixa do logo. -->
+        <StackPanel x:Name="TileRow" Orientation="Horizontal" Spacing="18" Height="110"
+                    Margin="56,82,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
 
-        <!-- A fileira. Os cartões são criados no código, um por ferramenta do ToolCatalog.
-             XYFocusKeyboardNavigation liga a troca de foco pelas setas do teclado. -->
-        <!-- O ScrollViewer deixa a fileira rolar para os lados quando os cartões não cabem na
-             janela; o cartão que recebe o foco é trazido para a vista sozinho. -->
-        <ScrollViewer HorizontalAlignment="Center" HorizontalScrollMode="Auto"
-                      HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled"
-                      VerticalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="CardRow" Orientation="Horizontal" Spacing="20" Padding="24,22"
-                        XYFocusKeyboardNavigation="Enabled" />
-        </ScrollViewer>
+        <!-- Embaixo, à esquerda: o nome da área em foco e, depois de 1,2 s parado nela, a
+             explicação (o bloco Info começa invisível; quem o mostra é o código). -->
+        <StackPanel Margin="60,0,0,100" MaxWidth="480" Spacing="14"
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom">
+            <TextBlock x:Name="AreaName" FontSize="46" FontWeight="Light" />
 
-        <!-- Resumo do cartão em foco. -->
-        <Border Width="640" Background="{ThemeResource TuneBoxPanelBrush}" CornerRadius="12" Padding="24,20">
-            <StackPanel Spacing="10">
-                <TextBlock x:Name="DetailTitle" Style="{StaticResource SubtitleTextBlockStyle}" />
-                <TextBlock x:Name="DetailWhat" TextWrapping="Wrap" />
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <FontIcon x:Name="DetailRiskIcon" FontSize="14" VerticalAlignment="Center" />
-                    <TextBlock x:Name="DetailRisk" />
+            <StackPanel x:Name="Info" Spacing="14" Opacity="0">
+                <TextBlock x:Name="AreaWhat" FontSize="16" Opacity="0.82" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon x:Name="AreaRiskIcon" FontSize="12" VerticalAlignment="Center"
+                              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="AreaRisk" FontSize="13"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <FontIcon x:Name="DetailStatusIcon" FontSize="14" VerticalAlignment="Center" />
-                    <TextBlock x:Name="DetailStatus" />
-                </StackPanel>
+                <!-- Uma linha por ferramenta da área, com a situação de agora (criadas no código). -->
+                <StackPanel x:Name="StatusLines" Spacing="6" />
+                <Button x:Name="OpenButton" Content="Abrir" Click="OpenButton_Click" Margin="0,8,0,0"
+                        Style="{StaticResource TuneBoxPillButtonStyle}" />
             </StackPanel>
-        </Border>
-    </StackPanel>
+        </StackPanel>
+    </Grid>
 </UserControl>

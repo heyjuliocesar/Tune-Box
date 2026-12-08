@@ -48,6 +48,9 @@ internal static class ToolCatalog
             () => new RepairView(), Alters: true),
     ];
 
+    // A ficha de uma ferramenta pelo identificador (as áreas, no Core, guardam só os identificadores).
+    public static ToolInfo Get(string id) => All.First(t => t.Id == id);
+
     // O Histórico não fica na fileira: tem um botão próprio, sempre visível no canto da janela.
     public static readonly ToolInfo History = new("historico", "Histórico", "",
         "Lista tudo o que o TuneBox alterou neste PC.",
@@ -79,6 +82,89 @@ internal static class Pulse
     public static event Action? Tick;
 
     public static void Raise() => Tick?.Invoke();
+}
+
+// A linha de "situação" de cada ferramenta (texto e ícone), num lugar só. Quem mostra é a home
+// e a lista de cada área; as duas se inscrevem em Changed para se redesenhar quando algo muda.
+internal static class ToolStatus
+{
+    private static readonly Dictionary<string, (string Text, string Glyph)> Lines = new();
+
+    public static event Action? Changed;
+
+    // Construtor estático: roda uma vez, sozinho, antes do primeiro uso da classe.
+    static ToolStatus()
+    {
+        foreach (ToolInfo tool in ToolCatalog.All) Lines[tool.Id] = ("Lendo...", Ui.Info);
+        // Atualizações usa a internet, então nada é consultado antes de o usuário pedir.
+        Lines["atualizacoes"] = ("Abra para procurar atualizações", Ui.Info);
+        // Reparo não tem o que ler: só roda quando o usuário pede.
+        Lines["reparo"] = ("Use quando o Windows estiver com erros", Ui.Info);
+
+        // A cada segundo: a situação do Desempenho (memória e processador já lidos pelo pulso).
+        Pulse.Tick += () => Set("desempenho", (Summaries.Performance(Live.Memory, Live.Cpu), Ui.Info));
+    }
+
+    public static (string Text, string Glyph) Of(string toolId) => Lines[toolId];
+
+    private static void Set(string toolId, (string Text, string Glyph) line)
+    {
+        if (Lines[toolId] == line) return; // nada mudou: ninguém precisa se redesenhar
+        Lines[toolId] = line;
+        Changed?.Invoke();
+    }
+
+    // Relê o que é lento (discos, segurança, inicialização, perfis e limpeza) fora da thread da
+    // interface. leftTool é a ferramenta de onde o usuário acabou de voltar (null ao abrir o app).
+    // "async void" porque ninguém espera o resultado; as telas se atualizam quando a leitura chega.
+    public static async void Refresh(string? leftTool = null)
+    {
+        Set("disco", await Task.Run(() =>
+        {
+            try
+            {
+                IReadOnlyList<PhysicalDisk> disks = DiskHealth.Read();
+                bool attention = disks.Any(d => d.Health is HealthState.Warning or HealthState.AtRisk);
+                return (Summaries.Disks(disks), attention ? Ui.Warn : Ui.Ok);
+            }
+            catch (Exception e) when (e is System.Management.ManagementException or UnauthorizedAccessException)
+            {
+                return ("Não foi possível ler os discos", Ui.Unknown);
+            }
+        }));
+
+        Set("seguranca", await Task.Run(() =>
+        {
+            SecurityReport report = SecurityStatus.Read();
+            return (Summaries.Security(report), Summaries.SecurityNeedsAttention(report) ? Ui.Warn : Ui.Ok);
+        }));
+
+        Set("inicializacao", await Task.Run(() =>
+        {
+            try { return (Summaries.Startup(StartupApps.Read(Places.Startup)), Ui.Info); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                return ("Não foi possível ler a inicialização", Ui.Unknown);
+            }
+        }));
+
+        // Leitura rápida (algumas chamadas ao Windows), mas fora da thread da interface mesmo assim.
+        Set("perfis", await Task.Run(() =>
+            (Summaries.Profile(Tuning.Read(Microsoft.Win32.Registry.CurrentUser), Tuning.PowerPlans()), Ui.Info)));
+
+        // Medir a limpeza percorre milhares de arquivos: só ao abrir o app e ao voltar da Limpeza.
+        if (leftTool is null or "limpeza")
+        {
+            Set("limpeza", await Task.Run(() =>
+            {
+                DateTime cutoff = DateTime.UtcNow - Cleanup.MinAge;
+                long bytes = (RecycleBin.Query()?.Bytes ?? 0) + Cleanup.Targets
+                    .Where(t => t.ActionId != Cleanup.WindowsTemp) // esta só abre para administrador
+                    .Sum(t => Cleanup.Sweep(t.Folder, cutoff, delete: false).Bytes);
+                return (Summaries.Cleanup(bytes), Ui.Info);
+            }));
+        }
+    }
 }
 
 // Últimas leituras rápidas do sistema, atualizadas a cada pulso e compartilhadas pelas telas.
