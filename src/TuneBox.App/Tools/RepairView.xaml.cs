@@ -136,13 +136,13 @@ public sealed partial class RepairView : UserControl
         _job.Report($"Rodando há {(int)elapsed.TotalMinutes} min {elapsed.Seconds} s. {last}");
     }
 
-    // Mostra o fim do relatório (as últimas 40 linhas com texto).
+    // Mostra o fim do relatório (as últimas 40 linhas, já sem o progresso repetido).
     private void ShowReport()
     {
-        string[] lines = CurrentLog() is { } log
-            ? Repair.ReadLog(log.Tool, log.Path).Split('\r', '\n').Where(l => l.Trim().Length > 0).ToArray()
+        IReadOnlyList<string> lines = CurrentLog() is { } log
+            ? Repair.ReportLines(Repair.ReadLog(log.Tool, log.Path))
             : [];
         Report.Text = string.Join("\n", lines.TakeLast(40));
-        ReportTitle.Visibility = lines.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ReportTitle.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 }

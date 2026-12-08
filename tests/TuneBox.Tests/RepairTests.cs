@@ -80,4 +80,38 @@ public sealed class RepairTests : IDisposable
     {
         Assert.Equal(esperado, Repair.Describe(codigo, ponto));
     }
+
+    // Visto no PC do Júlio em 08/12/2026: o relatório do DISM trazia dezenas de barras de
+    // progresso iguais e o do sfc, "Verification 83% complete." linha após linha. De cada
+    // sequência de linhas de porcentagem só interessa a última.
+    [Fact]
+    public void O_relatorio_guarda_so_a_ultima_linha_de_cada_sequencia_de_progresso()
+    {
+        string texto = "Beginning verification phase of system scan.\r\n" +
+                       "Verification 98% complete.\r\nVerification 99% complete.\r\nVerification 100% complete.\r\n" +
+                       "Windows Resource Protection did not find any integrity violations.\r\n";
+
+        Assert.Equal(
+            ["Beginning verification phase of system scan.", "Verification 100% complete.",
+             "Windows Resource Protection did not find any integrity violations."],
+            Repair.ReportLines(texto));
+    }
+
+    // O DISM redesenha a barra na mesma linha com "\r": cada redesenho conta como progresso.
+    [Fact]
+    public void O_relatorio_junta_as_barras_redesenhadas_do_DISM()
+    {
+        string texto = "Image Version: 10.0\r\n\r\n[====      20.0%      ] \r[=======   67.5%      ] \r\n" +
+                       "[==========100.0%==========] \r\nThe operation completed successfully.\r\n";
+
+        Assert.Equal(
+            ["Image Version: 10.0", "[==========100.0%==========]", "The operation completed successfully."],
+            Repair.ReportLines(texto));
+    }
+
+    [Fact]
+    public void Relatorio_vazio_nao_tem_linhas()
+    {
+        Assert.Empty(Repair.ReportLines(""));
+    }
 }

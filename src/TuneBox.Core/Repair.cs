@@ -88,6 +88,26 @@ public static class Repair
     public static string LastLine(string text) =>
         text.Split('\r', '\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0) ?? "";
 
+    // As linhas do relatório para mostrar na tela, sem a repetição do progresso. As ferramentas
+    // escrevem a porcentagem dezenas de vezes (o sfc, uma linha por ponto; o DISM, redesenhando
+    // a barra com "\r"). Regra: linha com "número%" é de progresso; de uma sequência delas só
+    // fica a última. O arquivo do relatório continua completo; isto é só para a tela.
+    public static IReadOnlyList<string> ReportLines(string text)
+    {
+        var lines = new List<string>();
+        bool lastWasProgress = false;
+        foreach (string raw in text.Split('\r', '\n'))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0) continue;
+            bool progress = System.Text.RegularExpressions.Regex.IsMatch(line, @"\d%");
+            if (progress && lastWasProgress) lines[^1] = line; // [^1] = o último item da lista
+            else lines.Add(line);
+            lastWasProgress = progress;
+        }
+        return lines;
+    }
+
     public static string Describe(int exitCode, bool restorePoint) =>
         (exitCode == 0 ? "Terminou sem apontar erro (código 0)." : $"Terminou com o código {exitCode}: veja o relatório.")
         + (restorePoint ? " Ponto de restauração criado antes." : " Não foi possível criar o ponto de restauração.");
