@@ -81,6 +81,7 @@ internal sealed class PreinstalledView : UserControl
 
     private async void Remove(PreinstalledApp app)
     {
+        if (_job.Blocked) { _state.Text = Jobs.BusyText; return; }
         ActionCatalog.TryGet(ActionCatalog.RemovePreinstalled, out CatalogAction? action);
         if (!await Ui.ConfirmAsync(XamlRoot, $"Remover {app.Title}?",
                 action!.Changes + $"\nAplicativo: {app.Title}. {app.What}",

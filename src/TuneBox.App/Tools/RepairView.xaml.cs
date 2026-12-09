@@ -74,6 +74,7 @@ public sealed partial class RepairView : UserControl
 
     private async void Run(RepairTool tool, CatalogAction action)
     {
+        if (_job.Blocked) { State.Text = Jobs.BusyText; return; }
         if (_job.Running) return;
         if (!await Ui.ConfirmAsync(XamlRoot, action.Name + "?",
                 action.Changes,

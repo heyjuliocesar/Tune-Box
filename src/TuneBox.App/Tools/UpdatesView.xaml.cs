@@ -106,6 +106,7 @@ public sealed partial class UpdatesView : UserControl
             return;
         }
 
+        if (_job.Blocked) { AppsState.Text = Jobs.BusyText; return; }
         ActionCatalog.TryGet(ActionCatalog.UpgradeApps, out CatalogAction? action);
         string list = string.Join("\n", chosen.Select(c => (AppUpgrade)c.Tag)
             .Select(a => $"• {a.Name}: {a.Current} → {a.Available}"));
@@ -222,6 +223,7 @@ public sealed partial class UpdatesView : UserControl
     private async void WindowsInstall_Click(object sender, RoutedEventArgs e)
     {
         if (_windowsJob.Running) return;
+        if (_windowsJob.Blocked) { WindowsState.Text = Jobs.BusyText; return; }
         ActionCatalog.TryGet(WindowsUpdates.ActionId, out CatalogAction? action);
         if (!await Ui.ConfirmAsync(XamlRoot,
                 _installable == 1 ? "Instalar 1 atualização do Windows?" : $"Instalar {_installable} atualizações do Windows?",

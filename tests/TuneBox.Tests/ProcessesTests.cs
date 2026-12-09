@@ -8,8 +8,110 @@ public class ProcessesTests
     private const int MinhaSessao = 1;
 
     // Atalho para montar um processo de mentira. Sessão 1 e "acessível" são o caso comum.
+    // "pai" é o número do processo que abriu este (0 = nenhum); "inicio" é o minuto em que abriu.
     private static ProcessLine P(int id, string nome, long bytes, int sessao = MinhaSessao, bool acessivel = true,
-        double cpuSegundos = 0) => new(id, nome, bytes, sessao, acessivel, TimeSpan.FromSeconds(cpuSegundos));
+        double cpuSegundos = 0, int pai = 0, int? inicio = null) =>
+        new(id, nome, bytes, sessao, acessivel, TimeSpan.FromSeconds(cpuSegundos), pai,
+            inicio is { } minuto ? new DateTime(2026, 12, 8, 12, minuto, 0) : null);
+
+    // ---------- Um programa é o processo que o usuário abriu mais os que ele abriu (1.5) ----------
+    // Defeito 1 do QA da 1.4: juntar pelo nome misturava o msedgewebview2 de programas diferentes.
+
+    [Fact]
+    public void Processos_filhos_entram_no_programa_que_os_abriu()
+    {
+        IReadOnlyList<ProcessGroup> grupos = Processes.Group(
+        [
+            P(1, "PCManager", 100), P(2, "msedgewebview2", 50, pai: 1), P(3, "msedgewebview2", 20, pai: 2),
+            P(4, "Raycast", 80), P(5, "msedgewebview2", 30, pai: 4),
+        ], MinhaSessao);
+
+        Assert.Equal(["PCManager", "Raycast"], grupos.Select(g => g.Name));
+        ProcessGroup pcManager = grupos[0];
+        Assert.Equal(3, pcManager.Count);
+        Assert.Equal(170, pcManager.Bytes);
+        Assert.Equal([1, 2, 3], pcManager.Members.Select(m => m.Id));
+        Assert.Equal([4, 5], grupos[1].Members.Select(m => m.Id));
+    }
+
+    [Fact]
+    public void Duas_copias_do_mesmo_programa_contam_como_um()
+    {
+        ProcessGroup notepad = Processes.Group([P(1, "notepad", 10), P(2, "notepad", 10)], MinhaSessao).Single();
+
+        Assert.Equal(2, notepad.Count);
+    }
+
+    // O explorer abre quase tudo. Se ele adotasse os filhos, tudo viraria "explorer", sem Encerrar.
+    [Fact]
+    public void Filho_de_um_processo_protegido_e_um_programa_proprio()
+    {
+        IReadOnlyList<ProcessGroup> grupos = Processes.Group(
+            [P(1, "explorer", 100), P(2, "notepad", 10, pai: 1)], MinhaSessao);
+
+        Assert.True(grupos.Single(g => g.Name == "notepad").CanEnd);
+        Assert.Equal(1, grupos.Single(g => g.Name == "explorer").Count);
+    }
+
+    // A busca do Windows (SearchHost) abre um msedgewebview2 que é peça dela: fica com ela, sem Encerrar.
+    [Fact]
+    public void Filho_de_uma_peca_do_Windows_fica_com_ela()
+    {
+        IReadOnlyList<ProcessGroup> grupos = Processes.Group(
+            [P(1, "SearchHost", 100), P(2, "msedgewebview2", 10, pai: 1)], MinhaSessao);
+
+        ProcessGroup busca = grupos.Single();
+        Assert.Equal("SearchHost", busca.Name);
+        Assert.False(busca.CanEnd);
+    }
+
+    // O conhost (a janela preta) é do Windows: fica fora do programa que o abriu, sem Encerrar.
+    [Fact]
+    public void Processo_protegido_nao_entra_no_programa_do_pai()
+    {
+        IReadOnlyList<ProcessGroup> grupos = Processes.Group(
+            [P(1, "cmd", 10), P(2, "conhost", 5, pai: 1)], MinhaSessao);
+
+        Assert.Equal([1], grupos.Single(g => g.Name == "cmd").Members.Select(m => m.Id));
+        Assert.False(grupos.Single(g => g.Name == "conhost").CanEnd);
+    }
+
+    [Fact]
+    public void Pai_de_outra_sessao_nao_adota()
+    {
+        IReadOnlyList<ProcessGroup> grupos = Processes.Group(
+            [P(1, "servico", 10, sessao: 0), P(2, "notepad", 10, pai: 1)], MinhaSessao);
+
+        Assert.True(grupos.Single(g => g.Name == "notepad").CanEnd);
+    }
+
+    // O Windows reaproveita o número de um processo que fechou. Um "pai" que abriu DEPOIS do
+    // filho não é o pai de verdade: só herdou o número.
+    [Fact]
+    public void Pai_que_abriu_depois_do_filho_nao_e_o_pai()
+    {
+        IReadOnlyList<ProcessGroup> grupos = Processes.Group(
+            [P(1, "outro", 10, inicio: 30), P(2, "notepad", 10, pai: 1, inicio: 10)], MinhaSessao);
+
+        Assert.Equal(["notepad", "outro"], grupos.Select(g => g.Name).Order());
+    }
+
+    [Fact]
+    public void A_leitura_de_verdade_sabe_quem_abriu_a_cobaia()
+    {
+        using Process cobaia = AbrirCobaia();
+        try
+        {
+            ProcessLine linha = Processes.Read().Single(p => p.Id == cobaia.Id);
+
+            Assert.Equal(Environment.ProcessId, linha.ParentId);
+            Assert.NotNull(linha.Started);
+        }
+        finally
+        {
+            cobaia.Kill();
+        }
+    }
 
     [Fact]
     public void Agrupa_pelo_nome_e_soma_memoria_e_processador()
@@ -21,7 +123,7 @@ public class ProcessesTests
         Assert.Equal(2, chrome.Count);
         Assert.Equal(150, chrome.Bytes);
         Assert.Equal(TimeSpan.FromSeconds(5), chrome.Cpu);
-        Assert.Equal([10, 11], chrome.Ids);
+        Assert.Equal([10, 11], chrome.Members.Select(m => m.Id));
     }
 
     [Fact]
@@ -66,6 +168,7 @@ public class ProcessesTests
     [InlineData("dwm")]
     [InlineData("csrss")]
     [InlineData("svchost")]
+    [InlineData("ApplicationFrameHost")] // fechá-lo derruba os apps da Microsoft Store abertos (defeito 4 do QA da 1.4)
     public void Processo_protegido_nao_pode_ser_encerrado(string nome)
     {
         Assert.False(Processes.Group([P(1, nome, 10)], MinhaSessao).Single().CanEnd);
@@ -109,7 +212,7 @@ public class ProcessesTests
     {
         using Process cobaia = AbrirCobaia();
 
-        EndResult resultado = Processes.End([cobaia.Id], cobaia.ProcessName);
+        EndResult resultado = Processes.End([P(cobaia.Id, cobaia.ProcessName, 0)]);
 
         Assert.Equal(new EndResult(Ended: 1, Failed: 0), resultado);
         Assert.True(cobaia.WaitForExit(5000));
@@ -123,7 +226,7 @@ public class ProcessesTests
         using Process cobaia = AbrirCobaia();
         try
         {
-            EndResult resultado = Processes.End([cobaia.Id], "outro-nome");
+            EndResult resultado = Processes.End([P(cobaia.Id, "outro-nome", 0)]);
 
             Assert.Equal(new EndResult(Ended: 0, Failed: 0), resultado);
             Assert.False(cobaia.HasExited);
@@ -144,6 +247,6 @@ public class ProcessesTests
         cobaia.WaitForExit();
         cobaia.Dispose();
 
-        Assert.Equal(new EndResult(Ended: 0, Failed: 0), Processes.End([id], nome));
+        Assert.Equal(new EndResult(Ended: 0, Failed: 0), Processes.End([P(id, nome, 0)]));
     }
 }

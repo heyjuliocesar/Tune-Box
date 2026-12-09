@@ -27,10 +27,18 @@ public sealed class Job
     // Avisa as telas de que algo mudou. Um "event" é uma lista de funções a chamar.
     public event Action? Changed;
 
-    // Tenta começar. Devolve false, sem mexer em nada, se já existe uma tarefa rodando.
+    // Outra ficha que não pode rodar junto com esta (reparo e Windows Update, por exemplo: os
+    // dois mexem nos arquivos do sistema). Null = nenhuma.
+    public Job? Rival { get; set; }
+
+    // A ficha rival está rodando: esta não pode começar agora.
+    public bool Blocked => Rival is { Running: true };
+
+    // Tenta começar. Devolve false, sem mexer em nada, se já existe uma tarefa rodando (aqui ou
+    // na ficha rival).
     public bool TryBegin(string key, string state, DateTime nowUtc)
     {
-        if (Running) return false;
+        if (Running || Blocked) return false;
 
         Running = true;
         Key = key;

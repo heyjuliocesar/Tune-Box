@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window
         Title = "TuneBox";
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1100, 700));
         SetUpTitleBar();
+        AppWindow.Closing += OnClosing;
 
         Launcher.AreaRequested += OpenArea;
         // A área em foco na home dá a cor do fundo e puxa a "câmera" um pouco para o lado dela.
@@ -379,6 +380,26 @@ public sealed partial class MainWindow : Window
         public byte SystemStatusFlag;
         public uint BatteryLifeTime;
         public uint BatteryFullLifeTime;
+    }
+
+    // O usuário pediu para fechar a janela. Se uma tarefa demorada está rodando, segura o
+    // fechamento e pergunta antes (defeito 2 do QA da 1.4: fechava sem avisar).
+    private bool _closeConfirmed;
+
+    private async void OnClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
+    {
+        Job? running = Jobs.All.FirstOrDefault(j => j.Running);
+        if (running is null || _closeConfirmed) return;
+
+        args.Cancel = true; // não fecha agora; quem decide é a resposta abaixo
+        if (await Ui.ConfirmAsync(Root.XamlRoot, "Fechar com uma tarefa rodando?",
+                "O TuneBox fecha no meio desta tarefa: " + running.State,
+                "A tarefa pode parar pela metade ou continuar sem o TuneBox, e o resultado não vai para o histórico.",
+                "Não tem como desfazer. Para não arriscar, espere a tarefa terminar.", "Fechar mesmo assim"))
+        {
+            _closeConfirmed = true;
+            Close();
+        }
     }
 
     [DllImport("kernel32.dll")]

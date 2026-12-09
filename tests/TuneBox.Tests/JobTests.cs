@@ -23,6 +23,26 @@ public class JobTests
         Assert.Equal(Agora, job.StartedUtc);
     }
 
+    // Defeito 5 do QA da 1.4: reparo e Windows Update (e desinstalar e atualizar aplicativos)
+    // tinham fichas separadas e podiam rodar juntos. Fichas "rivais" não rodam ao mesmo tempo.
+    [Fact]
+    public void Ficha_rival_rodando_impede_de_comecar()
+    {
+        var reparo = new Job();
+        var windowsUpdate = new Job { Rival = reparo };
+        reparo.Rival = windowsUpdate;
+
+        Assert.True(reparo.TryBegin("sfc", "Rodando o sfc...", Agora));
+        Assert.True(windowsUpdate.Blocked);
+        Assert.False(windowsUpdate.TryBegin("windows-update", "Começando...", Agora));
+        Assert.False(windowsUpdate.Running);
+
+        reparo.End("Concluído.");
+        Assert.False(windowsUpdate.Blocked);
+        Assert.True(windowsUpdate.TryBegin("windows-update", "Começando...", Agora));
+        Assert.False(reparo.TryBegin("dism", "Outra", Agora)); // vale nos dois sentidos
+    }
+
     [Fact]
     public void Terminar_libera_e_guarda_o_texto_final()
     {

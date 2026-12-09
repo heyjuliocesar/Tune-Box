@@ -11,6 +11,9 @@ public partial class App : Application
     // Guardar a janela num campo impede que o coletor de lixo a destrua.
     private Window? _window;
 
+    // Guardado num campo pelo mesmo motivo: enquanto o app vive, o "cadeado" continua nosso.
+    private readonly Mutex? _oneInstance;
+
     // O app está rodando como administrador? Falso com --sem-admin ou se o pedido do Windows
     // foi recusado: nesse caso as ações de administrador respondem que não podem rodar.
     public static bool IsAdmin => Environment.IsPrivilegedProcess;
@@ -23,11 +26,37 @@ public partial class App : Application
         if (Elevation.Decide(args, IsAdmin) == Launch.Relaunch && RelaunchAsAdmin(args))
             Environment.Exit(0);
 
+        // Uma janela só. Um Mutex com nome é um cadeado que o Windows inteiro enxerga: quem chega
+        // depois descobre que ele já existe, traz a janela aberta para a frente e termina.
+        // Duas janelas não sabiam o que a outra rodava (dois reparos juntos, por exemplo).
+        // ponytail: o nome muda com o administrador, então uma janela comum (--sem-admin) e uma
+        // de administrador ainda convivem. É o que os scripts de conferência precisam.
+        _oneInstance = new Mutex(initiallyOwned: true, IsAdmin ? "TuneBox.administrador" : "TuneBox.comum", out bool first);
+        if (!first)
+        {
+            using Process me = Process.GetCurrentProcess();
+            foreach (Process other in Process.GetProcessesByName(me.ProcessName))
+            {
+                if (other.Id != me.Id && other.MainWindowHandle != 0)
+                {
+                    ShowWindow(other.MainWindowHandle, 9); // 9 = restaurar, se estiver minimizada
+                    SetForegroundWindow(other.MainWindowHandle);
+                }
+                other.Dispose();
+            }
+            Environment.Exit(0);
+        }
+
         InitializeComponent(); // carrega o App.xaml
         // Se algo quebrar sem tratamento, o motivo vai para o registro de diagnóstico (que só
         // existe quando os scripts de conferência ligam a variável TUNEBOX_MEDIR).
         UnhandledException += (_, e) => Diag.Log("erro sem tratamento: " + e.Exception);
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindow(nint window, int command);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(nint window);
 
     // Abre outra cópia do app como administrador. Devolve false se o usuário respondeu "Não" ao
     // pedido do Windows: aí esta cópia continua, sem administrador.

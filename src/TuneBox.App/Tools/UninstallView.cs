@@ -98,6 +98,7 @@ internal sealed class UninstallView : UserControl
 
     private async void Uninstall(InstalledApp app)
     {
+        if (_job.Blocked) { _state.Text = Jobs.BusyText; return; }
         ActionCatalog.TryGet(ActionCatalog.UninstallApp, out CatalogAction? action);
         if (!await Ui.ConfirmAsync(XamlRoot, $"Desinstalar {app.Name}?",
                 action!.Changes + $"\nAplicativo: {app.Name}, versão {app.Version}.",

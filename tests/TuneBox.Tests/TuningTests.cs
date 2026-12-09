@@ -95,6 +95,14 @@ public sealed class TuningTests : IDisposable
         Assert.Equal("outro plano", Tuning.PlanName(Guid.NewGuid()));
     }
 
+    // Defeito 6 do QA da 1.4: o plano "Ultimate Performance" aparecia como "outro plano".
+    // Só lê: pergunta ao Windows o nome de cada plano que este PC tem.
+    [Fact]
+    public void Todo_plano_que_o_PC_tem_aparece_com_nome()
+    {
+        Assert.All(Tuning.PowerPlans(), plano => Assert.NotEqual("outro plano", Tuning.PlanName(plano)));
+    }
+
     [Fact]
     public void Sem_valor_no_registro_transparencia_e_Modo_de_Jogo_contam_como_ligados()
     {

@@ -111,13 +111,19 @@ internal sealed class ProcessesView : UserControl
     {
         ActionCatalog.TryGet(ActionCatalog.EndProcess, out CatalogAction? action);
         string count = group.Count == 1 ? "1 processo" : $"{group.Count} processos";
+        // As peças do programa com outro nome (o msedgewebview2 de um app, por exemplo): a
+        // confirmação diz que elas também fecham.
+        string parts = string.Join(", ", group.Members.Select(m => m.Name)
+            .Where(n => !n.Equals(group.Name, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase));
         if (!await Ui.ConfirmAsync(XamlRoot, $"Encerrar {group.Name}?",
-                action!.Changes + $"\nPrograma: {group.Name} ({count}, {Format.Bytes(group.Bytes)} de memória).",
+                action!.Changes + $"\nPrograma: {group.Name} ({count}, {Format.Bytes(group.Bytes)} de memória)."
+                    + (parts.Length > 0 ? $"\nInclui os processos que ele abriu: {parts}." : ""),
                 ActionCatalog.Label(action.Risk) + ". Se houver trabalho aberto nesse programa, salve antes: o que não foi salvo se perde.",
                 action.Undo, "Encerrar"))
             return;
 
-        EndResult result = await Task.Run(() => Processes.End(group.Ids, group.Name));
+        EndResult result = await Task.Run(() => Processes.End(group.Members));
         string text = result switch
         {
             { Failed: 0, Ended: 0 } => $"{group.Name} já tinha fechado.",

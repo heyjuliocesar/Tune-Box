@@ -53,8 +53,8 @@ public sealed partial class HistoryView : UserControl
         {
             Text = entry.Detail,
             Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-            TextWrapping = TextWrapping.NoWrap,
-            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.Wrap, // o texto inteiro, em quantas linhas precisar
+            IsTextSelectionEnabled = true,    // dá para selecionar e copiar
         });
         texts.Children.Add(new TextBlock
         {

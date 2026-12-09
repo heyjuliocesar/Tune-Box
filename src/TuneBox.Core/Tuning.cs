@@ -118,7 +118,28 @@ public static class Tuning
         plan == Balanced ? "Equilibrado"
         : plan == HighPerformance ? "Alto desempenho"
         : plan == PowerSaver ? "Economia de energia"
-        : "outro plano";
+        : WindowsPlanName(plan) ?? "outro plano";
+
+    // O nome que o próprio Windows dá ao plano (os criados pelo fabricante ou pelo usuário, como
+    // o "Ultimate Performance"). Null se o Windows não conhece o plano.
+    private static string? WindowsPlanName(Guid plan)
+    {
+        // Como em C: primeiro pergunta o tamanho, depois reserva a memória e pede o texto.
+        uint size = 0;
+        PowerReadFriendlyName(IntPtr.Zero, ref plan, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, ref size);
+        if (size == 0) return null;
+        IntPtr buffer = Marshal.AllocHGlobal((int)size);
+        try
+        {
+            if (PowerReadFriendlyName(IntPtr.Zero, ref plan, IntPtr.Zero, IntPtr.Zero, buffer, ref size) != 0) return null;
+            string? name = Marshal.PtrToStringUni(buffer)?.Trim();
+            return string.IsNullOrEmpty(name) ? null : name;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
 
     // A prévia: uma frase para cada ajuste que muda, e nada para o que fica igual.
     public static IReadOnlyList<string> Changes(TuningState from, TuningState to)
@@ -335,6 +356,10 @@ public static class Tuning
 
     [DllImport("powrprof.dll")]
     private static extern uint PowerGetActiveScheme(IntPtr rootKey, out IntPtr activePolicyGuid);
+
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerReadFriendlyName(IntPtr rootKey, ref Guid scheme, IntPtr subGroup,
+        IntPtr setting, IntPtr buffer, ref uint bufferSize);
 
     [DllImport("powrprof.dll")]
     private static extern uint PowerSetActiveScheme(IntPtr rootKey, ref Guid schemeGuid);

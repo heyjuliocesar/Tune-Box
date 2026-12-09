@@ -131,6 +131,21 @@ internal static class Jobs
     public static readonly Job AppUpgrade = new(); // a rodada de atualização de aplicativos
     public static readonly Job AppUninstall = new(); // a desinstalação de um aplicativo
     public static readonly Job WindowsUpdate = new(); // a instalação das atualizações do Windows
+
+    public static readonly Job[] All = [Repair, AppUpgrade, AppUninstall, WindowsUpdate];
+
+    public const string BusyText = "Outra tarefa do TuneBox está rodando. Espere ela terminar e tente de novo.";
+
+    // Construtor estático: roda uma vez, antes do primeiro uso da classe. Liga as fichas que não
+    // podem rodar juntas: reparo com Windows Update (os dois mexem nos arquivos do sistema) e
+    // desinstalar com atualizar aplicativos (os dois usam o winget).
+    static Jobs()
+    {
+        Repair.Rival = WindowsUpdate;
+        WindowsUpdate.Rival = Repair;
+        AppUpgrade.Rival = AppUninstall;
+        AppUninstall.Rival = AppUpgrade;
+    }
 }
 
 // O "pulso" do app: um evento que dispara uma vez por segundo enquanto a janela está visível.
