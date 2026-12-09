@@ -40,9 +40,24 @@ coração foi desenhado pelo projeto (`scripts/gerar-icone.ps1`).
 
 ## Código de outros projetos
 
-Nenhum. Os projetos citados em `docs/planejamento.md` (winutil, winscript, RepairKit, Optimizer,
-Sparkle, optimizerDuck, Microsoft PC Manager) serviram só de referência de funções; o código
-deles não foi lido nem copiado. Os fundos animados são formas próprias: retângulos e arcos nos
+Nenhum código foi copiado. Até a 1.10, os projetos citados em `docs/planejamento.md` serviram
+só de referência de funções, sem leitura do código.
+
+Na 2.0, com autorização do Júlio, estes projetos foram baixados fora da pasta do TuneBox e
+lidos só para conferir **valores**: chaves e valores do registro, endereços de DNS e os comandos
+do Windows usados nos reparos. O código do TuneBox foi escrito pelo projeto a partir desses
+valores, que são fatos do Windows e dos serviços de DNS:
+
+| Projeto | Licença | O que foi conferido |
+|---|---|---|
+| winutil (Chris Titus Tech) | MIT | Ajustes de aparência e privacidade, endereços de DNS, redefinir o Windows Update |
+| winscript | GPL-3.0 | Ajustes de privacidade e da barra de tarefas |
+| Optimizer (hellzerg) | GPL-3.0 | Ajustes de privacidade, arquivo hosts |
+| Sparkle | GPL-3.0 | Ajustes de aparência, hibernação |
+| optimizerDuck | GPL-3.0 | Ajustes de aparência e uso |
+| RepairKit | GPL-3.0 | Reparo da rede e do winget |
+
+Nada foi tirado de Driver Booster nem do Microsoft PC Manager. Os fundos animados são formas próprias: retângulos e arcos nos
 da 1.0, elipses com degradê nos da 1.1.
 
 ## Ponto em aberto

@@ -11,13 +11,13 @@ fazer, qual é o risco e como desfazer.
 
 ## Situação
 
-Versão **1.10.0 em teste pelo autor**. O código está completo e os testes automáticos passam.
+Versão **2.0.0 em teste pelo autor**. O código está completo e os testes automáticos passam.
 Parte do que altera o sistema já rodou de verdade no PC do autor (perfis, sfc, exame do disco);
 instalar atualizações e drivers, desinstalar e limpar ainda não. Ainda não há release para baixar. O andamento fica em [docs/planejamento.md](docs/planejamento.md), seção 13.
 
 ## O que faz
 
-A tela inicial tem quatro áreas. Parar numa delas mostra para que serve, o risco e a situação de
+A tela inicial tem seis áreas. Parar numa delas mostra para que serve, o risco e a situação de
 agora; abrir mostra as ferramentas da área.
 
 | Área | Ferramenta | O que faz | Altera o PC? |
@@ -26,16 +26,21 @@ agora; abrir mostra as ferramentas da área.
 | Meu PC | Disco | Cada disco e o que o Windows diz da saúde dele | Não |
 | Meu PC | Espaço | Quais pastas ocupam mais espaço, da maior para a menor | Não |
 | Meu PC | Segurança | Se o antivírus e o firewall estão ligados | Não |
-| Limpeza | Limpeza | Apaga temporários, sobras de erros, cache do DirectX, miniaturas, a lixeira, relatórios de erro do Windows e o cache do Windows Update | Sim |
+| Limpeza | Limpeza | Apaga temporários, sobras de erros, cache do DirectX, miniaturas, a lixeira, relatórios de erro do Windows e o cache do Windows Update; desliga e liga a hibernação (mostra o tamanho do `hiberfil.sys` antes) | Sim; a hibernação com Desfazer |
 | Limpeza | Inicialização | Liga e desliga o que abre junto com o Windows | Sim, com Desfazer |
 | Limpeza | Desinstalar | Lista os aplicativos que o winget conhece e desinstala um por vez | Sim |
 | Limpeza | Apps pré-instalados | Remove da sua conta apps que vieram com o Windows, de uma lista fechada (nunca Edge, Store ou peças do sistema) | Sim |
 | Limpeza | Tarefas agendadas | Liga e desliga as tarefas que não são do Windows e que a sua conta pode alterar | Sim, com Desfazer |
 | Perfis | Perfis | Animações, os 12 efeitos visuais do Windows, transparência, plano de energia e Modo de Jogo de uma vez: quatro perfis prontos e um personalizado | Sim, com Desfazer |
-| Perfis | Privacidade | Seis interruptores da sua conta: anúncios, sugestões, busca na web e botão do Copilot | Sim, com Desfazer |
-| Manutenção | Atualizações | Atualiza aplicativos pelo winget, um a um ou com "Marcar todos", e instala as atualizações do Windows (menos drivers, opcionais e prévias) | Só depois de você confirmar |
-| Manutenção | Drivers | Procura drivers novos só no Windows Update e instala, com ponto de restauração antes; também lista os instalados. Não abre site nem usa repositório de terceiros | Só depois de você confirmar |
+| Perfis | Privacidade | Onze interruptores: anúncios, sugestões, busca na web, botão do Copilot, dicas da tela de bloqueio, apps sugeridos, localização, Recall e Otimização de Entrega (os dois últimos pedem administrador) | Sim, com Desfazer |
+| Aparência e uso | Aparência e uso | Barra de tarefas à esquerda, esconder Visão de Tarefas, Widgets e busca, menu de contexto clássico, segundos no relógio, "Finalizar tarefa" na barra, tela azul detalhada, menus sem atraso e mouse sem aceleração. Só mudam aparência e uso: não deixam o PC mais rápido | Sim, com Desfazer |
+| Manutenção | Atualizações | Atualiza aplicativos pelo winget, um a um ou com "Marcar todos", instala componentes de jogos (Visual C++, .NET 8, DirectX) e as atualizações do Windows (menos drivers, opcionais e prévias) | Só depois de você confirmar |
+| Manutenção | Drivers | Procura drivers novos só no Windows Update e instala, com ponto de restauração antes; também lista os instalados e copia os drivers de terceiros para uma pasta (pelo `pnputil` do Windows). Não abre site nem usa repositório de terceiros | Só depois de você confirmar |
 | Manutenção | Reparo | Roda DISM, sfc e o exame do disco e guarda o relatório | Sim |
+| Rede e reparos | DNS | Mostra o DNS de cada placa e troca por Cloudflare, Google, Quad9, AdGuard ou o automático; limpa o cache de DNS | Sim, com Desfazer |
+| Rede e reparos | Reparos | Repara a rede (Winsock, TCP/IP, DNS; pede reinício), redefine o Windows Update e repara o winget | Sim |
+| Rede e reparos | Arquivo hosts | Mostra e edita o arquivo hosts, conferindo cada linha e guardando uma cópia antes | Sim, com Desfazer |
+| Rede e reparos | Atalhos do Windows | Abre telas do Windows: aplicativos, segurança, Windows Update, som, rede, impressoras, data e hora, energia, armazenamento e Gerenciador de Dispositivos | Não |
 | (canto) | Histórico | Tudo o que o TuneBox já alterou, com Desfazer onde há volta | — |
 | (canto) | Configurações | Papel de parede e movimento do próprio TuneBox | Não |
 
@@ -125,6 +130,10 @@ Every change is previewed first (what happens, risk, how to undo) and written to
 reversible changes store the previous value before applying, and registry changes also leave a
 `.reg` backup. Since 1.5 the app asks for administrator rights at start; administrator actions
 accept only an action identifier from a fixed catalog, never commands, paths or registry keys.
+Version 2.0 adds two areas (Appearance and use: taskbar and Explorer tweaks; Network and repair:
+DNS, network/Windows Update/winget repair, hosts editor, Windows shortcuts), five more privacy
+switches, turning hibernation off and on, a third-party driver backup and game components
+(Visual C++, .NET, DirectX) through winget.
 Version 1.10 removes the FPS, temperature and live performance screens added in 1.8 and 1.9: the
 app focuses on cleanup, processes, PC tweaks, drivers and repair.
 
