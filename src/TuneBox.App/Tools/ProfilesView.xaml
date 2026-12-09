@@ -65,10 +65,7 @@
             <TextBlock x:Name="Preview" TextWrapping="Wrap" Text="Escolha um perfil para ver o que mudaria."
                        AutomationProperties.LiveSetting="Polite" />
 
-            <CheckBox x:Name="RestoreBox" IsChecked="True" Margin="0,8,0,0">
-                <TextBlock TextWrapping="Wrap" Text="Pedir antes um ponto de restauração" />
-            </CheckBox>
-            <StackPanel Orientation="Horizontal" Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
                 <Button x:Name="ApplyButton" Content="Aplicar este perfil" Click="ApplyButton_Click"
                         Style="{StaticResource AccentButtonStyle}" IsEnabled="False" />
                 <ProgressRing x:Name="Busy" IsActive="False" Width="20" Height="20" />
