@@ -215,7 +215,7 @@ public static class Network
     // ---------- Rodar ----------
 
     // Roda em ordem e para no primeiro que falhar, com o código dele na mensagem.
-    private static void Run(IEnumerable<SystemCommand> commands)
+    internal static void Run(IEnumerable<SystemCommand> commands)
     {
         foreach (SystemCommand c in commands)
         {

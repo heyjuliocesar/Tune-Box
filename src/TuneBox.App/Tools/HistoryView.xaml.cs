@@ -41,6 +41,7 @@ public sealed partial class HistoryView : UserControl
         bool canUndo = entry.UndoData is not null && !undone
             && entry.ActionId is ActionCatalog.StartupToggle or ActionCatalog.ApplyProfile or ActionCatalog.TaskToggle
                 or ActionCatalog.PrivacyToggle or Tweaks.ToggleActionId or Hosts.SaveActionId
+                    or Hibernation.DisableId or Hibernation.EnableId
                 || entry.UndoData is not null && !undone && entry.ActionId.StartsWith("rede.dns-", StringComparison.Ordinal);
 
         var texts = new StackPanel { Spacing = 2 };
@@ -97,7 +98,8 @@ public sealed partial class HistoryView : UserControl
             UndoTweak(entry);
             return;
         }
-        if (entry.ActionId == Hosts.SaveActionId || entry.ActionId.StartsWith("rede.dns-", StringComparison.Ordinal))
+        if (entry.ActionId is Hosts.SaveActionId or Hibernation.DisableId or Hibernation.EnableId
+            || entry.ActionId.StartsWith("rede.dns-", StringComparison.Ordinal))
         {
             UndoAdmin(entry);
             return;
@@ -202,25 +204,36 @@ public sealed partial class HistoryView : UserControl
     private async void UndoAdmin(HistoryEntry entry)
     {
         bool hosts = entry.ActionId == Hosts.SaveActionId;
+        // Hibernação: desfazer é rodar a ação contrária.
+        string? hibernation = entry.ActionId switch
+        {
+            Hibernation.DisableId => Hibernation.EnableId,
+            Hibernation.EnableId => Hibernation.DisableId,
+            _ => null,
+        };
         try
         {
-            if (!hosts) Network.ParseSnapshot(entry.UndoData!); // recusa já aqui o que não for DNS válido
+            if (!hosts && hibernation is null) Network.ParseSnapshot(entry.UndoData!); // recusa já aqui o que não for DNS válido
             if (!await Ui.ConfirmAsync(XamlRoot, "Desfazer esta alteração?",
                     hosts ? "O arquivo hosts volta ao texto que tinha antes."
-                          : "Cada placa de rede volta ao DNS que tinha antes.",
+                    : hibernation == Hibernation.EnableId ? "A hibernação é ligada de novo: o Windows recria o arquivo hiberfil.sys e o início rápido volta."
+                    : hibernation is not null ? "A hibernação é desligada de novo: o arquivo hiberfil.sys é apagado."
+                    : "Cada placa de rede volta ao DNS que tinha antes.",
                     "Seguro. Pede administrador.",
-                    hosts ? "Edite o arquivo de novo na tela Arquivo hosts." : "Escolha o DNS de novo na tela DNS.",
+                    hosts ? "Edite o arquivo de novo na tela Arquivo hosts."
+                    : hibernation is not null ? "Use o botão da hibernação na tela Limpeza." : "Escolha o DNS de novo na tela DNS.",
                     "Desfazer"))
                 return;
             if (!App.IsAdmin) throw new IOException("pede o TuneBox aberto como administrador.");
 
             if (hosts) Hosts.Pending = entry.UndoData;
-            else Network.PendingDnsUndo = entry.UndoData;
-            AdminResult r = await App.RunAdminAsync(hosts ? Hosts.SaveActionId : Network.DnsUndoId);
+            else if (hibernation is null) Network.PendingDnsUndo = entry.UndoData;
+            AdminResult r = await App.RunAdminAsync(hibernation ?? (hosts ? Hosts.SaveActionId : Network.DnsUndoId));
             if (r.Code != AdminCode.Done)
                 throw new IOException(hosts ? (r.Error ?? "") + " A cópia do arquivo antigo está em " + Hosts.BackupFolder + "." : r.Error ?? "");
             History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
-                hosts ? "O arquivo hosts voltou ao texto anterior." : "O DNS voltou ao anterior.", undoes: entry.Id));
+                hosts ? "O arquivo hosts voltou ao texto anterior." : hibernation is not null ? "A hibernação voltou ao que era." : "O DNS voltou ao anterior.",
+                undoes: entry.Id));
             State.Text = "Desfeito.";
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)

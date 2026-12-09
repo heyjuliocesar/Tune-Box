@@ -21,6 +21,8 @@ public sealed partial class CleanupView : UserControl
     private readonly List<Item> _items = [];
     private CancellationTokenSource? _cancel; // não é null enquanto uma limpeza está rodando
     private readonly Job _job = new();        // a ficha da limpeza, só para o painel de progresso
+    private readonly ContentControl _hibernation = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+    private readonly TextBlock _hibernationState = new() { TextWrapping = TextWrapping.Wrap };
 
     public CleanupView()
     {
@@ -40,6 +42,11 @@ public sealed partial class CleanupView : UserControl
         StackPanel page = Root; // o painel de fora da tela, nomeado no XAML
         page.Children.Insert(page.Children.IndexOf(Items), Ui.SearchBox("Procurar item", query => Ui.Filter(Items, query)));
         page.Children.Insert(page.Children.IndexOf(State), new JobPanel(_job));
+        // 2.0: a hibernação fica à parte da lista: não é apagar sobras, é desligar um recurso (e tem volta).
+        page.Children.Add(Ui.Heading("Hibernação"));
+        page.Children.Add(_hibernation);
+        page.Children.Add(_hibernationState);
+        RenderHibernation();
 
         Loaded += (_, _) => MeasureItems();
         // Saiu da tela no meio de uma limpeza: para de apagar.
@@ -197,6 +204,30 @@ public sealed partial class CleanupView : UserControl
         {
             return ("não foi possível limpar (" + e.Message + ")", default);
         }
+    }
+
+    // A linha da hibernação: como está, o tamanho do arquivo e o botão que desliga (ou liga de novo).
+    private void RenderHibernation()
+    {
+        bool? on = Hibernation.IsEnabled(Microsoft.Win32.Registry.LocalMachine);
+        long size = Hibernation.FileSize();
+        var button = new Button { Content = on == false ? "Ligar a hibernação" : "Desligar a hibernação", IsEnabled = on is not null };
+        button.Click += async (_, _) =>
+        {
+            button.IsEnabled = false;
+            _hibernationState.Text = on == false
+                ? await AdminActions.ConfirmAndRunAsync(this, Hibernation.EnableId, "Ligar a hibernação?", undoData: "desligada") ?? ""
+                : await AdminActions.ConfirmAndRunAsync(this, Hibernation.DisableId, "Desligar a hibernação?",
+                    extra: Hibernation.Warning(size), undoData: "ligada") ?? "";
+            RenderHibernation();
+        };
+        string detail = on switch
+        {
+            true => $"Ligada. O arquivo hiberfil.sys ocupa {Format.Bytes(size)}. Desligar libera esse espaço, mas somem a hibernação e o início rápido.",
+            false => "Desligada: o arquivo hiberfil.sys não ocupa espaço. Dá para ligar de novo.",
+            null => "O Windows não informou se a hibernação está ligada.",
+        };
+        _hibernation.Content = Ui.ActionRow("Arquivo de hibernação", detail, button, wrap: true);
     }
 
     private void CancelButton_Click(object sender, RoutedEventArgs e) => _cancel?.Cancel();
