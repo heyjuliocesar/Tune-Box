@@ -17,6 +17,7 @@ $areas = @(
     @{ nome = 'Meu PC'; telas = @('Processos', 'Disco', "Espa${c}o", "Seguran${c}a") },
     @{ nome = 'Limpeza'; telas = @('Limpeza', "Inicializa${c}${a}o", 'Desinstalar', "Apps pr$([char]0xE9)-instalados", 'Tarefas agendadas') },
     @{ nome = 'Perfis'; telas = @('Perfis', 'Privacidade') },
+    @{ nome = "Apar$([char]0xEA)ncia e uso"; telas = @("Apar$([char]0xEA)ncia e uso"); direta = $true },   # abre direto na tela
     @{ nome = "Manuten${c}${a}o"; telas = @("Atualiza${c}${o}es", 'Drivers', 'Reparo') }
 )
 $script:p = $null; $script:h = 0
@@ -71,11 +72,12 @@ try {
             try {
                 Apertar (Botao $area.nome); $msArea = $script:ms
                 EsperarHomeSair ($areas | Where-Object { $_.nome -ne $area.nome } | Select-Object -First 1).nome
-                Apertar (Botao $tela); $msTela = $script:ms; Start-Sleep -Milliseconds 2500
+                if ($area.direta) { $msTela = 0 } else { Apertar (Botao $tela); $msTela = $script:ms }
+                Start-Sleep -Milliseconds 2500
                 if ($script:p.HasExited) { "FECHOU: $tela"; continue }
                 [Win32]::Snapshot($script:h, (Join-Path $Pasta "tela-$($tela -replace '[^A-Za-z]', '').png"))
                 "ok: $tela (area achada em $msArea ms, tela em $msTela ms)"
-                Voltar; Voltar
+                Voltar; if (-not $area.direta) { Voltar }
             } catch { "ERRO em ${tela}: $($_.Exception.Message)"; if (-not $script:p.HasExited) { $script:p.Kill() } }
         }
     }

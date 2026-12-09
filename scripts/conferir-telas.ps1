@@ -32,6 +32,7 @@ $areas = @(
     @{ nome = 'meupc'; telas = @(@('processos', 3500), @('disco', 2500), @('espaco', 6000), @('seguranca', 2500)) },
     @{ nome = 'limpeza'; telas = @(@('limpeza', 8000), @('inicializacao', 2000), @('desinstalar', 12000), @('pre-instalados', 4000), @('tarefas', 3500)) },
     @{ nome = 'perfis'; telas = @(@('perfis', 2000), @('privacidade', 1500)) },
+    @{ nome = 'aparencia'; telas = @(,@('aparencia', 2000)) },
     @{ nome = 'manutencao'; telas = @(@('atualizacoes', 1500), @('drivers', 7000), @('reparo', 1500)) }
 )
 

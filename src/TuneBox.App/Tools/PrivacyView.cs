@@ -27,16 +27,15 @@ internal sealed class PrivacyView : UserControl
 
         var page = new StackPanel { Spacing = 14 };
         page.Children.Add(Hint(
-            "Cada interruptor é um ajuste da sua conta do Windows, o mesmo que as Configurações do Windows mudam. " +
+            "Cada interruptor é um ajuste do Windows, o mesmo que as Configurações do Windows mudam. " +
+            "Recall e Otimização de Entrega valem para o PC inteiro e pedem o TuneBox aberto como administrador. " +
             "Ligado é como o Windows vem de fábrica. Desligar não remove nenhum programa, e tudo volta pelo Histórico. " +
             "Alguns ajustes só aparecem depois de sair da conta e entrar de novo."));
         page.Children.Add(_state);
         page.Children.Add(_list);
         page.Children.Add(Ui.Heading("Só nas Configurações do Windows"));
         page.Children.Add(Hint(
-            "O Recall (as capturas de tela que a IA do Windows guarda) e o nível de dados de diagnóstico enviados à " +
-            "Microsoft não mudam por um ajuste da sua conta: o TuneBox precisaria de administrador, e aqui ele não pede. " +
-            "Mude os dois em Privacidade e segurança, nas Configurações do Windows."));
+            "O nível de dados de diagnóstico enviados à Microsoft fica em Privacidade e segurança, nas Configurações do Windows."));
         page.Children.Add(settings);
         Content = page;
 
@@ -53,6 +52,9 @@ internal sealed class PrivacyView : UserControl
         {
             foreach (PrivacySetting setting in Privacy.Settings)
                 _list.Children.Add(CreateRow(setting, Privacy.IsOn(Registry.CurrentUser, setting)));
+            // 2.0: tela de bloqueio, apps sugeridos, localização, Recall e Otimização de Entrega.
+            foreach (Tweak tweak in Tweaks.PrivacyExtra)
+                _list.Children.Add(TweakRows.Create(this, tweak, showFeature: true, text => _state.Text = text));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
         {

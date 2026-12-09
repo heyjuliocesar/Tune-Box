@@ -66,6 +66,10 @@ internal static class ToolCatalog
             "Liga e desliga o que o Windows pode fazer com os dados da sua conta: anúncios, sugestões e recursos de IA.",
             "Muda ajustes da sua conta do Windows. Dá para desfazer pelo Histórico.",
             () => new PrivacyView(), Alters: true),
+        new("aparencia", "Aparência e uso", "",
+            "Barra de tarefas à esquerda, menu do botão direito completo, segundos no relógio, mouse sem aceleração e outros ajustes do jeito de usar.",
+            "Muda ajustes do Windows. Só aparência e costume; dá para desfazer pelo Histórico.",
+            () => new AppearanceView(), Alters: true),
         new("reparo", "Reparo", "",
             "Roda as ferramentas de conserto do próprio Windows (DISM, sfc e o exame do disco) e guarda o relatório.",
             "Pode demorar bastante. Só roda depois da sua confirmação.",
@@ -209,6 +213,9 @@ internal static class ToolStatus
 
     public static (string Text, string Glyph) Of(string toolId) => Lines[toolId];
 
+    private static Microsoft.Win32.RegistryKey Root(Tweak t) =>
+        t.Hive == Hive.User ? Microsoft.Win32.Registry.CurrentUser : Microsoft.Win32.Registry.LocalMachine;
+
     private static void Set(string toolId, (string Text, string Glyph) line)
     {
         if (Lines[toolId] == line) return; // nada mudou: ninguém precisa se redesenhar
@@ -269,17 +276,28 @@ internal static class ToolStatus
             (Summaries.Profile(Tuning.Read(Microsoft.Win32.Registry.CurrentUser), Tuning.PowerPlans(),
                 Prefs.Current.CustomProfile), Ui.Info)));
 
-        // Seis leituras do registro da conta.
+        // Leituras rápidas do registro (da conta e, nos ajustes novos da 2.0, do PC).
         Set("privacidade", await Task.Run(() =>
         {
             try
             {
-                int on = Privacy.Settings.Count(s => Privacy.IsOn(Microsoft.Win32.Registry.CurrentUser, s));
-                return (Summaries.Privacy(Privacy.Settings.Count, on), Ui.Info);
+                int on = Privacy.Settings.Count(s => Privacy.IsOn(Microsoft.Win32.Registry.CurrentUser, s))
+                    // 2.0: nos ajustes novos, "ligado" é o recurso do Windows, ou seja, o ajuste NÃO aplicado.
+                    + Tweaks.PrivacyExtra.Count(t => !Tweaks.IsApplied(Root(t), t));
+                return (Summaries.Privacy(Privacy.Settings.Count + Tweaks.PrivacyExtra.Count, on), Ui.Info);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {
                 return ("Não foi possível ler os ajustes de privacidade", Ui.Unknown);
+            }
+        }));
+
+        Set("aparencia", await Task.Run(() =>
+        {
+            try { return (Summaries.Appearance(Tweaks.Appearance.Count(t => Tweaks.IsApplied(Root(t), t))), Ui.Info); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                return ("Não foi possível ler os ajustes", Ui.Unknown);
             }
         }));
 

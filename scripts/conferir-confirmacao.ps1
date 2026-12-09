@@ -4,7 +4,7 @@
 # Uso: powershell -ExecutionPolicy Bypass -File scripts\conferir-confirmacao.ps1 -Pasta C:\algum\lugar [-Tela perfis]
 param(
     [Parameter(Mandatory)][string]$Pasta,
-    [ValidateSet('inicializacao', 'perfis', 'personalizado', 'reparo', 'processos', 'desinstalar', 'tarefas', 'privacidade', 'pre-instalados')][string]$Tela = 'inicializacao'
+    [ValidateSet('inicializacao', 'perfis', 'personalizado', 'reparo', 'processos', 'desinstalar', 'tarefas', 'privacidade', 'pre-instalados', 'aparencia')][string]$Tela = 'inicializacao'
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\win32.ps1"
@@ -19,7 +19,7 @@ $prefsAntes = if (Test-Path $prefs) { Get-Content $prefs -Raw } else { $null }
 
 # O caminho ate cada tela: quantas setas para a direita ate a area e, na lista da area, quantas
 # para baixo ate a ferramenta. -1 = a area nao tem lista (Perfis abre direto).
-$caminho = @{ inicializacao = @(1, 1); perfis = @(2, 0); personalizado = @(2, 0); reparo = @(3, 2)
+$caminho = @{ inicializacao = @(1, 1); perfis = @(2, 0); personalizado = @(2, 0); reparo = @(4, 2); aparencia = @(3, -1)
     processos = @(0, 1); desinstalar = @(1, 2); 'pre-instalados' = @(1, 3); tarefas = @(1, 4); privacidade = @(2, 1) }
 
 # Tudo o que estas telas poderiam mudar, como texto, para comparar antes e depois.
@@ -41,6 +41,23 @@ function Estado {
         @("$cv\ContentDeliveryManager", 'SubscribedContent-338389Enabled'), @("$cv\Explorer\Advanced", 'Start_IrisRecommendations'),
         @("$cv\Search", 'BingSearchEnabled'), @("$cv\Explorer\Advanced", 'ShowCopilotButton'))
     $linhas += foreach ($v in $privacidade) { "$($v[1])|" + (Get-ItemProperty $v[0] -Name $v[1] -ErrorAction SilentlyContinue).($v[1]) }
+    # 2.0: os ajustes de Aparencia e uso e os novos da Privacidade (da conta e do PC).
+    $adv = "$cv\Explorer\Advanced"; $cdm = "$cv\ContentDeliveryManager"
+    $ajustes = @(@($adv, 'TaskbarAl'), @($adv, 'ShowTaskViewButton'), @("$cv\Search", 'SearchboxTaskbarMode'),
+        @('HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32', '(default)'),
+        @($adv, 'ShowSecondsInSystemClock'), @("$adv\TaskbarDeveloperSettings", 'TaskbarEndTask'),
+        @('HKCU:\Control Panel\Desktop', 'MenuShowDelay'), @('HKCU:\Control Panel\Mouse', 'MouseSpeed'),
+        @('HKCU:\Control Panel\Mouse', 'MouseThreshold1'), @('HKCU:\Control Panel\Mouse', 'MouseThreshold2'),
+        @('HKLM:\SOFTWARE\Policies\Microsoft\Dsh', 'AllowNewsAndInterests'),
+        @('HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl', 'DisplayParameters'),
+        @('HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl', 'DisableEmoticon'),
+        @($cdm, 'RotatingLockScreenOverlayEnabled'), @($cdm, 'SubscribedContent-338387Enabled'),
+        @($cdm, 'SilentInstalledAppsEnabled'), @($cdm, 'PreInstalledAppsEnabled'), @($cdm, 'OemPreInstalledAppsEnabled'),
+        @("$cv\CapabilityAccessManager\ConsentStore\location", 'Value'),
+        @('HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI', 'DisableAIDataAnalysis'),
+        @('HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization', 'DODownloadMode'))
+    $linhas += foreach ($v in $ajustes) { "$($v[0])|$($v[1])|" + (Get-ItemProperty $v[0] -Name $v[1] -ErrorAction SilentlyContinue).($v[1]) }
+    $linhas += "menu-classico|$(Test-Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}')"
     # Os pacotes de aplicativos da conta (o que a tela Apps pre-instalados poderia remover).
     $linhas += 'pacotes|' + ((Get-AppxPackage | ForEach-Object { $_.PackageFullName } | Sort-Object) -join ',')
     $linhas += & "$env:SystemRoot\System32\powercfg.exe" /getactivescheme     # o plano de energia ativo
@@ -129,6 +146,12 @@ try {
     elseif ($Tela -eq 'privacidade') {
         $alvo = @(Controles ([System.Windows.Automation.TogglePattern]::Pattern) { param($e) $e.Current.Name -like 'Identificador de an*' })[0]
         if (-not $alvo) { throw 'Nao achei o interruptor do identificador de anuncios.' }
+        "interruptor: $($alvo[0].Current.Name)"
+        $alvo[1].Toggle()
+    }
+    elseif ($Tela -eq 'aparencia') {
+        $alvo = @(Controles ([System.Windows.Automation.TogglePattern]::Pattern) { param($e) $e.Current.Name -like 'Segundos no rel*' })[0]
+        if (-not $alvo) { throw 'Nao achei o interruptor dos segundos no relogio.' }
         "interruptor: $($alvo[0].Current.Name)"
         $alvo[1].Toggle()
     }

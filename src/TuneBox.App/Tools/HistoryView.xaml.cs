@@ -40,7 +40,7 @@ public sealed partial class HistoryView : UserControl
         // que esta versão sabe desfazer (liga/desliga da inicialização ou de uma tarefa, e perfil aplicado).
         bool canUndo = entry.UndoData is not null && !undone
             && entry.ActionId is ActionCatalog.StartupToggle or ActionCatalog.ApplyProfile or ActionCatalog.TaskToggle
-                or ActionCatalog.PrivacyToggle;
+                or ActionCatalog.PrivacyToggle or Tweaks.ToggleActionId;
 
         var texts = new StackPanel { Spacing = 2 };
         texts.Children.Add(new TextBlock
@@ -89,6 +89,11 @@ public sealed partial class HistoryView : UserControl
         if (entry.ActionId == ActionCatalog.PrivacyToggle)
         {
             UndoPrivacy(entry);
+            return;
+        }
+        if (entry.ActionId == Tweaks.ToggleActionId)
+        {
+            UndoTweak(entry);
             return;
         }
         try
@@ -141,6 +146,40 @@ public sealed partial class HistoryView : UserControl
 
             RegistryBackup.Save(Registry.CurrentUser, Privacy.Keys, "desfazer"); // 1.7: cópia das chaves em %LocalAppData%\TuneBox\registro antes de mexer.
             Privacy.Restore(Registry.CurrentUser, entry.UndoData!);
+            History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
+                "O ajuste voltou ao valor anterior.", undoes: entry.Id));
+            State.Text = "Desfeito.";
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or SecurityException)
+        {
+            State.Text = "Não foi possível desfazer: " + e.Message;
+        }
+        Load();
+    }
+
+    // 2.0: desfazer de um ajuste de registro (Aparência e uso, Privacidade). Os da conta voltam
+    // aqui mesmo; os do PC inteiro passam pela ação de administrador do catálogo.
+    private async void UndoTweak(HistoryEntry entry)
+    {
+        try
+        {
+            Tweak tweak = Tweaks.FromUndo(entry.UndoData!);
+            if (!await Ui.ConfirmAsync(XamlRoot, "Desfazer esta alteração?",
+                    $"\"{entry.Title}\" será desfeito: o ajuste volta ao valor que tinha antes.",
+                    tweak.Hive == Hive.Machine ? "Seguro. Muda um ajuste do PC inteiro; pede administrador." : "Seguro. Só muda um ajuste da sua conta do Windows.",
+                    "Mude o interruptor de novo na tela do ajuste.",
+                    "Desfazer"))
+                return;
+
+            Microsoft.Win32.RegistryKey root = tweak.Hive == Hive.User ? Registry.CurrentUser : Registry.LocalMachine;
+            RegistryBackup.Save(root, Tweaks.Keys(tweak), "desfazer");
+            if (tweak.Hive == Hive.User) Tweaks.Restore(root, entry.UndoData!, Hive.User);
+            else
+            {
+                Tweaks.PendingUndo = entry.UndoData;
+                AdminResult r = await App.RunAdminAsync(Tweaks.UndoActionId);
+                if (r.Code != AdminCode.Done) throw new IOException(r.Error ?? "a ação de administrador não terminou.");
+            }
             History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
                 "O ajuste voltou ao valor anterior.", undoes: entry.Id));
             State.Text = "Desfeito.";

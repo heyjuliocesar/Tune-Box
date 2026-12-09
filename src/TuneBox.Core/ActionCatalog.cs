@@ -32,6 +32,7 @@ public static class ActionCatalog
     public const string TaskToggle = "tarefas.alternar";
     public const string PrivacyToggle = "privacidade.alternar";
     public const string RemovePreinstalled = "apps.remover-pre-instalado";
+    public const string RestartExplorer = "explorador.reiniciar";
 
     private const string NoUndo = "Não tem como desfazer: os arquivos são apagados de vez.";
 
@@ -138,6 +139,12 @@ public static class ActionCatalog
             Risk.Caution, Evidence.Plausible, RequiresAdmin: false, Reversible: false,
             "Não tem desfazer pelo TuneBox. Para ter o aplicativo de volta, instale de novo pela Microsoft Store."),
 
+        new(RestartExplorer, "Reiniciar o Explorador",
+            "Fecha e abre de novo o Explorador do Windows, que desenha a barra de tarefas, o menu Iniciar e a área de trabalho. Alguns ajustes de aparência só valem depois disso.",
+            "A barra de tarefas some por alguns segundos e as janelas do Explorador de Arquivos abertas são fechadas. Os outros programas continuam abertos.",
+            Risk.Safe, Evidence.Plausible, RequiresAdmin: false, Reversible: false,
+            "Não precisa desfazer. Se a barra não voltar em alguns segundos, aperte Ctrl+Shift+Esc, escolha \"Executar nova tarefa\" e digite explorer."),
+
         new(RestorePoint.ActionId, "Criar um ponto de restauração",
             "Pede ao Windows uma \"foto\" do sistema, para onde dá para voltar pela Restauração do Sistema.",
             "Cria um ponto de restauração chamado TuneBox. Ocupa um pouco de espaço no disco do sistema.",
@@ -179,7 +186,7 @@ public static class ActionCatalog
             Risk.Safe, Evidence.Plausible, RequiresAdmin: true, Reversible: false,
             "Não há o que desfazer: o exame só conserta erros da organização do disco, e não mexe nos seus arquivos.",
             () => Repair.RunElevated(Repair.Chkdsk)),
-    }.ToDictionary(a => a.Id, StringComparer.Ordinal);
+    }.Concat(Tweaks.CatalogActions()).ToDictionary(a => a.Id, StringComparer.Ordinal);
 
     public static IReadOnlyCollection<CatalogAction> All => Actions.Values;
 

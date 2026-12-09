@@ -121,4 +121,13 @@ public class SummariesTests
     {
         Assert.Equal("Abra para ver o que ocupa espaço", Summaries.Space([], @"C:\Windows"));
     }
+
+    [Theory]
+    [InlineData(0, "Nenhum ajuste de aparência ligado")]
+    [InlineData(1, "1 ajuste de aparência ligado")]
+    [InlineData(3, "3 ajustes de aparência ligados")]
+    public void Appearance_conta_os_ajustes_ligados(int ligados, string esperado)
+    {
+        Assert.Equal(esperado, Summaries.Appearance(ligados));
+    }
 }

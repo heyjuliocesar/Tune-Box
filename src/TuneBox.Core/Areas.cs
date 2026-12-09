@@ -11,7 +11,7 @@ namespace TuneBox.Core;
 public sealed record Area(string Id, string Name, string Glyph, int Hue, string What, string Risk,
     IReadOnlyList<string> ToolIds);
 
-// As quatro áreas, na ordem da fileira. Ferramenta nova entra na lista de uma área; só uma
+// As áreas, na ordem da fileira. Ferramenta nova entra na lista de uma área; só uma
 // área nova mexe na home.
 public static class Areas
 {
@@ -29,6 +29,10 @@ public static class Areas
             "Troca as animações, a transparência e o plano de energia de uma vez e ajusta a privacidade da sua conta.",
             "Muda ajustes do Windows. Dá para desfazer pelo Histórico.",
             ["perfis", "privacidade"]),
+        new("aparencia", "Aparência e uso", "", 95,
+            "Muda o jeito da barra de tarefas, dos menus, do relógio e do mouse. Só aparência e costume: nada aqui deixa o PC mais rápido.",
+            "Muda ajustes do Windows. Dá para desfazer pelo Histórico.",
+            ["aparencia"]),
         new("manutencao", "Manutenção", "", 24,
             "Atualiza aplicativos, mostra os drivers e roda os consertos do próprio Windows.",
             "Só roda depois da sua confirmação.",

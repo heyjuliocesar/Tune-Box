@@ -100,6 +100,14 @@ public static class Summaries
     }
 
     // Quantos dos ajustes de privacidade estão ligados.
+    // 2.0: quantos ajustes da tela Aparência e uso estão ligados.
+    public static string Appearance(int on) => on switch
+    {
+        0 => "Nenhum ajuste de aparência ligado",
+        1 => "1 ajuste de aparência ligado",
+        _ => $"{on} ajustes de aparência ligados",
+    };
+
     public static string Privacy(int total, int on) =>
         on == 0 ? $"{total} ajustes de privacidade, todos desligados"
         : on == total ? $"{total} ajustes de privacidade, todos ligados"
