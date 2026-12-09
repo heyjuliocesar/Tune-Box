@@ -29,6 +29,7 @@ internal sealed class DriversView : UserControl
     private readonly StackPanel _updates = new() { Spacing = 14 };
 
     private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _backupState = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _list = new() { Spacing = 14 };
     private readonly TextBox _search;
 
@@ -67,6 +68,15 @@ internal sealed class DriversView : UserControl
         page.Children.Add(_updateState);
         page.Children.Add(new JobPanel(_job));
         page.Children.Add(_updates);
+        // 2.0: cópia de segurança dos drivers de terceiros.
+        var backup = new Button { Content = "Escolher a pasta e copiar" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(backup, "Copiar os drivers");
+        backup.Click += async (_, _) => { backup.IsEnabled = false; await BackupAsync(); backup.IsEnabled = true; };
+        page.Children.Add(Ui.Heading("Cópia de segurança"));
+        page.Children.Add(Ui.ActionRow("Copiar os drivers",
+            "Guarda os drivers que não vieram com o Windows numa pasta (um pendrive, por exemplo), para reinstalar depois de formatar.",
+            backup, wrap: true));
+        page.Children.Add(_backupState);
         page.Children.Add(Ui.Heading("Instalados neste PC"));
         page.Children.Add(_state);
         page.Children.Add(_search);
@@ -200,5 +210,37 @@ internal sealed class DriversView : UserControl
             _list.Children.Add(Ui.Searchable(Ui.StatusRow(Ui.Info, driver.Device,
                 $"{driver.Provider} · versão {driver.Version} · {date}"), driver.Device + " " + driver.Provider));
         }
+    }
+
+    // Confirma, exporta para a pasta fixa (administrador), copia para a pasta escolhida e confere.
+    private async Task BackupAsync()
+    {
+        string? result = null;
+        string? done = await AdminActions.ConfirmAndRunAsync(this, DriverBackup.ActionId, "Copiar os drivers?",
+            extra: "Depois de confirmar, você escolhe a pasta de destino.",
+            beforeRun: () => _backupState.Text = "Exportando os drivers (pode levar um minuto)...");
+        if (done is null) return;
+        if (!Directory.Exists(DriverBackup.StagingFolder)) { _backupState.Text = done; return; }
+
+        var picker = new Microsoft.Windows.Storage.Pickers.FolderPicker(XamlRoot.ContentIslandEnvironment.AppWindowId);
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder is null) { _backupState.Text = "Nenhuma pasta escolhida: a cópia ficou em " + DriverBackup.StagingFolder + "."; return; }
+
+        string target = Path.Combine(folder.Path, $"TuneBox drivers {DateTime.Now:yyyy-MM-dd}");
+        _backupState.Text = "Copiando para " + target + "...";
+        try
+        {
+            result = await Task.Run(() =>
+            {
+                DriverBackup.CopyTree(DriverBackup.StagingFolder, target);
+                (int copied, long bytes) = DriverBackup.Count(target);
+                return DriverBackup.Verdict(copied, DriverBackup.InstalledPackages(), bytes).Text + " Pasta: " + target + ".";
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            result = "Não foi possível copiar para " + target + ": " + e.Message;
+        }
+        _backupState.Text = result;
     }
 }
