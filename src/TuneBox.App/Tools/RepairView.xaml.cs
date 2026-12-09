@@ -27,7 +27,7 @@ public sealed partial class RepairView : UserControl
         }
 
         // O painel de progresso fica logo abaixo das ferramentas.
-        var page = (StackPanel)Tools.Parent;
+        StackPanel page = Root; // o painel de fora da tela, nomeado no XAML
         page.Children.Insert(page.Children.IndexOf(Tools) + 1, new JobPanel(_job));
 
         _progress = DispatcherQueue.CreateTimer();

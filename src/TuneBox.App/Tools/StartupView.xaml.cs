@@ -19,7 +19,7 @@ public sealed partial class StartupView : UserControl
         InitializeComponent();
         // A caixa de busca entra logo acima do texto de situação.
         _search = Ui.SearchBox("Procurar programa", ApplySearch);
-        var page = (StackPanel)State.Parent;
+        StackPanel page = Root; // o painel de fora da tela, nomeado no XAML
         page.Children.Insert(page.Children.IndexOf(State), _search);
         Loaded += (_, _) => Load();
     }

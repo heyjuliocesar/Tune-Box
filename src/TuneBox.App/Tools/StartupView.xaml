@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <StackPanel Spacing="18">
+    <StackPanel x:Name="Root" Spacing="18">
         <TextBlock Style="{StaticResource TuneBoxHintStyle}"
                    Text="Programas que abrem sozinhos quando o Windows liga. Desligar aqui não desinstala nada: o programa só deixa de abrir sozinho e continua funcionando quando você o abrir." />
         <TextBlock x:Name="State" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />

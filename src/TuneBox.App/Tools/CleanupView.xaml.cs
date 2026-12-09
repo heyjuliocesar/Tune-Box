@@ -36,7 +36,7 @@ public sealed partial class CleanupView : UserControl
         }
 
         // A busca fica acima dos itens e o painel de progresso, acima do texto de situação.
-        var page = (StackPanel)Items.Parent;
+        StackPanel page = Root; // o painel de fora da tela, nomeado no XAML
         page.Children.Insert(page.Children.IndexOf(Items), Ui.SearchBox("Procurar item", query => Ui.Filter(Items, query)));
         page.Children.Insert(page.Children.IndexOf(State), new JobPanel(_job));
 

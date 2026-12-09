@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <StackPanel Spacing="18">
+    <StackPanel x:Name="Root" Spacing="18">
         <TextBlock Style="{StaticResource TuneBoxHintStyle}"
                    Text="Esta tela usa a internet, e só quando você clica em Procurar. Quem consulta são duas ferramentas do próprio Windows: o winget (aplicativos) e o Windows Update. O TuneBox não envia nenhum dado seu." />
 

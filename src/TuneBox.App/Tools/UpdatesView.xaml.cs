@@ -26,7 +26,7 @@ public sealed partial class UpdatesView : UserControl
     {
         InitializeComponent();
         // Um painel de progresso para cada parte, logo acima da lista dela.
-        var page = (StackPanel)AppsList.Parent;
+        StackPanel page = Root; // o painel de fora da tela, nomeado no XAML
         page.Children.Insert(page.Children.IndexOf(AppsList), new JobPanel(_job));
         page.Children.Insert(page.Children.IndexOf(WindowsList), new JobPanel(_windowsJob));
 
