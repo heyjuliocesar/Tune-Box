@@ -15,6 +15,7 @@ public sealed partial class UpdatesView : UserControl
 {
     private readonly Job _job = Jobs.AppUpgrade;
     private bool _searching; // a busca no winget é só leitura e pertence a esta tela
+    private bool _offerAdmin; // a última rodada, pela conta comum, deixou algum app sem atualizar
 
     // A instalação das atualizações do Windows, feita por uma ação de administrador. Também mora fora da tela.
     private readonly Job _windowsJob = Jobs.WindowsUpdate;
@@ -60,6 +61,7 @@ public sealed partial class UpdatesView : UserControl
         }
 
         AppsList.Children.Clear();
+        _offerAdmin = false;
         AppsState.Text = "Perguntando ao winget... Pode levar alguns segundos.";
         _searching = true;
         RenderButtons();
@@ -80,15 +82,19 @@ public sealed partial class UpdatesView : UserControl
                     Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
                 });
                 // Nada vem marcado: o TuneBox só atualiza o que o usuário escolher. Tag guarda o app.
-                AppsList.Children.Add(new CheckBox { Content = texts, Tag = app });
+                var box = new CheckBox { Content = texts, Tag = app };
+                // Marcar ou desmarcar muda o texto do botão "Marcar todos".
+                box.Checked += (_, _) => RenderButtons();
+                box.Unchecked += (_, _) => RenderButtons();
+                AppsList.Children.Add(box);
             }
 
             AppsState.Text = list.Apps.Count switch
             {
-                0 when list.ExitCode == 0 => "Nenhum aplicativo com versão nova.",
+                0 when list.ExitCode == 0 => "Nenhum aplicativo com versão nova: está tudo em dia.",
                 0 => $"O winget não respondeu como esperado (código 0x{list.ExitCode:X8}). Confira a internet e tente de novo.",
-                1 => "1 aplicativo com versão nova. Marque para atualizar.",
-                var n => $"{n} aplicativos com versão nova. Marque os que quer atualizar.",
+                1 => "1 aplicativo com versão nova. Marque para atualizar: o TuneBox baixa e instala sozinho.",
+                var n => $"{n} aplicativos com versão nova. Marque os que quer (ou \"Marcar todos\"): o TuneBox baixa e instala sozinho, um por vez.",
             };
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
@@ -102,8 +108,25 @@ public sealed partial class UpdatesView : UserControl
         }
     }
 
-    private async void AppsUpgrade_Click(object sender, RoutedEventArgs e)
+    // Marca todos; se já estiverem todos marcados, desmarca todos.
+    private void AppsAll_Click(object sender, RoutedEventArgs e)
     {
+        List<CheckBox> boxes = AppsList.Children.OfType<CheckBox>().ToList();
+        bool all = boxes.All(c => c.IsChecked == true);
+        foreach (CheckBox box in boxes) box.IsChecked = !all;
+    }
+
+    private async void AppsUpgrade_Click(object sender, RoutedEventArgs e) => await UpgradeAsync(asAdmin: false);
+
+    // Só aparece depois de uma rodada pela conta comum em que algum app não atualizou.
+    private async void AppsRetry_Click(object sender, RoutedEventArgs e) => await UpgradeAsync(asAdmin: true);
+
+    // Uma rodada de atualização. O TuneBox roda como administrador, mas alguns instaladores só
+    // funcionam na conta comum: por isso a rodada normal chama o winget pela conta comum
+    // (asAdmin = false) e a de "tentar de novo" chama direto, como administrador.
+    private async Task UpgradeAsync(bool asAdmin)
+    {
+        bool common = App.IsAdmin && !asAdmin; // precisa do caminho "pela área de trabalho"
         List<CheckBox> chosen = AppsList.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).ToList();
         if (chosen.Count == 0)
         {
@@ -117,7 +140,9 @@ public sealed partial class UpdatesView : UserControl
             .Select(a => $"• {a.Name}: {a.Current} → {a.Available}"));
         if (!await Ui.ConfirmAsync(XamlRoot,
                 chosen.Count == 1 ? "Atualizar 1 aplicativo?" : $"Atualizar {chosen.Count} aplicativos?",
-                action!.Changes + "\n" + list,
+                action!.Changes + (common
+                    ? " Cada instalador roda pela sua conta comum, como se você mesmo o abrisse; se ele precisar de administrador, o Windows pergunta."
+                    : asAdmin ? " Desta vez cada instalador roda como administrador." : "") + "\n" + list,
                 ActionCatalog.Label(action.Risk) + ". Feche antes os aplicativos marcados, para não perder trabalho aberto. Atualizar corrige falhas e brechas; não é promessa de PC mais rápido.",
                 action.Undo, "Atualizar"))
             return;
@@ -141,7 +166,7 @@ public sealed partial class UpdatesView : UserControl
                 string result;
                 try
                 {
-                    int code = await Winget.UpgradeAsync(app);
+                    int code = common ? await Winget.UpgradeUnelevatedAsync(app) : await Winget.UpgradeAsync(app);
                     result = Winget.DescribeExit(code);
                     if (code != 0) allOk = false;
                     if (code == 0) AppsList.Children.Remove(chosen[i]); // atualizado: sai da lista
@@ -157,6 +182,9 @@ public sealed partial class UpdatesView : UserControl
                 lines.Add($"{app.Name}: {result}");
             }
             if (_job.StopRequested) lines.Add("Parado a pedido. Os aplicativos restantes não foram tocados.");
+            // Falhou pela conta comum: o mesmo instalador pode funcionar como administrador.
+            _offerAdmin = common && !allOk;
+            if (_offerAdmin) lines.Add("Os que não atualizaram continuam na lista. Se quiser, marque-os e use \"Tentar de novo como administrador\".");
         }
         finally
         {
@@ -184,6 +212,11 @@ public sealed partial class UpdatesView : UserControl
         AppsSearch.IsEnabled = !busy;
         AppsUpgrade.IsEnabled = !busy;
         AppsUpgrade.Visibility = boxes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AppsAll.Visibility = AppsUpgrade.Visibility;
+        AppsAll.IsEnabled = !busy;
+        AppsAll.Content = boxes.Count > 0 && boxes.All(c => c.IsChecked == true) ? "Desmarcar todos" : "Marcar todos";
+        AppsRetry.Visibility = _offerAdmin && boxes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AppsRetry.IsEnabled = !busy;
         AppsStop.Visibility = _job.Running ? Visibility.Visible : Visibility.Collapsed;
         AppsStop.IsEnabled = !_job.StopRequested; // depois de pedido, não há mais o que clicar
         foreach (CheckBox box in boxes) box.IsEnabled = !busy;
@@ -274,28 +307,8 @@ public sealed partial class UpdatesView : UserControl
         WindowsInstall.Content = _installable == 1 ? "Instalar 1 atualização" : $"Instalar {_installable} atualizações";
     }
 
-    // Enquanto instala: tempo decorrido e a última linha escrita no relatório.
-    // Um arquivo mais antigo que o começo é de uma instalação anterior e não vale.
-    private void ShowWindowsProgress()
-    {
-        if (!_windowsJob.Running) return;
-        string last = "";
-        try
-        {
-            string path = WindowsUpdates.LogPath;
-            if (File.Exists(path) && File.GetLastWriteTimeUtc(path) >= _windowsJob.StartedUtc)
-            {
-                // FileShare.ReadWrite: a instalação continua escrevendo no arquivo enquanto lemos.
-                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                using var reader = new StreamReader(file);
-                last = Repair.LastLine(reader.ReadToEnd());
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        if (last.Length == 0) return; // a instalação ainda não começou
-
-        _windowsJob.Report(last + " Não feche o TuneBox.", Repair.LastPercent(last));
-    }
+    // Enquanto instala: a etapa é a última linha escrita no relatório.
+    private void ShowWindowsProgress() => Jobs.ReportFromLog(_windowsJob);
 
     private async void OpenWindowsUpdate_Click(object sender, RoutedEventArgs e)
     {

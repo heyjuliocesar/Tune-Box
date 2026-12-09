@@ -13,8 +13,10 @@
                    AutomationProperties.HeadingLevel="Level2" />
         <StackPanel Orientation="Horizontal" Spacing="12">
             <Button x:Name="AppsSearch" Content="Procurar atualizações de aplicativos" Click="AppsSearch_Click" />
+            <Button x:Name="AppsAll" Content="Marcar todos" Click="AppsAll_Click" Visibility="Collapsed" />
             <Button x:Name="AppsUpgrade" Content="Atualizar os marcados" Click="AppsUpgrade_Click"
                     Style="{StaticResource AccentButtonStyle}" Visibility="Collapsed" />
+            <Button x:Name="AppsRetry" Content="Tentar de novo como administrador" Click="AppsRetry_Click" Visibility="Collapsed" />
             <Button x:Name="AppsStop" Content="Parar depois deste" Click="AppsStop_Click" Visibility="Collapsed" />
             <ProgressRing x:Name="AppsBusy" IsActive="False" Width="20" Height="20" />
         </StackPanel>

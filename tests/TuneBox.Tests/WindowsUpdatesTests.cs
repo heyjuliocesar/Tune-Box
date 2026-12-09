@@ -19,6 +19,30 @@ public class WindowsUpdatesTests
         Assert.Equal(esperado, WindowsUpdates.Installable(titulo, driver, opcional, pedeResposta));
     }
 
+    // ---------- Drivers pelo Windows Update (1.5) ----------
+
+    [Theory]
+    [InlineData(0, 0, "O Windows Update não tem driver novo para este PC.")]
+    [InlineData(1, 1, "O Windows Update tem 1 driver novo para este PC.")]
+    [InlineData(3, 3, "O Windows Update tem 3 drivers novos para este PC.")]
+    [InlineData(3, 2, "O Windows Update tem 3 drivers novos para este PC. O TuneBox instala 2; os outros pedem resposta na tela e ficam para o Windows Update.")]
+    public void Diz_claramente_se_ha_driver_novo(int achados, int instalaveis, string esperado)
+    {
+        Assert.Equal(esperado, WindowsUpdates.DescribeDrivers(achados, instalaveis));
+    }
+
+    [Fact]
+    public void Instalar_drivers_e_uma_acao_de_administrador_do_catalogo_com_ponto_de_restauracao()
+    {
+        Assert.True(ActionCatalog.TryGet(WindowsUpdates.DriversActionId, out CatalogAction? acao));
+        Assert.True(acao!.RequiresAdmin);
+        Assert.False(acao.Reversible);
+        Assert.Contains("ponto de restauração", acao.Undo);
+        Assert.Contains("Windows Update", acao.Changes);
+        // Sem administrador ela não roda e diz o motivo (não toca no PC).
+        Assert.Equal(AdminCode.NeedsAdmin, ActionCatalog.RunAdmin(WindowsUpdates.DriversActionId, elevated: false).Code);
+    }
+
     [Fact]
     public void Descreve_quando_tudo_deu_certo_e_pede_reinicio()
     {

@@ -124,8 +124,43 @@ public class WingetTests
     {
         Assert.Equal(
             ["upgrade", "--id", "Git.Git", "--exact", "--source", "winget", "--silent",
-             "--accept-package-agreements", "--disable-interactivity"],
+             "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"],
             Winget.UpgradeArguments("Git.Git"));
+    }
+
+    // ---------- Rodar o winget sem administrador (1.5) ----------
+    // Alguns instaladores só funcionam na conta comum. Com o TuneBox como administrador, o jeito
+    // de abrir um programa "comum" é pedir à área de trabalho (o explorer) que o abra. Ela não
+    // devolve o código de saída, então um cmd roda o winget e grava o código num arquivo.
+
+    [Fact]
+    public void A_linha_do_cmd_roda_o_winget_e_grava_o_codigo_de_saida()
+    {
+        string linha = Winget.UnelevatedCommand(["upgrade", "--id", "Git.Git"], @"C:\Pasta com espaço\saida.txt");
+
+        Assert.Equal("/d /v:on /c \"\"" + Winget.ExePath + "\" upgrade --id Git.Git & echo !errorlevel!> \"C:\\Pasta com espaço\\saida.txt\"\"",
+            linha);
+    }
+
+    // A linha do cmd é texto: um argumento com aspas, & ou espaço poderia virar outro comando.
+    [Theory]
+    [InlineData("Git.Git & calc.exe")]
+    [InlineData("a\"b")]
+    [InlineData("a|b")]
+    [InlineData("a>b")]
+    [InlineData("%TEMP%")]
+    public void A_linha_do_cmd_recusa_argumento_perigoso(string argumento)
+    {
+        Assert.Throws<ArgumentException>(() => Winget.UnelevatedCommand(["upgrade", argumento], @"C:\saida.txt"));
+    }
+
+    // Leitura de verdade, sem alterar nada: pergunta a versão do winget pelo caminho "comum".
+    [Fact]
+    public async Task O_winget_roda_pela_area_de_trabalho_e_devolve_o_codigo()
+    {
+        if (!Winget.IsInstalled) return; // PC sem winget: nada a provar
+
+        Assert.Equal(0, await Winget.RunUnelevatedAsync(["--version"], TimeSpan.FromSeconds(30)));
     }
 
     [Fact]

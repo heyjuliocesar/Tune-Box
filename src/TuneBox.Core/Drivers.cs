@@ -6,45 +6,12 @@ namespace TuneBox.Core;
 // rede, som...). ClassCode é a classe que o Windows dá ao aparelho ("DISPLAY", "NET", "MEDIA").
 public sealed record DriverInfo(string Device, string Provider, string Version, DateTime? Date, string ClassCode);
 
-// A página oficial de drivers de um fabricante.
-public sealed record DriverSource(string Name, Uri Url);
-
-// Tela "Drivers": só lê e aponta a fonte oficial. O TuneBox não baixa nem instala driver
-// (regra 6 do projeto: drivers só do Windows Update e do fabricante).
+// Tela "Drivers": a leitura do que está instalado. A busca e a instalação de driver novo ficam
+// em WindowsUpdates (1.5), só pelo Windows Update (regra 6 do projeto).
 public static class Drivers
 {
-    // Os fabricantes que o TuneBox sabe para onde levar. O endereço é fixo, escrito aqui: o botão
-    // nunca abre um endereço vindo de outro lugar. Aliases são os começos de nome que o Windows
-    // usa para o mesmo fabricante.
-    private static readonly (DriverSource Source, string[] Aliases)[] Known =
-    [
-        (new("NVIDIA", new Uri("https://www.nvidia.com/pt-br/drivers/")), ["NVIDIA"]),
-        (new("AMD", new Uri("https://www.amd.com/pt/support/download/drivers.html")), ["AMD", "Advanced Micro Devices"]),
-        (new("Intel", new Uri("https://www.intel.com/content/www/us/en/download-center/home.html")), ["Intel"]),
-        (new("Realtek", new Uri("https://www.realtek.com/Download/Index")), ["Realtek"]),
-    ];
-
-    public static IReadOnlyList<DriverSource> Sources { get; } = Known.Select(k => k.Source).ToList();
-
     // Onde ficam os drivers dentro do Windows Update ("Atualizações opcionais").
     public static readonly Uri WindowsUpdate = new("ms-settings:windowsupdate-optionalupdates");
-
-    // A fonte oficial de um fabricante, ou null se o TuneBox não o conhece. O nome tem de
-    // COMEÇAR por um dos apelidos e a palavra tem de acabar ali: "Intel(R) Corporation" é a
-    // Intel, "Intelligent Devices" não é.
-    public static DriverSource? Source(string provider)
-    {
-        foreach ((DriverSource source, string[] aliases) in Known)
-        {
-            foreach (string alias in aliases)
-            {
-                if (provider.StartsWith(alias, StringComparison.OrdinalIgnoreCase)
-                    && (provider.Length == alias.Length || !char.IsLetter(provider[alias.Length])))
-                    return source;
-            }
-        }
-        return null;
-    }
 
     // O tipo mostrado na tela, a partir da classe do aparelho.
     public static string Kind(string classCode) => classCode.ToUpperInvariant() switch

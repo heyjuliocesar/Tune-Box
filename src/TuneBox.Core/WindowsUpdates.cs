@@ -6,6 +6,10 @@ namespace TuneBox.Core;
 //   WillInstall: o TuneBox instala esta (ver Installable). As outras ficam para o Windows Update.
 public sealed record PendingUpdate(string Title, bool Downloaded, bool WillInstall);
 
+// Um driver que o Windows Update oferece e ainda não está instalado.
+//   WillInstall: o TuneBox instala este (não abre janela pedindo resposta).
+public sealed record DriverUpdate(string Title, string Provider, string Kind, DateTime? Date, bool WillInstall);
+
 // Conversa com o Windows Update pela interface oficial dele (um objeto COM chamado
 // "Microsoft.Update.Session"). "dynamic" diz ao C#: descubra os métodos deste objeto só na hora
 // de rodar. É o jeito mais curto de usar um objeto COM sem escrever a descrição de toda a interface.
@@ -26,16 +30,39 @@ public static class WindowsUpdates
         && !title.Contains("Preview", StringComparison.OrdinalIgnoreCase)
         && !title.Contains("Prévia", StringComparison.OrdinalIgnoreCase);
 
-    public static string Describe(int installed, int failed, bool restart, bool restorePoint)
-    {
-        if (installed == 0 && failed == 0) return "Não havia atualização para o TuneBox instalar.";
+    // ---------- Drivers (1.5) ----------
 
-        string text = installed == 1 ? "1 atualização instalada" : $"{installed} atualizações instaladas";
-        text += failed switch
+    public const string DriversActionId = "drivers.atualizar";
+
+    public static string DriversLogPath => Repair.LogPath(DriversActionId);
+
+    // A frase da tela Drivers depois da busca: diz com todas as letras se há ou não driver novo.
+    public static string DescribeDrivers(int found, int installable)
+    {
+        if (found == 0) return "O Windows Update não tem driver novo para este PC.";
+        string text = found == 1
+            ? "O Windows Update tem 1 driver novo para este PC."
+            : $"O Windows Update tem {found} drivers novos para este PC.";
+        return installable == found
+            ? text
+            : text + $" O TuneBox instala {installable}; os outros pedem resposta na tela e ficam para o Windows Update.";
+    }
+
+    public static string Describe(int installed, int failed, bool restart, bool restorePoint, bool drivers = false)
+    {
+        if (installed == 0 && failed == 0)
+            return drivers ? "Não havia driver para o TuneBox instalar." : "Não havia atualização para o TuneBox instalar.";
+
+        string text = drivers
+            ? (installed == 1 ? "1 driver instalado" : $"{installed} drivers instalados")
+            : (installed == 1 ? "1 atualização instalada" : $"{installed} atualizações instaladas");
+        text += (failed, drivers) switch
         {
-            0 => ".",
-            1 => "; 1 não pôde ser instalada (veja o relatório).",
-            _ => $"; {failed} não puderam ser instaladas (veja o relatório).",
+            (0, _) => ".",
+            (1, false) => "; 1 não pôde ser instalada (veja o relatório).",
+            (1, true) => "; 1 não pôde ser instalado (veja o relatório).",
+            (_, false) => $"; {failed} não puderam ser instaladas (veja o relatório).",
+            (_, true) => $"; {failed} não puderam ser instalados (veja o relatório).",
         };
         if (restart) text += " Reinicie o PC para terminar: o TuneBox não reinicia sozinho.";
         return text + (restorePoint ? " Ponto de restauração criado antes." : " Não foi possível criar o ponto de restauração.");
@@ -53,6 +80,36 @@ public static class WindowsUpdates
     // As atualizações ainda não instaladas e não escondidas pelo usuário.
     private static dynamic SearchPending(dynamic session) =>
         session.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0").Updates;
+
+    // Os drivers que o Windows Update oferece e ainda não estão instalados (inclui os opcionais).
+    private static dynamic SearchDriverUpdates(dynamic session) =>
+        session.CreateUpdateSearcher().Search("IsInstalled=0 and Type='Driver'").Updates;
+
+    // Driver que não abre janela pedindo resposta: a instalação roda sem ninguém olhando.
+    private static bool WillInstallDriver(dynamic update) => !(bool)update.InstallationBehavior.CanRequestUserInput;
+
+    // Pergunta ao Windows Update que drivers novos ele tem para este PC. Usa a internet, leva uns
+    // 15 segundos e não altera nada. Pode lançar COMException: quem chama trata.
+    public static IReadOnlyList<DriverUpdate> SearchDrivers()
+    {
+        var drivers = new List<DriverUpdate>();
+        foreach (dynamic update in SearchDriverUpdates(NewObject("Microsoft.Update.Session")))
+        {
+            // Alguns drivers vêm sem fabricante, tipo ou data: aí fica o que houver.
+            string provider = "", kind = "";
+            DateTime? date = null;
+            try
+            {
+                provider = (string?)update.DriverProvider ?? "";
+                kind = (string?)update.DriverClass ?? "";
+                date = (DateTime)update.DriverVerDate;
+            }
+            catch (Exception e) when (e is COMException or InvalidCastException
+                                          or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+            drivers.Add(new DriverUpdate((string)update.Title, provider, kind, date, WillInstallDriver(update)));
+        }
+        return drivers;
+    }
 
     private static bool WillInstall(dynamic update)
     {
@@ -75,26 +132,33 @@ public static class WindowsUpdates
     // refaz a busca e instala o que passar em Installable, uma atualização por vez, escrevendo
     // o andamento no relatório. Nunca reinicia o PC.
     // Não há como testar sem alterar o PC: é executado primeiro na máquina virtual.
-    internal static int RunElevated()
+    internal static int RunElevated() => Install(drivers: false);
+
+    // O que roda, como administrador, para "drivers.atualizar": o mesmo caminho, só com os
+    // drivers que o Windows Update oferece. Nada vem de fora nem de site de terceiros.
+    internal static int RunDriversElevated() => Install(drivers: true);
+
+    private static int Install(bool drivers)
     {
         const int Succeeded = 2, SucceededWithErrors = 3; // códigos de resultado do Windows Update
+        string logPath = drivers ? DriversLogPath : LogPath;
         History.ProtectFolder(Path.GetDirectoryName(History.MachinePath)!);
-        Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
-        File.WriteAllText(LogPath, "Procurando as atualizações...\n");
-        void Log(string line) => File.AppendAllText(LogPath, line + "\n");
+        Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+        File.WriteAllText(logPath, drivers ? "Procurando os drivers...\n" : "Procurando as atualizações...\n");
+        void Log(string line) => File.AppendAllText(logPath, line + "\n");
 
         dynamic session = NewObject("Microsoft.Update.Session");
         session.ClientApplicationID = "TuneBox";
         var chosen = new List<dynamic>();
-        foreach (dynamic update in SearchPending(session))
-            if (WillInstall(update)) chosen.Add(update);
+        foreach (dynamic update in drivers ? SearchDriverUpdates(session) : SearchPending(session))
+            if (drivers ? WillInstallDriver(update) : WillInstall(update)) chosen.Add(update);
 
         int installed = 0, failed = 0;
         bool restart = false, restorePoint = false;
         if (chosen.Count > 0)
         {
             Log("Pedindo um ponto de restauração ao Windows...");
-            restorePoint = RestorePoint.TryCreate("TuneBox: antes das atualizações do Windows");
+            restorePoint = RestorePoint.TryCreate(drivers ? "TuneBox: antes dos drivers" : "TuneBox: antes das atualizações do Windows");
         }
 
         for (int i = 0; i < chosen.Count; i++)
@@ -135,9 +199,10 @@ public static class WindowsUpdates
             }
         }
 
-        string summary = Describe(installed, failed, restart, restorePoint);
+        string summary = Describe(installed, failed, restart, restorePoint, drivers);
         Log(summary);
-        History.Append(History.MachinePath, HistoryEntry.New(ActionId, "Atualizações do Windows", summary));
+        History.Append(History.MachinePath, HistoryEntry.New(drivers ? DriversActionId : ActionId,
+            drivers ? "Drivers pelo Windows Update" : "Atualizações do Windows", summary));
         return AdminCode.Done;
     }
 }

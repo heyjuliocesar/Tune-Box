@@ -84,43 +84,4 @@ public class DriversTests
         Assert.Null(Drivers.ParseDate(texto));
     }
 
-    [Theory]
-    [InlineData("NVIDIA", "NVIDIA")]
-    [InlineData("NVIDIA Corporation", "NVIDIA")]
-    [InlineData("Advanced Micro Devices, Inc.", "AMD")]
-    [InlineData("AMD", "AMD")]
-    [InlineData("Intel Corporation", "Intel")]
-    [InlineData("Intel(R) Corporation", "Intel")]
-    [InlineData("Realtek Semiconductor Corp.", "Realtek")]
-    public void Fabricante_conhecido_tem_fonte_oficial(string fabricante, string esperado)
-    {
-        Assert.Equal(esperado, Drivers.Source(fabricante)?.Name);
-    }
-
-    [Theory]
-    [InlineData("Famatech")]
-    [InlineData("Oracle Corporation")]
-    [InlineData("Intelligent Devices")] // começa com "Intel", mas não é a Intel
-    [InlineData("")]
-    public void Fabricante_desconhecido_nao_tem_botao(string fabricante)
-    {
-        Assert.Null(Drivers.Source(fabricante));
-    }
-
-    [Fact]
-    public void Toda_fonte_oficial_e_https_no_dominio_do_fabricante()
-    {
-        // O botão abre o navegador: o endereço tem de ser fixo, seguro e do próprio fabricante.
-        var esperado = new Dictionary<string, string>
-        {
-            ["NVIDIA"] = "nvidia.com", ["AMD"] = "amd.com", ["Intel"] = "intel.com", ["Realtek"] = "realtek.com",
-        };
-
-        Assert.Equal(esperado.Keys.Order(), Drivers.Sources.Select(s => s.Name).Order());
-        Assert.All(Drivers.Sources, s =>
-        {
-            Assert.Equal("https", s.Url.Scheme);
-            Assert.EndsWith(esperado[s.Name], s.Url.Host);
-        });
-    }
 }

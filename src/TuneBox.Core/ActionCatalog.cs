@@ -133,6 +133,13 @@ public static class ActionCatalog
             "Não tem desfazer pelo TuneBox. Uma atualização pode ser removida em Configurações > Windows Update > Histórico de atualizações > Desinstalar atualizações. Antes de instalar, o TuneBox pede ao Windows um ponto de restauração; o resultado diz se ele foi criado.",
             WindowsUpdates.RunElevated),
 
+        new(WindowsUpdates.DriversActionId, "Instalar drivers pelo Windows Update",
+            "Baixa e instala os drivers novos que o Windows Update oferece para este PC, sem abrir site nenhum.",
+            "Instala só os drivers que vêm do Windows Update, da Microsoft; nada de site ou repositório de terceiros. Ao continuar, você aceita a licença de cada driver. Usa a internet e pode levar vários minutos. A tela pode piscar durante a troca de um driver de vídeo. O TuneBox não reinicia o PC: só avisa se o reinício for necessário.",
+            Risk.Caution, Evidence.NoProvenGain, RequiresAdmin: true, Reversible: false,
+            "Não tem desfazer pelo TuneBox. Antes de instalar, o TuneBox pede ao Windows um ponto de restauração; o resultado diz se ele foi criado. Para voltar um driver, use o Gerenciador de Dispositivos (Propriedades > Driver > Reverter Driver) ou a Restauração do Sistema.",
+            WindowsUpdates.RunDriversElevated),
+
         new(Repair.Dism, "Consertar a imagem do Windows (DISM)",
             "Confere e conserta a cópia interna de onde o Windows tira arquivos bons. É o primeiro passo quando o sistema está estranho.",
             "Roda o DISM do Windows com /RestoreHealth. Pode baixar arquivos do Windows Update. Leva de 5 a 30 minutos e não pode ser interrompido com segurança.",

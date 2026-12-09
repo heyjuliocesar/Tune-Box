@@ -38,7 +38,7 @@ public static partial class Winget
     // é conferido antes: se não tiver cara de identificador, a função se recusa (ArgumentException).
     public static string[] UpgradeArguments(string id) => IsValidId(id)
         ? ["upgrade", "--id", id, "--exact", "--source", "winget", "--silent",
-           "--accept-package-agreements", "--disable-interactivity"]
+           "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"]
         : throw new ArgumentException("Identificador de aplicativo inválido.", nameof(id));
 
     // Identificador do winget: começa com letra ou número e segue com letras, números, ponto,
@@ -175,6 +175,77 @@ public static partial class Winget
     // Sem cancelamento, pelo mesmo motivo da atualização.
     public static async Task<int> UninstallAsync(InstalledApp app) =>
         (await RunAsync(UninstallArguments(app.Id), CancellationToken.None)).Exit;
+
+    // ---------- Rodar sem administrador, com o TuneBox como administrador (1.5) ----------
+
+    // Atualiza um app pela conta comum. Serve para os instaladores que falham como administrador.
+    // Pode abrir o pedido de administrador do Windows, se o instalador do app pedir.
+    public static Task<int> UpgradeUnelevatedAsync(AppUpgrade app) =>
+        RunUnelevatedAsync(UpgradeArguments(app.Id), TimeSpan.FromMinutes(30));
+
+    // Os argumentos do cmd.exe que roda o winget e grava o código de saída em "exitFile".
+    //   /d      não roda comandos automáticos do registro
+    //   /v:on   liga o !errorlevel!, lido só depois de o winget terminar (%errorlevel% seria lido antes)
+    //   /c      roda a linha e fecha
+    // A linha é texto, então cada argumento só pode ter letras, números e . _ + -: nada de
+    // aspas, espaço, & ou % que virassem outro comando.
+    public static string UnelevatedCommand(string[] arguments, string exitFile)
+    {
+        foreach (string argument in arguments)
+            if (!SafeArgument().IsMatch(argument))
+                throw new ArgumentException("Argumento do winget recusado: " + argument);
+        return $"/d /v:on /c \"\"{ExePath}\" {string.Join(' ', arguments)} & echo !errorlevel!> \"{exitFile}\"\"";
+    }
+
+    [GeneratedRegex(@"^[A-Za-z0-9._+\-]+$")]
+    private static partial Regex SafeArgument();
+
+    // Roda o winget pela conta comum e devolve o código de saída. Espera até "timeout".
+    public static async Task<int> RunUnelevatedAsync(string[] arguments, TimeSpan timeout)
+    {
+        string exitFile = Path.Combine(Path.GetTempPath(), $"tunebox-winget-{Guid.NewGuid():N}.txt");
+        string command = UnelevatedCommand(arguments, exitFile);
+        try
+        {
+            await Task.Run(() => StartFromDesktop(Path.Combine(Environment.SystemDirectory, "cmd.exe"), command));
+
+            // A área de trabalho não avisa quando o programa termina: espera o arquivo aparecer.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (clock.Elapsed < timeout)
+            {
+                await Task.Delay(500);
+                if (!File.Exists(exitFile)) continue;
+                try
+                {
+                    if (int.TryParse(File.ReadAllText(exitFile).Trim(), out int code)) return code;
+                }
+                catch (IOException) { } // o cmd ainda está escrevendo: tenta de novo na próxima volta
+            }
+            throw new IOException("O winget não respondeu a tempo pela conta comum.");
+        }
+        finally
+        {
+            try { File.Delete(exitFile); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    // Pede à área de trabalho (o explorer, que roda como usuário comum) para abrir um programa.
+    // É o jeito recomendado pela Microsoft de abrir algo "sem administrador" a partir de um
+    // programa que roda como administrador. "dynamic" = descubra os métodos do objeto COM na hora.
+    private static void StartFromDesktop(string file, string arguments)
+    {
+        // A lista de janelas do explorer (ShellWindows).
+        Type type = Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"))
+            ?? throw new InvalidOperationException("A área de trabalho do Windows não respondeu.");
+        dynamic windows = Activator.CreateInstance(type)!;
+        // 0 = a pasta "área de trabalho"; 8 = a janela da área de trabalho; 1 = queremos o objeto dela.
+        object location = 0, root = null!;
+        int handle = 0;
+        dynamic desktop = windows.FindWindowSW(ref location, ref root, 8, ref handle, 1)
+            ?? throw new InvalidOperationException("A área de trabalho do Windows não respondeu.");
+        // O último 0 = janela escondida (sem janela preta piscando).
+        desktop.Document.Application.ShellExecute(file, arguments, "", "open", 0);
+    }
 
     private static async Task<(int Exit, string Output)> RunAsync(string[] arguments, CancellationToken ct)
     {

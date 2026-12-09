@@ -58,8 +58,9 @@ internal static class ToolCatalog
             "Só instala depois da sua confirmação. Usa a internet só quando você clica em Procurar.",
             () => new UpdatesView(), Alters: true),
         new("drivers", "Drivers", "",
-            "Lista os drivers instalados e leva à página oficial de cada fabricante.",
-            ReadOnly, () => new DriversView()),
+            "Procura drivers novos no Windows Update e instala, com ponto de restauração antes.",
+            "Só instala depois da sua confirmação. Usa a internet só quando você clica em Procurar.",
+            () => new DriversView(), Alters: true),
         new("perfis", "Perfis", "",
             "Troca de uma vez as animações, a transparência e o plano de energia: mais FPS ou mais visual.",
             "Muda ajustes do Windows. Mostra antes o que muda e dá para desfazer pelo Histórico.",
@@ -130,11 +131,35 @@ internal static class Jobs
     public static readonly Job Repair = new();     // DISM, sfc ou chkdsk: um por vez
     public static readonly Job AppUpgrade = new(); // a rodada de atualização de aplicativos
     public static readonly Job AppUninstall = new(); // a desinstalação de um aplicativo
-    public static readonly Job WindowsUpdate = new(); // a instalação das atualizações do Windows
+    public static readonly Job WindowsUpdate = new(); // o instalador do Windows Update: atualizações ou drivers, um por vez
 
     public static readonly Job[] All = [Repair, AppUpgrade, AppUninstall, WindowsUpdate];
 
     public const string BusyText = "Outra tarefa do TuneBox está rodando. Espere ela terminar e tente de novo.";
+
+    // Enquanto uma ação de administrador roda: a etapa é a última linha que ela escreveu no
+    // relatório (o arquivo de Repair.LogPath). Um arquivo mais antigo que o começo é de uma
+    // rodada anterior e não vale.
+    public static void ReportFromLog(Job job)
+    {
+        if (!job.Running || job.Key is null) return;
+        string last = "";
+        try
+        {
+            string path = TuneBox.Core.Repair.LogPath(job.Key);
+            if (File.Exists(path) && File.GetLastWriteTimeUtc(path) >= job.StartedUtc)
+            {
+                // FileShare.ReadWrite: a ação continua escrevendo no arquivo enquanto lemos.
+                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var reader = new StreamReader(file);
+                last = TuneBox.Core.Repair.LastLine(reader.ReadToEnd());
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        if (last.Length == 0) return; // ainda não começou a escrever
+
+        job.Report(last + " Não feche o TuneBox.", TuneBox.Core.Repair.LastPercent(last));
+    }
 
     // Construtor estático: roda uma vez, antes do primeiro uso da classe. Liga as fichas que não
     // podem rodar juntas: reparo com Windows Update (os dois mexem nos arquivos do sistema) e
