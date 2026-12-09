@@ -172,7 +172,6 @@ public sealed partial class MainWindow : Window
 
     private void OnPulse()
     {
-        Live.Update();
         Pulse.Raise();
         // O mesmo ponto percebe mudanças de bateria e de alto contraste.
         UpdateBackground();

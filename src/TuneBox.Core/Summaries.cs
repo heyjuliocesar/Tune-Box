@@ -3,9 +3,6 @@ namespace TuneBox.Core;
 // A linha de "situação" que aparece no launcher, embaixo do cartão em foco.
 public static class Summaries
 {
-    public static string Performance(MemoryStatus memory, double cpuPercent) =>
-        $"RAM {Format.Percent(memory.UsedPercent)} · CPU {Format.Percent(cpuPercent)}";
-
     // O pior estado encontrado manda no resumo: em risco, depois desgaste, depois não informado.
     public static string Disks(IReadOnlyList<PhysicalDisk> disks)
     {

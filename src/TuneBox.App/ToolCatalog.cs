@@ -17,9 +17,6 @@ internal static class ToolCatalog
 
     public static readonly IReadOnlyList<ToolInfo> All =
     [
-        new("desempenho", "Desempenho", "",
-            "Mostra quanto da memória, do processador e dos discos está em uso agora.",
-            ReadOnly, () => new PerformanceView()),
         new("processos", "Processos", "",
             "Mostra os programas abertos e quanto cada um usa de memória e de processador.",
             "Encerrar um programa fecha sem salvar. Só acontece depois da sua confirmação.",
@@ -69,10 +66,6 @@ internal static class ToolCatalog
             "Liga e desliga o que o Windows pode fazer com os dados da sua conta: anúncios, sugestões e recursos de IA.",
             "Muda ajustes da sua conta do Windows. Dá para desfazer pelo Histórico.",
             () => new PrivacyView(), Alters: true),
-        new("fps", "FPS", "",
-            "Mede os quadros por segundo de um jogo aberto: a média, os momentos mais lentos e o pior quadro.",
-            "Só mede: não muda nada no jogo nem no PC. Precisa do TuneBox aberto como administrador.",
-            () => new FpsView()),
         new("reparo", "Reparo", "",
             "Roda as ferramentas de conserto do próprio Windows (DISM, sfc e o exame do disco) e guarda o relatório.",
             "Pode demorar bastante. Só roda depois da sua confirmação.",
@@ -178,7 +171,7 @@ internal static class Jobs
 }
 
 // O "pulso" do app: um evento que dispara uma vez por segundo enquanto a janela está visível.
-// Quem precisa se atualizar (launcher, tela de Desempenho) se inscreve aqui, em vez de cada
+// Quem precisa se atualizar (Processos, Drivers, o painel de tarefas) se inscreve aqui, em vez de cada
 // um ter o próprio timer. Um "event" em C# é uma lista de funções a chamar quando algo acontece.
 internal static class Pulse
 {
@@ -212,10 +205,6 @@ internal static class ToolStatus
         Lines["desinstalar"] = ("Abra para ver os aplicativos instalados", Ui.Info);
         // Processos mudam o tempo todo: a lista só é lida com a tela aberta.
         Lines["processos"] = ("Abra para ver os programas abertos", Ui.Info);
-        Lines["fps"] = ("Abra para medir o FPS de um jogo", Ui.Info);
-
-        // A cada segundo: a situação do Desempenho (memória e processador já lidos pelo pulso).
-        Pulse.Tick += () => Set("desempenho", (Summaries.Performance(Live.Memory, Live.Cpu), Ui.Info));
     }
 
     public static (string Text, string Glyph) Of(string toolId) => Lines[toolId];
@@ -306,24 +295,5 @@ internal static class ToolStatus
                 return (Summaries.Cleanup(bytes), Ui.Info);
             }));
         }
-    }
-}
-
-// Últimas leituras rápidas do sistema, atualizadas a cada pulso e compartilhadas pelas telas.
-internal static class Live
-{
-    private static CpuTimes _lastCpu = CpuUsage.Read();
-
-    public static MemoryStatus Memory { get; private set; } = SystemMemory.Read();
-
-    // Uso do processador no último segundo. Começa em 0 porque precisa de duas leituras.
-    public static double Cpu { get; private set; }
-
-    public static void Update()
-    {
-        Memory = SystemMemory.Read();
-        CpuTimes now = CpuUsage.Read();
-        Cpu = CpuUsage.Percent(_lastCpu, now);
-        _lastCpu = now;
     }
 }

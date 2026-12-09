@@ -180,7 +180,7 @@ public sealed partial class ProfilesView : UserControl
                 // Desde a 1.5 o TuneBox não obedece mais às animações do Windows: avisa, para o
                 // usuário não estranhar o app continuar se mexendo depois do perfil.
                 + "\nO TuneBox continua animado. Para parar o movimento dele, use Movimento reduzido nas Configurações do TuneBox.",
-                ActionCatalog.Label(action.Risk) + ". O ganho depende do PC: meça o FPS do seu jogo antes e depois, na tela FPS desta área.",
+                ActionCatalog.Label(action.Risk) + ". Ganho não medido: o TuneBox não mede FPS.",
                 action.Undo, "Aplicar"))
             return;
 

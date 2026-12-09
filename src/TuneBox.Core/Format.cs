@@ -32,17 +32,4 @@ public static class Format
         t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes} min"
         : t.TotalMinutes >= 1 ? $"{t.Minutes} min {t.Seconds} s"
         : $"{Math.Max(0, t.Seconds)} s";
-
-    // Tempo ligado, mostrando só as duas maiores unidades: ninguém precisa dos segundos.
-    public static string Uptime(TimeSpan t)
-    {
-        if (t.Days > 0)
-        {
-            string dias = t.Days == 1 ? "1 dia" : $"{t.Days} dias";
-            return t.Hours > 0 ? $"{dias} e {t.Hours} h" : dias;
-        }
-        if (t.Hours > 0) return $"{t.Hours} h e {t.Minutes} min";
-        if (t.Minutes > 0) return $"{t.Minutes} min";
-        return "menos de 1 min";
-    }
 }

@@ -12,14 +12,6 @@ public class SummariesTests
     private static readonly AntivirusProduct Bom = new("Defender", Enabled: true, UpToDate: true);
 
     [Fact]
-    public void Performance_mostra_ram_e_cpu()
-    {
-        var memoria = new MemoryStatus(TotalBytes: 100, AvailableBytes: 52);
-
-        Assert.Equal("RAM 48% · CPU 7%", Summaries.Performance(memoria, 7.2));
-    }
-
-    [Fact]
     public void Disks_sem_nenhum_disco()
     {
         Assert.Equal("Nenhum disco informado pelo Windows", Summaries.Disks([]));

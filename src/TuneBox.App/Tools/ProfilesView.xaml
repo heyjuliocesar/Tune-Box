@@ -18,7 +18,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.ColumnSpan="2" Style="{StaticResource TuneBoxHintStyle}"
-                   Text="Um perfil ajusta de uma vez as animações e os efeitos visuais do Windows (os das Opções de Desempenho), a transparência, o plano de energia e o Modo de Jogo. O TuneBox ainda não mede FPS, então não promete ganho: mostra o que muda e deixa desfazer." />
+                   Text="Um perfil ajusta de uma vez as animações e os efeitos visuais do Windows (os das Opções de Desempenho), a transparência, o plano de energia e o Modo de Jogo. O TuneBox não mede FPS, então não promete ganho: mostra o que muda e deixa desfazer." />
 
         <StackPanel Grid.Row="1" Spacing="12">
             <TextBlock Text="Escolha um perfil" Style="{StaticResource SubtitleTextBlockStyle}"

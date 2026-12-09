@@ -11,7 +11,7 @@ fazer, qual é o risco e como desfazer.
 
 ## Situação
 
-Versão **1.9.0 em teste pelo autor**. O código está completo e os testes automáticos passam.
+Versão **1.10.0 em teste pelo autor**. O código está completo e os testes automáticos passam.
 Parte do que altera o sistema já rodou de verdade no PC do autor (perfis, sfc, exame do disco);
 instalar atualizações e drivers, desinstalar e limpar ainda não. Ainda não há release para baixar. O andamento fica em [docs/planejamento.md](docs/planejamento.md), seção 13.
 
@@ -22,7 +22,6 @@ agora; abrir mostra as ferramentas da área.
 
 | Área | Ferramenta | O que faz | Altera o PC? |
 |---|---|---|---|
-| Meu PC | Desempenho | Uso de memória, processador e discos, ao vivo, e a temperatura da placa de vídeo (NVIDIA) e do processador quando o Windows informa | Não |
 | Meu PC | Processos | Os programas abertos (cada um com os processos que abriu), com memória e processador; a lista se atualiza sozinha e tem o botão Encerrar nos da sua conta | Sim |
 | Meu PC | Disco | Cada disco e o que o Windows diz da saúde dele | Não |
 | Meu PC | Espaço | Quais pastas ocupam mais espaço, da maior para a menor | Não |
@@ -34,7 +33,6 @@ agora; abrir mostra as ferramentas da área.
 | Limpeza | Tarefas agendadas | Liga e desliga as tarefas que não são do Windows e que a sua conta pode alterar | Sim, com Desfazer |
 | Perfis | Perfis | Animações, os 12 efeitos visuais do Windows, transparência, plano de energia e Modo de Jogo de uma vez: quatro perfis prontos e um personalizado | Sim, com Desfazer |
 | Perfis | Privacidade | Seis interruptores da sua conta: anúncios, sugestões, busca na web e botão do Copilot | Sim, com Desfazer |
-| Perfis | FPS | Mede os quadros por segundo de um jogo aberto (média, 1% mais lentos, pior quadro e a temperatura da placa de vídeo) pelo PresentMon, da Intel, e compara com a medição anterior do mesmo jogo | Não |
 | Manutenção | Atualizações | Atualiza aplicativos pelo winget, um a um ou com "Marcar todos", e instala as atualizações do Windows (menos drivers, opcionais e prévias) | Só depois de você confirmar |
 | Manutenção | Drivers | Procura drivers novos só no Windows Update e instala, com ponto de restauração antes; também lista os instalados. Não abre site nem usa repositório de terceiros | Só depois de você confirmar |
 | Manutenção | Reparo | Roda DISM, sfc e o exame do disco e guarda o relatório | Sim |
@@ -60,8 +58,8 @@ quando se escolhe "Movimento reduzido" nas Configurações, e somem na bateria e
 - Não desliga antivírus, firewall nem outra proteção do Windows.
 - Não promete ganho de desempenho sem medir antes e depois.
 - Não "limpa o registro", não mexe em serviços em massa e não remove partes do Windows.
-- Não instala driver para ler sensores: a temperatura do processador só aparece quando o próprio
-  Windows a informa.
+- Não mede FPS nem monitora o PC ao vivo: as telas FPS, de temperaturas e Desempenho (1.8 e 1.9)
+  saíram na 1.10. O foco é limpeza, processos, melhorias do PC, drivers e reparo.
 - Não envia nenhum dado para fora do PC. Só usa a internet quando você clica em "Procurar" nas
   telas Atualizações e Drivers.
 
@@ -118,7 +116,7 @@ de consoles.
 ## English summary
 
 TuneBox is an open-source (GPL-3.0) maintenance app for Windows 11 with a console-style launcher,
-written in C# (.NET 10, WinUI 3). It shows system status (memory, CPU, disks, disk health,
+written in C# (.NET 10, WinUI 3). It shows system status (running programs, disks, disk health,
 antivirus and firewall), cleans temporary files, manages startup apps, updates apps through
 winget, lists pending Windows updates, applies performance profiles (animations, transparency,
 power plan, Game Mode) and runs the Windows repair tools (DISM, sfc, chkdsk).
@@ -127,8 +125,8 @@ Every change is previewed first (what happens, risk, how to undo) and written to
 reversible changes store the previous value before applying, and registry changes also leave a
 `.reg` backup. Since 1.5 the app asks for administrator rights at start; administrator actions
 accept only an action identifier from a fixed catalog, never commands, paths or registry keys.
-Version 1.8 measures game FPS with Intel's PresentMon; 1.9 adds GPU temperature and compares FPS
-measurements of the same game.
+Version 1.10 removes the FPS, temperature and live performance screens added in 1.8 and 1.9: the
+app focuses on cleanup, processes, PC tweaks, drivers and repair.
 
 Version 1.1 groups the tools into four areas on a new home screen, with animated wallpapers
 tinted by the focused area.

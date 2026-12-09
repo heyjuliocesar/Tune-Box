@@ -10,7 +10,6 @@ As licenças abaixo foram lidas nos próprios pacotes, em 07/12/2026.
 | .NET (runtime) | 10 | MIT | Roda o app; vai junto porque o app é "self-contained" |
 | System.Management | 11.0.0 | MIT | Ler a saúde dos discos e criar o ponto de restauração (WMI) |
 | Windows App SDK (WinUI 3) | 2.7.0 | Termos de Licença de Software da Microsoft (o arquivo `license.txt` do pacote) | A tela |
-| PresentMon (Intel), versão de console | 2.6.1 | MIT (`tools/PresentMon/LICENSE.txt`) | Contar os quadros na tela FPS (1.8). Baixado do GitHub da Intel com autorização do autor; origem, SHA-256 e assinatura em `tools/PresentMon/LEIA.md` |
 
 ## Usados só para desenvolver e testar
 
