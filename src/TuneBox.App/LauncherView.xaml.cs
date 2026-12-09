@@ -3,6 +3,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using TuneBox.Core;
 
 namespace TuneBox.App;
@@ -17,6 +18,7 @@ public sealed partial class LauncherView : UserControl
     private readonly Dictionary<string, Button> _tiles = new(); // a chave é o Id da área
     private readonly DispatcherQueueTimer _infoTimer;           // conta os 1,2 s até a explicação
     private Area? _selected;                                    // "?" = pode ser null (nenhuma ainda)
+    private readonly HoverGate _gate = new();                   // o ponteiro se mexeu de verdade?
 
     // Avisam a janela principal: o usuário pediu para abrir uma área / o foco mudou de área.
     internal event Action<Area>? AreaRequested;
@@ -40,6 +42,11 @@ public sealed partial class LauncherView : UserControl
         _infoTimer.Tick += (_, _) => ShowInfo(true);
 
         ShowInfo(false);
+
+        // A tela inteira acompanha o ponteiro, para o primeiro movimento sobre um ícone já
+        // contar. "true" no fim = recebe o evento mesmo que um botão já o tenha tratado.
+        AddHandler(PointerMovedEvent, new PointerEventHandler((_, e) => Track(e)), true);
+        PointerExited += (_, _) => _gate.Forget(); // saiu da tela: a volta começa do zero
 
         Loaded += (_, _) =>
         {
@@ -69,11 +76,24 @@ public sealed partial class LauncherView : UserControl
         };
         AutomationProperties.SetName(tile, area.Name); // o nome lido pelo leitor de tela
 
-        // Só o foco do teclado (ou um clique) escolhe a área. Passar o mouse NÃO muda o foco
-        // (defeito 2 do QA da 1.0): o mouse só clareia o ícone, pelo molde do botão.
+        // Quem escolhe a área é o foco: das setas, de um clique ou, desde a 1.6, do mouse que se
+        // MEXE sobre o ícone. Mouse parado não conta (defeito 2 do QA da 1.0): HoverGate decide.
+        // Este evento chega antes do da tela (ele "sobe" do ícone para a tela).
+        tile.AddHandler(PointerMovedEvent, new PointerEventHandler((_, e) =>
+        {
+            // FocusState.Pointer: foco dado pelo mouse, sem o contorno que o teclado mostra.
+            if (Track(e) && tile.FocusState == FocusState.Unfocused) tile.Focus(FocusState.Pointer);
+        }), true);
         tile.GotFocus += (_, _) => Select(area);
         tile.Click += (_, _) => AreaRequested?.Invoke(area);
         return tile;
+    }
+
+    // Passa a posição do ponteiro (medida na tela do launcher) para o HoverGate. True = mexeu.
+    private bool Track(PointerRoutedEventArgs e)
+    {
+        Windows.Foundation.Point point = e.GetCurrentPoint(this).Position;
+        return _gate.Moved(point.X, point.Y);
     }
 
     private void Select(Area area)

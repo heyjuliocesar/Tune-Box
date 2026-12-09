@@ -27,14 +27,36 @@ public static class Win32
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
 
-    // Leva o ponteiro do mouse a um ponto da tela e o balanca 1 pixel, como uma mao faria:
-    // so mudar a posicao nem sempre faz a janela perceber que o mouse chegou.
+    // Leva o ponteiro do mouse a um ponto da tela e o balanca 1 pixel, como uma mao faria, com
+    // movimentos de verdade que a janela percebe. (Ate a 1.5 era SetCursorPos mais +1 e -1
+    // seguidos: o Windows juntava os dois em "nenhum movimento" e o app nunca via o ponteiro.)
     public static void MovePointer(int x, int y)
     {
         SetCursorPos(x, y);
-        mouse_event(1, 1, 0, 0, UIntPtr.Zero);  // 1 = MOUSEEVENTF_MOVE
-        mouse_event(1, -1, 0, 0, UIntPtr.Zero);
+        MoveTo(x + 1, y); System.Threading.Thread.Sleep(40);
+        MoveTo(x, y);
     }
+
+    // Desliza o ponteiro ate um ponto em 20 passos, como uma mao arrastando o mouse.
+    public static void GlidePointer(int x, int y)
+    {
+        POINT from; GetCursorPos(out from);
+        for (int i = 1; i <= 20; i++)
+        {
+            MoveTo(from.X + (x - from.X) * i / 20, from.Y + (y - from.Y) * i / 20);
+            System.Threading.Thread.Sleep(25);
+        }
+    }
+
+    // Um movimento de verdade ate um ponto exato. ABSOLUTE usa a escala 0..65535 da tela
+    // principal, e assim a "aceleracao do ponteiro" do Windows nao muda o destino.
+    static void MoveTo(int x, int y)
+    {
+        const uint Move = 0x0001, Absolute = 0x8000;
+        int w = GetSystemMetrics(0), h = GetSystemMetrics(1); // largura e altura da tela principal
+        mouse_event(Move | Absolute, (x * 65535 + w / 2) / (w - 1), (y * 65535 + h / 2) / (h - 1), 0, UIntPtr.Zero);
+    }
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
 
     public const int SW_MINIMIZE = 6, SW_RESTORE = 9;
 
