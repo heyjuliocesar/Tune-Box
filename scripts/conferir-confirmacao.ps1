@@ -4,7 +4,7 @@
 # Uso: powershell -ExecutionPolicy Bypass -File scripts\conferir-confirmacao.ps1 -Pasta C:\algum\lugar [-Tela perfis]
 param(
     [Parameter(Mandatory)][string]$Pasta,
-    [ValidateSet('inicializacao', 'perfis', 'personalizado', 'reparo', 'processos', 'desinstalar', 'tarefas', 'privacidade', 'pre-instalados', 'aparencia')][string]$Tela = 'inicializacao'
+    [ValidateSet('inicializacao', 'perfis', 'personalizado', 'reparo', 'processos', 'desinstalar', 'tarefas', 'privacidade', 'pre-instalados', 'aparencia', 'dns', 'reparos-rede', 'hosts')][string]$Tela = 'inicializacao'
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\win32.ps1"
@@ -20,6 +20,7 @@ $prefsAntes = if (Test-Path $prefs) { Get-Content $prefs -Raw } else { $null }
 # O caminho ate cada tela: quantas setas para a direita ate a area e, na lista da area, quantas
 # para baixo ate a ferramenta. -1 = a area nao tem lista (Perfis abre direto).
 $caminho = @{ inicializacao = @(1, 1); perfis = @(2, 0); personalizado = @(2, 0); reparo = @(4, 2); aparencia = @(3, -1)
+    dns = @(5, 0); 'reparos-rede' = @(5, 1); hosts = @(5, 2)
     processos = @(0, 1); desinstalar = @(1, 2); 'pre-instalados' = @(1, 3); tarefas = @(1, 4); privacidade = @(2, 1) }
 
 # Tudo o que estas telas poderiam mudar, como texto, para comparar antes e depois.
@@ -58,6 +59,11 @@ function Estado {
         @('HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization', 'DODownloadMode'))
     $linhas += foreach ($v in $ajustes) { "$($v[0])|$($v[1])|" + (Get-ItemProperty $v[0] -Name $v[1] -ErrorAction SilentlyContinue).($v[1]) }
     $linhas += "menu-classico|$(Test-Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}')"
+    # 2.0, Rede e reparos: o DNS de cada placa, o arquivo hosts e a pasta de downloads do Update.
+    $linhas += foreach ($k in Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces', 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces') {
+        "dns|$($k.PSChildName)|" + $k.GetValue('NameServer') }
+    $linhas += 'hosts|' + (Get-FileHash "$env:SystemRoot\System32\drivers\etc\hosts").Hash
+    $linhas += 'update|' + (Test-Path "$env:SystemRoot\SoftwareDistribution\Download") + '|' + (Test-Path "$env:SystemRoot\SoftwareDistribution\Download.bak")
     # Os pacotes de aplicativos da conta (o que a tela Apps pre-instalados poderia remover).
     $linhas += 'pacotes|' + ((Get-AppxPackage | ForEach-Object { $_.PackageFullName } | Sort-Object) -join ',')
     $linhas += & "$env:SystemRoot\System32\powercfg.exe" /getactivescheme     # o plano de energia ativo
@@ -154,6 +160,22 @@ try {
         if (-not $alvo) { throw 'Nao achei o interruptor dos segundos no relogio.' }
         "interruptor: $($alvo[0].Current.Name)"
         $alvo[1].Toggle()
+    }
+    elseif ($Tela -in 'dns', 'reparos-rede') {
+        $nome = if ($Tela -eq 'dns') { 'Usar Cloudflare' } else { 'Redefinir o Windows Update' }
+        $botao = @(Controles $Invoke { param($e) $e.Current.Name -eq $nome })[0]
+        if (-not $botao) { throw "Nao achei o botao $nome." }
+        "botao: $($botao[0].Current.Name)"
+        $botao[1].Invoke()
+    }
+    elseif ($Tela -eq 'hosts') {
+        # Acrescenta um comentario so na caixa de texto (o arquivo nao e tocado) para o Gravar ter o que gravar.
+        $caixa = @(Controles ([System.Windows.Automation.ValuePattern]::Pattern) { param($e) $e.Current.Name -eq 'Conteúdo do arquivo hosts' -or $e.Current.Name -like 'Conte*do do arquivo hosts' })[0]
+        if (-not $caixa) { throw 'Nao achei a caixa do hosts.' }
+        $caixa[1].SetValue($caixa[1].Current.Value + "`r# teste do conferir-confirmacao")
+        $botao = @(Controles $Invoke { param($e) $e.Current.Name -eq 'Gravar o arquivo hosts' })[0]
+        "botao: $($botao[0].Current.Name)"
+        $botao[1].Invoke()
     }
     elseif ($Tela -eq 'pre-instalados') {
         $botao = @(Controles $Invoke { param($e) $e.Current.Name -like 'Remover: *' })[0]

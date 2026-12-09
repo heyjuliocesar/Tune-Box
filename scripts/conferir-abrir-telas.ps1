@@ -18,7 +18,8 @@ $areas = @(
     @{ nome = 'Limpeza'; telas = @('Limpeza', "Inicializa${c}${a}o", 'Desinstalar', "Apps pr$([char]0xE9)-instalados", 'Tarefas agendadas') },
     @{ nome = 'Perfis'; telas = @('Perfis', 'Privacidade') },
     @{ nome = "Apar$([char]0xEA)ncia e uso"; telas = @("Apar$([char]0xEA)ncia e uso"); direta = $true },   # abre direto na tela
-    @{ nome = "Manuten${c}${a}o"; telas = @("Atualiza${c}${o}es", 'Drivers', 'Reparo') }
+    @{ nome = "Manuten${c}${a}o"; telas = @("Atualiza${c}${o}es", 'Drivers', 'Reparo') },
+    @{ nome = 'Rede e reparos'; telas = @('DNS', 'Reparos', 'Arquivo hosts', 'Atalhos do Windows') }
 )
 $script:p = $null; $script:h = 0
 function Abrir {

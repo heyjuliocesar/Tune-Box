@@ -169,20 +169,29 @@ public sealed partial class CleanupView : UserControl
     {
         try
         {
-            if (item.Action.RequiresAdmin)
+            // 2.0: o cache do Update usa a mesma trava do Windows Update (instalar, redefinir) e do
+            // Reparo: nunca roda junto com eles.
+            Job? update = item.Action.Id == Cleanup.UpdateCache ? Jobs.WindowsUpdate : null;
+            if (update is not null && !update.TryBegin(Cleanup.UpdateCache, "Limpando o cache do Windows Update...", DateTime.UtcNow))
+                return ("não foi possível limpar agora (o Windows Update ou um reparo está rodando; tente quando terminar)", default);
+            try
             {
-                AdminResult admin = await App.RunAdminAsync(item.Action.Id);
-                if (admin.Code != AdminCode.Done)
-                    return ("não foi possível limpar (" + (admin.Error ?? "motivo desconhecido") + ")", default);
-                // A ação devolve só um código; o resultado ela grava no histórico da máquina.
-                HistoryEntry? done = History.Read(History.MachinePath).FirstOrDefault(h => h.ActionId == item.Action.Id);
-                return (done?.Detail ?? "concluído.", default);
-            }
+                if (item.Action.RequiresAdmin)
+                {
+                    AdminResult admin = await App.RunAdminAsync(item.Action.Id);
+                    if (admin.Code != AdminCode.Done)
+                        return ("não foi possível limpar (" + (admin.Error ?? "motivo desconhecido") + ")", default);
+                    // A ação devolve só um código; o resultado ela grava no histórico da máquina.
+                    HistoryEntry? done = History.Read(History.MachinePath).FirstOrDefault(h => h.ActionId == item.Action.Id);
+                    return (done?.Detail ?? "concluído.", default);
+                }
 
-            SweepResult result = await Task.Run(() => item.Target is null
-                ? RecycleBin.Empty(History.UserPath)
-                : Cleanup.Run(item.Target, History.UserPath, DateTime.UtcNow, ct));
-            return (Cleanup.Describe(result), result);
+                SweepResult result = await Task.Run(() => item.Target is null
+                    ? RecycleBin.Empty(History.UserPath)
+                    : Cleanup.Run(item.Target, History.UserPath, DateTime.UtcNow, ct));
+                return (Cleanup.Describe(result), result);
+            }
+            finally { update?.End("Cache do Windows Update limpo."); }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {

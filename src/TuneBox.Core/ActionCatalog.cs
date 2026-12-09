@@ -186,7 +186,7 @@ public static class ActionCatalog
             Risk.Safe, Evidence.Plausible, RequiresAdmin: true, Reversible: false,
             "Não há o que desfazer: o exame só conserta erros da organização do disco, e não mexe nos seus arquivos.",
             () => Repair.RunElevated(Repair.Chkdsk)),
-    }.Concat(Tweaks.CatalogActions()).ToDictionary(a => a.Id, StringComparer.Ordinal);
+    }.Concat(Tweaks.CatalogActions()).Concat(Network.CatalogActions()).ToDictionary(a => a.Id, StringComparer.Ordinal);
 
     public static IReadOnlyCollection<CatalogAction> All => Actions.Values;
 

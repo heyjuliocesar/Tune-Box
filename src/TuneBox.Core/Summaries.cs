@@ -100,6 +100,16 @@ public static class Summaries
     }
 
     // Quantos dos ajustes de privacidade estão ligados.
+    // 2.0: o DNS da primeira placa conectada: automático, um dos serviços da lista ou um fixo qualquer.
+    public static string Dns(IReadOnlyList<DnsSetting> adapters)
+    {
+        if (adapters.Count == 0) return "Nenhuma placa de rede conectada";
+        string[] servers = Network.SplitServers(adapters[0].V4);
+        if (servers.Length == 0) return "DNS automático (o da sua rede)";
+        DnsProvider? known = Network.Providers.FirstOrDefault(p => p.V4[0] == servers[0]);
+        return known is not null ? "DNS: " + known.Name : "DNS fixo: " + string.Join(", ", servers);
+    }
+
     // 2.0: quantos ajustes da tela Aparência e uso estão ligados.
     public static string Appearance(int on) => on switch
     {

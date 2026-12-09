@@ -37,5 +37,9 @@ public static class Areas
             "Atualiza aplicativos, mostra os drivers e roda os consertos do próprio Windows.",
             "Só roda depois da sua confirmação.",
             ["atualizacoes", "drivers", "reparo"]),
+        new("rede", "Rede e reparos", "", 330,
+            "Troca o DNS, conserta a rede, o Windows Update e o winget, edita o arquivo hosts e abre as telas do Windows mais usadas.",
+            "Cada conserto mostra antes o que muda e pede sua confirmação. Os atalhos só abrem telas do Windows.",
+            ["dns", "reparos-rede", "hosts", "atalhos"]),
     ];
 }

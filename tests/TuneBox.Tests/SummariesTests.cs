@@ -130,4 +130,14 @@ public class SummariesTests
     {
         Assert.Equal(esperado, Summaries.Appearance(ligados));
     }
+
+    [Fact]
+    public void Dns_diz_qual_servico_cada_placa_usa()
+    {
+        DnsSetting Placa(string v4) => new("{A}", "Ethernet", 1, 1, v4, "");
+        Assert.Equal("DNS automático (o da sua rede)", Summaries.Dns([Placa("")]));
+        Assert.Equal("DNS: Cloudflare", Summaries.Dns([Placa("1.1.1.1,1.0.0.1")]));
+        Assert.Equal("DNS fixo: 192.168.0.10", Summaries.Dns([Placa("192.168.0.10")]));
+        Assert.Equal("Nenhuma placa de rede conectada", Summaries.Dns([]));
+    }
 }

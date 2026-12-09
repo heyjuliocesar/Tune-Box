@@ -70,6 +70,21 @@ internal static class ToolCatalog
             "Barra de tarefas à esquerda, menu do botão direito completo, segundos no relógio, mouse sem aceleração e outros ajustes do jeito de usar.",
             "Muda ajustes do Windows. Só aparência e costume; dá para desfazer pelo Histórico.",
             () => new AppearanceView(), Alters: true),
+        new("dns", "DNS", "",
+            "Mostra e troca o DNS, o serviço que diz ao PC onde fica cada site: Cloudflare, Google, Quad9, AdGuard ou o automático.",
+            "Muda o DNS das placas de rede. Guarda o anterior e dá para desfazer pelo Histórico. Pede administrador.",
+            () => new DnsView(), Alters: true),
+        new("reparos-rede", "Reparos", "",
+            "Conserta a rede, o Windows Update e o winget quando eles param de funcionar.",
+            "Volta configurações do Windows ao padrão; reparar a rede pede reinício. Não tem desfazer. Pede administrador.",
+            () => new NetRepairView(), Alters: true),
+        new("hosts", "Arquivo hosts", "",
+            "Mostra e edita o arquivo hosts, a lista de endereços que o Windows consulta antes do DNS.",
+            "Uma linha errada pode bloquear um site. Guarda uma cópia antes e dá para desfazer pelo Histórico. Pede administrador.",
+            () => new HostsView(), Alters: true),
+        new("atalhos", "Atalhos do Windows", "",
+            "Abre as telas do Windows mais usadas: aplicativos, segurança, Windows Update, som, rede, impressoras e outras.",
+            ReadOnly, () => new ShortcutsView()),
         new("reparo", "Reparo", "",
             "Roda as ferramentas de conserto do próprio Windows (DISM, sfc e o exame do disco) e guarda o relatório.",
             "Pode demorar bastante. Só roda depois da sua confirmação.",
@@ -209,6 +224,9 @@ internal static class ToolStatus
         Lines["desinstalar"] = ("Abra para ver os aplicativos instalados", Ui.Info);
         // Processos mudam o tempo todo: a lista só é lida com a tela aberta.
         Lines["processos"] = ("Abra para ver os programas abertos", Ui.Info);
+        Lines["reparos-rede"] = ("Use quando a rede, o Windows Update ou o winget pararem", Ui.Info);
+        Lines["hosts"] = ("Abra para ver o arquivo hosts", Ui.Info);
+        Lines["atalhos"] = ("Telas do Windows a um clique", Ui.Info);
     }
 
     public static (string Text, string Glyph) Of(string toolId) => Lines[toolId];
@@ -291,6 +309,8 @@ internal static class ToolStatus
                 return ("Não foi possível ler os ajustes de privacidade", Ui.Unknown);
             }
         }));
+
+        Set("dns", await Task.Run(() => (Summaries.Dns(Network.ReadAdapters()), Ui.Info)));
 
         Set("aparencia", await Task.Run(() =>
         {

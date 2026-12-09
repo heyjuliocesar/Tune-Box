@@ -65,7 +65,8 @@ $areas = @(
     @{ nome = 'Limpeza'; foto = 'limpeza'; telas = @(@('Limpeza', 'limpeza', 8000), @("Inicializa${cedilha}${aTil}o", 'inicializacao', 2000), @('Desinstalar', 'desinstalar', 12000), @("Apps pr$([char]0xE9)-instalados", 'pre-instalados', 4000), @('Tarefas agendadas', 'tarefas', 3500)) },
     @{ nome = 'Perfis'; foto = 'perfis'; telas = @(@('Perfis', 'perfis', 2300), @('Privacidade', 'privacidade', 1500)) },
     @{ nome = "Apar$([char]0xEA)ncia e uso"; foto = 'aparencia'; telas = @() },   # area de uma tela so: abre direto nela
-    @{ nome = "Manuten${cedilha}${aTil}o"; foto = 'manutencao'; telas = @(@("Atualiza${cedilha}${oTil}es", 'atualizacoes', 1500), @('Drivers', 'drivers', 7000), @('Reparo', 'reparo', 1500)) }
+    @{ nome = "Manuten${cedilha}${aTil}o"; foto = 'manutencao'; telas = @(@("Atualiza${cedilha}${oTil}es", 'atualizacoes', 1500), @('Drivers', 'drivers', 7000), @('Reparo', 'reparo', 1500)) },
+    @{ nome = 'Rede e reparos'; foto = 'rede'; telas = @(@('DNS', 'dns', 2000), @('Reparos', 'reparos-rede', 1500), @('Arquivo hosts', 'hosts', 1500), @('Atalhos do Windows', 'atalhos', 1500)) }
 )
 
 try {

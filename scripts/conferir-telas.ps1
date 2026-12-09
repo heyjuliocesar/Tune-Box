@@ -33,7 +33,8 @@ $areas = @(
     @{ nome = 'limpeza'; telas = @(@('limpeza', 8000), @('inicializacao', 2000), @('desinstalar', 12000), @('pre-instalados', 4000), @('tarefas', 3500)) },
     @{ nome = 'perfis'; telas = @(@('perfis', 2000), @('privacidade', 1500)) },
     @{ nome = 'aparencia'; telas = @(,@('aparencia', 2000)) },
-    @{ nome = 'manutencao'; telas = @(@('atualizacoes', 1500), @('drivers', 7000), @('reparo', 1500)) }
+    @{ nome = 'manutencao'; telas = @(@('atualizacoes', 1500), @('drivers', 7000), @('reparo', 1500)) },
+    @{ nome = 'rede'; telas = @(@('dns', 2000), @('reparos-rede', 1500), @('hosts', 1500), @('atalhos', 1500)) }
 )
 
 try {
