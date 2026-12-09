@@ -16,7 +16,7 @@
         <TextBlock Text="De todos os usuários do PC" Style="{StaticResource SubtitleTextBlockStyle}"
                    AutomationProperties.HeadingLevel="Level2" Margin="0,10,0,0" />
         <TextBlock Style="{StaticResource TuneBoxHintStyle}"
-                   Text="Estes só mudam com permissão de administrador. O TuneBox mostra; para ligar ou desligar, use as Configurações do Windows." />
+                   Text="Estes valem para todas as contas do PC, e o TuneBox não mexe neles. Para ligar ou desligar, use as Configurações do Windows." />
         <StackPanel x:Name="MachineList" Spacing="14" />
         <Button Content="Abrir Inicialização nas Configurações do Windows" Click="OpenSettings_Click" />
     </StackPanel>

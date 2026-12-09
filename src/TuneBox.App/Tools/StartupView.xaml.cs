@@ -12,10 +12,15 @@ public sealed partial class StartupView : UserControl
     // true enquanto a própria tela mexe nos interruptores (ao carregar ou ao voltar atrás),
     // para o evento "Toggled" não achar que foi o usuário.
     private bool _settingUp;
+    private readonly AutoSuggestBox _search;
 
     public StartupView()
     {
         InitializeComponent();
+        // A caixa de busca entra logo acima do texto de situação.
+        _search = Ui.SearchBox("Procurar programa", ApplySearch);
+        var page = (StackPanel)State.Parent;
+        page.Children.Insert(page.Children.IndexOf(State), _search);
         Loaded += (_, _) => Load();
     }
 
@@ -38,11 +43,18 @@ public sealed partial class StartupView : UserControl
         foreach (StartupEntry entry in entries)
             (entry.CanChange ? UserList : MachineList).Children.Add(CreateRow(entry));
         _settingUp = false;
+        ApplySearch(_search.Text);
 
         if (UserList.Children.Count == 0)
             UserList.Children.Add(Hint("Nenhum programa seu abre junto com o Windows."));
         if (MachineList.Children.Count == 0)
             MachineList.Children.Add(Hint("Nenhum."));
+    }
+
+    private void ApplySearch(string query)
+    {
+        Ui.Filter(UserList, query);
+        Ui.Filter(MachineList, query);
     }
 
     private static TextBlock Hint(string text) =>
@@ -91,7 +103,7 @@ public sealed partial class StartupView : UserControl
         Grid.SetColumn(toggle, 1);
         row.Children.Add(texts);
         row.Children.Add(toggle);
-        return row;
+        return Ui.Searchable(row, name + " " + entry.Command);
     }
 
     private async void OnToggled(ToggleSwitch toggle, StartupEntry entry, string name)

@@ -93,6 +93,50 @@ internal static class Ui
         return row;
     }
 
+    // ---------- Busca nas listas longas (1.5) ----------
+
+    // O texto pelo qual cada linha é achada. Fica numa tabela à parte (e não na propriedade Tag)
+    // porque várias linhas já usam Tag para outra coisa. ConditionalWeakTable = dicionário que
+    // não impede o coletor de lixo de destruir a linha quando ela sai da tela.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, string> SearchTexts = new();
+
+    // Marca a linha com o texto da busca e a devolve (para usar direto no Children.Add).
+    public static T Searchable<T>(T row, string text) where T : FrameworkElement
+    {
+        SearchTexts.AddOrUpdate(row, text);
+        return row;
+    }
+
+    // Esconde as linhas da lista que não combinam com a busca. Linha sem texto de busca (um
+    // título, um aviso) continua aparecendo. Devolve quantas linhas com texto ficaram à vista.
+    public static int Filter(Panel list, string query)
+    {
+        int shown = 0;
+        foreach (FrameworkElement row in list.Children.OfType<FrameworkElement>())
+        {
+            if (!SearchTexts.TryGetValue(row, out string? text)) continue;
+            bool match = TuneBox.Core.Search.Matches(text, query);
+            row.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
+            if (match) shown++;
+        }
+        return shown;
+    }
+
+    // A caixa de busca. "changed" é chamada a cada letra digitada, com o texto atual.
+    public static AutoSuggestBox SearchBox(string placeholder, Action<string> changed)
+    {
+        var box = new AutoSuggestBox
+        {
+            PlaceholderText = placeholder,
+            QueryIcon = new SymbolIcon(Symbol.Find), // a lupa
+            Width = 320,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, placeholder);
+        box.TextChanged += (_, _) => changed(box.Text);
+        return box;
+    }
+
     // Uma linha de lista: título em destaque e explicação à esquerda; à direita, o controle que
     // age sobre ela (um botão, um interruptor) ou nada.
     // "wrap" = a explicação quebra em várias linhas em vez de terminar em "...".

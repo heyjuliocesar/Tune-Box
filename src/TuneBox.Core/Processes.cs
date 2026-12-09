@@ -40,6 +40,14 @@ public static class Processes
         "ShellHost", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "TextInputHost",
     };
 
+    // As peças protegidas que "adotam" os processos que abrem: os filhos delas são parte delas
+    // (o msedgewebview2 da busca do Windows, o DISM que o TuneBox roda). As outras protegidas
+    // (explorer, sihost...) são lançadores: o que elas abrem é um programa do usuário.
+    private static readonly HashSet<string> Adopters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "TuneBox.App", "SearchHost", "StartMenuExperienceHost", "ShellExperienceHost", "ShellHost", "TextInputHost",
+    };
+
     // Junta os processos por programa, do que usa mais memória para o que usa menos.
     // Até a 1.4 juntava pelo nome, e o Encerrar de "msedgewebview2" fechava a peça de vários
     // programas diferentes de uma vez.
@@ -66,8 +74,8 @@ public static class Processes
     // Sobe de pai em pai até o processo que "é o programa". Para de subir quando:
     //   - o processo é protegido (peça do Windows: conta sozinha);
     //   - o pai não existe mais ou é de outra sessão;
-    //   - o pai é o explorer, que abre quase tudo o que o usuário usa (o filho é um programa próprio).
-    //     Filho de outra peça do Windows (a busca, por exemplo) fica com ela, sem Encerrar;
+    //   - o pai é uma peça protegida que só lança programas (explorer, sihost): o filho é um
+    //     programa próprio. Filho de uma peça que adota (a busca, por exemplo) fica com ela;
     //   - o pai abriu DEPOIS do filho (o Windows reaproveitou o número de um pai que já fechou).
     private static ProcessLine Root(ProcessLine process, Dictionary<int, ProcessLine> byId)
     {
@@ -77,7 +85,7 @@ public static class Processes
             if (Protected.Contains(process.Name)) break;
             if (!byId.TryGetValue(process.ParentId, out ProcessLine? parent)) break;
             if (parent.Id == process.Id || parent.SessionId != process.SessionId) break;
-            if (parent.Name.Equals("explorer", StringComparison.OrdinalIgnoreCase)) break;
+            if (Protected.Contains(parent.Name) && !Adopters.Contains(parent.Name)) break;
             if (parent.Started > process.Started) break; // com um dos dois null a comparação dá false
             process = parent;
         }

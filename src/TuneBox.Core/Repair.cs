@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Management;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace TuneBox.Core;
 
@@ -92,6 +93,15 @@ public static class Repair
     // progresso na mesma linha usando "\r".
     public static string LastLine(string text) =>
         text.Split('\r', '\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0) ?? "";
+
+    // A última porcentagem que a ferramenta escreveu (o DISM e o sfc escrevem "42%" ou "20.5%").
+    // Null se não escreveu nenhuma ou se o número passa de 100: o TuneBox não inventa porcentagem.
+    public static int? LastPercent(string text)
+    {
+        // (\d+) pega a parte inteira; (?:[.,]\d+)? aceita casas decimais, que são ignoradas.
+        Match last = Regex.Matches(text, @"(\d+)(?:[.,]\d+)?%").LastOrDefault(Match.Empty);
+        return last.Success && int.TryParse(last.Groups[1].Value, out int percent) && percent <= 100 ? percent : null;
+    }
 
     // As linhas do relatório para mostrar na tela, sem a repetição do progresso. As ferramentas
     // escrevem a porcentagem dezenas de vezes (o sfc, uma linha por ponto; o DISM, redesenhando

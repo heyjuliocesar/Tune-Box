@@ -18,8 +18,17 @@ public sealed class Job
 
     public DateTime StartedUtc { get; private set; }
 
-    // O texto a mostrar: o andamento enquanto roda e, depois, o resultado.
+    public DateTime EndedUtc { get; private set; }
+
+    // O texto a mostrar: a etapa enquanto roda e, depois, o resultado.
     public string State { get; private set; } = "";
+
+    // Quanto já foi feito, de 0 a 100. Null = não se sabe: a tela mostra uma barra sem número.
+    // Só recebe valor quando quem executa informa um número de verdade.
+    public int? Percent { get; private set; }
+
+    // Como terminou: true = bem, false = com erro. Null = rodando ou nunca rodou.
+    public bool? Ok { get; private set; }
 
     // O usuário pediu para parar. Quem executa a tarefa lê isto entre uma etapa e outra.
     public bool StopRequested { get; private set; }
@@ -44,16 +53,27 @@ public sealed class Job
         Key = key;
         StartedUtc = nowUtc;
         State = state;
+        Percent = null;
+        Ok = null;             // o resultado da tarefa anterior não vale para esta
         StopRequested = false; // um pedido de parar antigo não vale para a tarefa nova
         Changed?.Invoke();     // "?." = só chama se houver alguém inscrito
         return true;
     }
 
-    public void Report(string state)
+    // Informa a etapa e, se houver, a porcentagem real. Sem porcentagem, a anterior é esquecida.
+    public void Report(string state, int? percent = null)
     {
         State = state;
+        Percent = percent;
         Changed?.Invoke();
     }
+
+    // A linha de cima do painel de progresso: há quanto tempo roda, ou como e em quanto tempo terminou.
+    public string Headline(DateTime nowUtc) =>
+        Running ? "Rodando há " + Format.Elapsed(nowUtc - StartedUtc)
+        : Ok == true ? "Terminou bem, em " + Format.Elapsed(EndedUtc - StartedUtc)
+        : Ok == false ? "Terminou com erro, depois de " + Format.Elapsed(EndedUtc - StartedUtc)
+        : "";
 
     public void RequestStop()
     {
@@ -63,9 +83,13 @@ public sealed class Job
     }
 
     // Termina e guarda o resultado. Key continua dizendo de qual tarefa ele é.
-    public void End(string state)
+    // "nowUtc" só é passado pelos testes; no app vale a hora de agora.
+    public void End(string state, bool ok = true, DateTime? nowUtc = null)
     {
         Running = false;
+        Ok = ok;
+        Percent = null;
+        EndedUtc = nowUtc ?? DateTime.UtcNow;
         State = state;
         Changed?.Invoke();
     }

@@ -33,6 +33,7 @@ internal sealed class PreinstalledView : UserControl
         });
         page.Children.Add(_busy);
         page.Children.Add(_state);
+        page.Children.Add(new JobPanel(_job));
         page.Children.Add(_list);
         Content = page;
 
@@ -94,11 +95,12 @@ internal sealed class PreinstalledView : UserControl
             return;
 
         string result;
+        bool ok = false;
         try
         {
             DeploymentResult outcome = await new PackageManager().RemovePackageAsync(app.FullName);
             // ErrorText vazio = deu certo.
-            bool ok = string.IsNullOrEmpty(outcome.ErrorText);
+            ok = string.IsNullOrEmpty(outcome.ErrorText);
             result = ok ? "Removido." : "O Windows não removeu: " + outcome.ErrorText;
             // Sem volta, então não há valor anterior a guardar: o histórico registra o que aconteceu.
             History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.RemovePreinstalled,
@@ -109,14 +111,13 @@ internal sealed class PreinstalledView : UserControl
             result = "não foi possível (" + e.Message + ")";
         }
         // Roda mesmo que o usuário tenha saído da tela: o resultado fica guardado na ficha.
-        _job.End($"{app.Title}: {result}");
-        if (IsLoaded) Load(_job.State); // a lista mudou; o resultado da remoção fica no lugar da contagem
+        _job.End($"{app.Title}: {result}", ok);
+        if (IsLoaded) Load(); // a lista mudou; o resultado fica no painel de progresso
     }
 
     // Enquanto uma remoção roda (desta tela ou da tela Desinstalar), os botões ficam desligados.
     private void Render()
     {
-        if (_job.Running) _state.Text = _job.State;
         _busy.IsActive = _job.Running;
         foreach (Button button in _list.Children.OfType<Grid>().SelectMany(row => row.Children.OfType<Button>()))
             button.IsEnabled = !_job.Running;

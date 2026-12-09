@@ -10,10 +10,25 @@ namespace TuneBox.App.Tools;
 // botão Encerrar nos que são do usuário. Não tem XAML: é montada aqui mesmo.
 internal sealed class ProcessesView : UserControl
 {
-    private readonly Button _refresh = new() { Content = "Atualizar a lista" };
-    private readonly ProgressRing _busy = new() { IsActive = false, Width = 20, Height = 20 };
+    private const int RefreshSeconds = 5; // de quanto em quanto tempo a lista se atualiza sozinha
+
+    private readonly AutoSuggestBox _search;
     private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _list = new() { Spacing = 12 };
+
+    // As linhas já desenhadas, pelo nome do programa. A cada atualização a linha é reaproveitada
+    // e só os textos mudam: é isso que mantém a rolagem no lugar (recriar tudo voltava ao topo).
+    private readonly Dictionary<string, Row> _rows = new(StringComparer.OrdinalIgnoreCase);
+    private sealed class Row
+    {
+        public required Grid Element;
+        public required TextBlock Title, Detail;
+        public required ProcessGroup Group; // a leitura mais recente: é ela que o Encerrar usa
+    }
+
+    private bool _reading;      // já há uma leitura em andamento
+    private int _ticks;         // segundos desde a última leitura
+    private string? _message;   // o resultado do último Encerrar, mostrado no lugar da contagem
 
     // A leitura anterior: o tempo de processador de cada grupo e o instante em que foi lido.
     // O uso do processador só existe entre duas leituras (ver Processes.CpuPercent).
@@ -22,35 +37,43 @@ internal sealed class ProcessesView : UserControl
 
     public ProcessesView()
     {
-        AutomationProperties.SetLiveSetting(_state, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        _refresh.Click += (_, _) => Refresh();
-
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        bar.Children.Add(_refresh);
-        bar.Children.Add(_busy);
+        _search = Ui.SearchBox("Procurar programa", _ => ShowCount());
 
         var page = new StackPanel { Spacing = 14 };
         page.Children.Add(new TextBlock
         {
             Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
             Text = "Os programas abertos agora, do que usa mais memória para o que usa menos. O processador é a " +
-                   "média desde a leitura anterior. Só têm o botão Encerrar os programas da sua conta: os do " +
-                   "Windows e os que rodam como administrador aparecem sem ele (para esses, use o Gerenciador de Tarefas).",
+                   "média desde a leitura anterior. A lista se atualiza sozinha a cada 5 segundos. Um programa " +
+                   "conta com todos os processos que ele abriu. As peças do Windows e os programas de outras " +
+                   "contas aparecem sem o botão Encerrar (para esses, use o Gerenciador de Tarefas).",
         });
-        page.Children.Add(bar);
+        page.Children.Add(_search);
         page.Children.Add(_state);
         page.Children.Add(_list);
         Content = page;
 
-        Loaded += (_, _) => Refresh();
+        Loaded += (_, _) =>
+        {
+            Pulse.Tick += OnPulse;
+            Refresh();
+        };
+        Unloaded += (_, _) => Pulse.Tick -= OnPulse;
     }
 
-    // Lê os processos fora da thread da interface e redesenha a lista.
-    private async void Refresh(string? message = null)
+    // O pulso do app bate uma vez por segundo; a cada 5 batidas, relê os processos.
+    private void OnPulse()
     {
-        if (_busy.IsActive) return; // já há uma leitura em andamento
-        _busy.IsActive = true;
-        _refresh.IsEnabled = false;
+        if (++_ticks >= RefreshSeconds) Refresh();
+    }
+
+    // Lê os processos fora da thread da interface e acerta a lista. Não mostra "Lendo..." nem
+    // desliga nada: roda a cada 5 segundos e não pode atrapalhar quem está usando a tela.
+    private async void Refresh()
+    {
+        if (_reading) return;
+        _reading = true;
+        _ticks = 0;
         try
         {
             using Process me = Process.GetCurrentProcess();
@@ -69,21 +92,58 @@ internal sealed class ProcessesView : UserControl
             Dictionary<string, TimeSpan> before = _before!;
             Remember(groups);
 
-            _list.Children.Clear();
+            // 1) Quem fechou sai da lista.
+            var alive = groups.Select(g => g.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (string gone in _rows.Keys.Where(name => !alive.Contains(name)).ToList())
+                Remove(gone);
+
+            // 2) Quem continua tem os textos atualizados; quem abriu ganha uma linha.
+            var wanted = new List<Grid>();
             foreach (ProcessGroup group in groups)
             {
                 // Grupo que não existia na leitura anterior: compara com ele mesmo e dá 0.
                 double cpu = Processes.CpuPercent(before.GetValueOrDefault(group.Name, group.Cpu), group.Cpu,
                     elapsed, Environment.ProcessorCount);
-                _list.Children.Add(CreateRow(group, cpu));
+                // O botão só existe em quem pode ser encerrado: se isso mudou, a linha é refeita.
+                if (_rows.TryGetValue(group.Name, out Row? row) && row.Group.CanEnd != group.CanEnd)
+                {
+                    Remove(group.Name);
+                    row = null;
+                }
+                row ??= _rows[group.Name] = CreateRow(group);
+                row.Group = group;
+                row.Title.Text = group.Count == 1 ? group.Name : $"{group.Name} ({group.Count} processos)";
+                row.Detail.Text = $"{Format.Bytes(group.Bytes)} de memória · {Format.Percent(cpu)} do processador";
+                wanted.Add(row.Element);
             }
-            _state.Text = message ?? $"{groups.Count} programas, {groups.Sum(g => g.Count)} processos.";
+
+            // 3) A ordem (do que usa mais memória para o que usa menos): só mexe se mudou.
+            for (int i = 0; i < wanted.Count; i++)
+            {
+                if (i < _list.Children.Count && ReferenceEquals(_list.Children[i], wanted[i])) continue;
+                _list.Children.Remove(wanted[i]); // se estava em outro lugar, sai de lá
+                _list.Children.Insert(i, wanted[i]);
+            }
+            ShowCount();
         }
         finally
         {
-            _busy.IsActive = false;
-            _refresh.IsEnabled = true;
+            _reading = false;
         }
+    }
+
+    private void Remove(string name)
+    {
+        if (_rows.Remove(name, out Row? row)) _list.Children.Remove(row.Element);
+    }
+
+    // Aplica a busca e mostra a contagem (ou o resultado do último Encerrar).
+    private void ShowCount()
+    {
+        int shown = Ui.Filter(_list, _search.Text);
+        string count = $"{_rows.Count} programas, {_rows.Values.Sum(r => r.Group.Count)} processos.";
+        if (_search.Text.Trim().Length > 0) count = $"{shown} de {count}";
+        _state.Text = _message is null ? count : _message + " " + count;
     }
 
     private void Remember(IReadOnlyList<ProcessGroup> groups)
@@ -92,19 +152,25 @@ internal sealed class ProcessesView : UserControl
         _beforeAt = Stopwatch.GetTimestamp();
     }
 
-    private FrameworkElement CreateRow(ProcessGroup group, double cpu)
+    private Row CreateRow(ProcessGroup group)
     {
-        string title = group.Count == 1 ? group.Name : $"{group.Name} ({group.Count} processos)";
-        string detail = $"{Format.Bytes(group.Bytes)} de memória · {Format.Percent(cpu)} do processador";
-
         Button? end = null;
         if (group.CanEnd)
         {
             end = new Button { Content = "Encerrar" };
             AutomationProperties.SetName(end, "Encerrar: " + group.Name);
-            end.Click += (_, _) => End(group);
+            // Usa a leitura mais recente guardada na linha, não a de quando a linha foi criada.
+            end.Click += (_, _) => End(_rows[group.Name].Group);
         }
-        return Ui.ActionRow(title, detail, end);
+        Grid element = Ui.Searchable(Ui.ActionRow("", "", end), group.Name);
+        var texts = (StackPanel)element.Children[0]; // o primeiro filho da linha é a pilha de textos
+        return new Row
+        {
+            Element = element,
+            Title = (TextBlock)texts.Children[0],
+            Detail = (TextBlock)texts.Children[1],
+            Group = group,
+        };
     }
 
     private async void End(ProcessGroup group)
@@ -128,13 +194,17 @@ internal sealed class ProcessesView : UserControl
         {
             { Failed: 0, Ended: 0 } => $"{group.Name} já tinha fechado.",
             { Failed: 0 } => $"{group.Name} foi encerrado.",
-            { Ended: 0 } => $"O Windows não deixou encerrar {group.Name} (pede administrador).",
+            { Ended: 0 } => $"O Windows não deixou encerrar {group.Name}.",
             _ => $"{group.Name}: {result.Ended} encerrados; {result.Failed} o Windows não deixou encerrar.",
         };
         // Sem volta, então não há valor anterior a guardar: o histórico registra o que aconteceu.
         if (result.Ended > 0)
             History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.EndProcess,
                 "Encerrou: " + group.Name, $"{result.Ended} de {count}. " + Format.Bytes(group.Bytes) + " de memória."));
-        Refresh(text);
+        _message = text;
+        // Some da lista na hora, sem esperar a próxima leitura (a não ser que nada tenha fechado).
+        if (result.Failed == 0) Remove(group.Name);
+        ShowCount();
+        Refresh();
     }
 }

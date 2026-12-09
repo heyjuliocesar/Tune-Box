@@ -65,6 +65,20 @@ public class ProcessesTests
         Assert.False(busca.CanEnd);
     }
 
+    // O sihost e o explorer abrem os programas do usuário: não podem "adotar" o que abrem,
+    // senão o programa some dentro de uma peça do Windows e perde o Encerrar (visto em 08/12/2026).
+    [Theory]
+    [InlineData("sihost")]
+    [InlineData("explorer")]
+    [InlineData("RuntimeBroker")]
+    public void Programa_aberto_por_um_lancador_do_Windows_e_um_programa_proprio(string lancador)
+    {
+        IReadOnlyList<ProcessGroup> grupos = Processes.Group(
+            [P(1, lancador, 100), P(2, "claude", 10, pai: 1)], MinhaSessao);
+
+        Assert.True(grupos.Single(g => g.Name == "claude").CanEnd);
+    }
+
     // O conhost (a janela preta) é do Windows: fica fora do programa que o abriu, sem Encerrar.
     [Fact]
     public void Processo_protegido_nao_entra_no_programa_do_pai()

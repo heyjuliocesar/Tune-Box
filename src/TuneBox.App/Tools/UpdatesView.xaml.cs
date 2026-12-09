@@ -25,6 +25,11 @@ public sealed partial class UpdatesView : UserControl
     public UpdatesView()
     {
         InitializeComponent();
+        // Um painel de progresso para cada parte, logo acima da lista dela.
+        var page = (StackPanel)AppsList.Parent;
+        page.Children.Insert(page.Children.IndexOf(AppsList), new JobPanel(_job));
+        page.Children.Insert(page.Children.IndexOf(WindowsList), new JobPanel(_windowsJob));
+
         _progress = DispatcherQueue.CreateTimer();
         _progress.Interval = TimeSpan.FromSeconds(2);
         _progress.Tick += (_, _) => ShowWindowsProgress();
@@ -121,19 +126,24 @@ public sealed partial class UpdatesView : UserControl
         if (!_job.TryBegin(ActionCatalog.UpgradeApps, "Preparando...", DateTime.UtcNow))
             return;
 
+        AppsState.Text = "";
         var lines = new List<string>();
+        bool allOk = true;
         try
         {
             for (int i = 0; i < chosen.Count && !_job.StopRequested; i++)
             {
                 var app = (AppUpgrade)chosen[i].Tag;
-                _job.Report($"Atualizando {app.Name} ({i + 1} de {chosen.Count})... Não feche o TuneBox.");
+                // A porcentagem é a dos aplicativos já terminados: é um número de verdade.
+                _job.Report($"Atualizando {app.Name} ({i + 1} de {chosen.Count})... Não feche o TuneBox.",
+                    i * 100 / chosen.Count);
 
                 string result;
                 try
                 {
                     int code = await Winget.UpgradeAsync(app);
                     result = Winget.DescribeExit(code);
+                    if (code != 0) allOk = false;
                     if (code == 0) AppsList.Children.Remove(chosen[i]); // atualizado: sai da lista
                     History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.UpgradeApps,
                         (code == 0 ? "Atualizou: " : "Tentou atualizar: ") + app.Name,
@@ -142,6 +152,7 @@ public sealed partial class UpdatesView : UserControl
                 catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
                 {
                     result = "não foi possível (" + ex.Message + ")";
+                    allOk = false;
                 }
                 lines.Add($"{app.Name}: {result}");
             }
@@ -150,7 +161,7 @@ public sealed partial class UpdatesView : UserControl
         finally
         {
             // Roda mesmo que o usuário tenha saído da tela: o resultado fica guardado na ficha.
-            _job.End(string.Join("\n", lines));
+            _job.End(string.Join("\n", lines), allOk);
         }
     }
 
@@ -160,7 +171,6 @@ public sealed partial class UpdatesView : UserControl
     private void RenderJob()
     {
         // Key null = nenhuma rodada aconteceu desde que o app abriu: não há o que mostrar.
-        if (_job.Key is not null) AppsState.Text = _job.State;
         RenderButtons();
     }
 
@@ -233,8 +243,9 @@ public sealed partial class UpdatesView : UserControl
             return;
 
         // TryBegin é quem garante "uma instalação por vez".
-        if (!_windowsJob.TryBegin(WindowsUpdates.ActionId, "Começando...", DateTime.UtcNow))
+        if (!_windowsJob.TryBegin(WindowsUpdates.ActionId, "Começando... Não feche o TuneBox.", DateTime.UtcNow))
             return;
+        WindowsState.Text = "";
 
         AdminResult admin = await App.RunAdminAsync(WindowsUpdates.ActionId);
         string result = admin.Code == AdminCode.Done
@@ -243,13 +254,12 @@ public sealed partial class UpdatesView : UserControl
             : "Não foi possível instalar: " + (admin.Error ?? "motivo desconhecido");
         // Roda mesmo que o usuário tenha saído da tela: o resultado fica na ficha.
         _installable = 0; // a lista mostrada ficou velha: é preciso procurar de novo
-        _windowsJob.End(result);
+        _windowsJob.End(result, ok: admin.Code == AdminCode.Done);
     }
 
     // A ficha da instalação mudou (ou a tela acabou de abrir).
     private void RenderWindows()
     {
-        if (_windowsJob.Key is not null) WindowsState.Text = _windowsJob.State;
         if (_windowsJob.Running) _progress.Start(); else _progress.Stop();
         RenderWindowsButtons();
     }
@@ -284,8 +294,7 @@ public sealed partial class UpdatesView : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         if (last.Length == 0) return; // a instalação ainda não começou
 
-        TimeSpan elapsed = DateTime.UtcNow - _windowsJob.StartedUtc;
-        _windowsJob.Report($"Instalando há {(int)elapsed.TotalMinutes} min {elapsed.Seconds} s. {last} Não feche o TuneBox.");
+        _windowsJob.Report(last + " Não feche o TuneBox.", Repair.LastPercent(last));
     }
 
     private async void OpenWindowsUpdate_Click(object sender, RoutedEventArgs e)

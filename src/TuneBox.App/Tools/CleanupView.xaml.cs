@@ -20,6 +20,7 @@ public sealed partial class CleanupView : UserControl
 
     private readonly List<Item> _items = [];
     private CancellationTokenSource? _cancel; // não é null enquanto uma limpeza está rodando
+    private readonly Job _job = new();        // a ficha da limpeza, só para o painel de progresso
 
     public CleanupView()
     {
@@ -33,6 +34,11 @@ public sealed partial class CleanupView : UserControl
             ActionCatalog.TryGet(id, out CatalogAction? action);
             _items.Add(CreateItem(action!));
         }
+
+        // A busca fica acima dos itens e o painel de progresso, acima do texto de situação.
+        var page = (StackPanel)Items.Parent;
+        page.Children.Insert(page.Children.IndexOf(Items), Ui.SearchBox("Procurar item", query => Ui.Filter(Items, query)));
+        page.Children.Insert(page.Children.IndexOf(State), new JobPanel(_job));
 
         Loaded += (_, _) => MeasureItems();
         // Saiu da tela no meio de uma limpeza: para de apagar.
@@ -61,7 +67,7 @@ public sealed partial class CleanupView : UserControl
             // Já vem marcado só o que é seguro e não pede administrador.
             IsChecked = action.Risk == Risk.Safe && !action.RequiresAdmin,
         };
-        Items.Children.Add(box);
+        Items.Children.Add(Ui.Searchable(box, action.Name + " " + action.What));
 
         return new Item
         {
@@ -78,12 +84,11 @@ public sealed partial class CleanupView : UserControl
         DateTime cutoff = DateTime.UtcNow - Cleanup.MinAge;
         foreach (Item item in _items)
         {
-            if (item.Action.RequiresAdmin)
+            // A pasta de temporários do Windows só abre como administrador: sem ele, não dá para medir.
+            if (item.Action.RequiresAdmin && !App.IsAdmin)
             {
-                // ponytail: esta pasta não é medida antes (até a 1.4 o app não conseguia abri-la).
-                // Com o app como administrador dá para medir; fica para o passo do progresso.
                 item.Found = null;
-                item.Size.Text = "O tamanho só aparece depois de limpar.";
+                item.Size.Text = "Sem administrador não dá para medir esta pasta.";
                 continue;
             }
 
@@ -126,15 +131,19 @@ public sealed partial class CleanupView : UserControl
 
         _cancel = new CancellationTokenSource();
         SetBusy(true);
+        State.Text = "";
+        _job.TryBegin("Limpeza", "Começando...", DateTime.UtcNow);
         var lines = new List<string>();
         var total = new SweepResult();
         try
         {
             // Primeiro o que roda como usuário comum; o item de administrador fica por último.
-            foreach (Item item in chosen.OrderBy(i => i.Action.RequiresAdmin))
+            List<Item> ordered = chosen.OrderBy(i => i.Action.RequiresAdmin).ToList();
+            for (int i = 0; i < ordered.Count && !_cancel.IsCancellationRequested; i++)
             {
-                if (_cancel.IsCancellationRequested) break;
-                State.Text = $"Limpando: {item.Action.Name}...";
+                Item item = ordered[i];
+                // A porcentagem é a dos itens já terminados: é um número de verdade.
+                _job.Report($"Limpando: {item.Action.Name} ({i + 1} de {ordered.Count})...", i * 100 / ordered.Count);
                 (string line, SweepResult result) = await CleanAsync(item, _cancel.Token);
                 lines.Add($"{item.Action.Name}: {line}");
                 total += result;
@@ -143,10 +152,11 @@ public sealed partial class CleanupView : UserControl
             if (_cancel.IsCancellationRequested)
                 lines.Add("Cancelado. O que já tinha sido apagado continua apagado.");
             lines.Add($"Total liberado: {Format.Bytes(total.Bytes)}.");
-            State.Text = string.Join("\n", lines);
         }
         finally
         {
+            // Terminou com erro se algum item não pôde ser limpo.
+            _job.End(string.Join("\n", lines), ok: !lines.Any(l => l.Contains("não foi possível")));
             _cancel = null;
             SetBusy(false);
         }
@@ -184,7 +194,6 @@ public sealed partial class CleanupView : UserControl
 
     private void SetBusy(bool busy)
     {
-        Busy.IsActive = busy;
         CleanButton.IsEnabled = !busy;
         CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         foreach (Item item in _items) item.Box.IsEnabled = !busy;

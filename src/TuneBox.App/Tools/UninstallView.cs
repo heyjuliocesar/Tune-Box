@@ -18,12 +18,14 @@ internal sealed class UninstallView : UserControl
     private readonly ProgressRing _busy = new() { IsActive = false, Width = 20, Height = 20 };
     private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _list = new() { Spacing = 12 };
+    private readonly AutoSuggestBox _search;
     private bool _reading;
 
     public UninstallView()
     {
         AutomationProperties.SetLiveSetting(_state, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         _refresh.Click += (_, _) => Load();
+        _search = Ui.SearchBox("Procurar aplicativo", query => Ui.Filter(_list, query));
 
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         bar.Children.Add(_refresh);
@@ -39,7 +41,9 @@ internal sealed class UninstallView : UserControl
                    "Um aplicativo por vez.",
         });
         page.Children.Add(bar);
+        page.Children.Add(_search);
         page.Children.Add(_state);
+        page.Children.Add(new JobPanel(_job));
         page.Children.Add(_list);
         Content = page;
 
@@ -73,11 +77,11 @@ internal sealed class UninstallView : UserControl
                 var button = new Button { Content = "Desinstalar" };
                 AutomationProperties.SetName(button, "Desinstalar: " + app.Name);
                 button.Click += (_, _) => Uninstall(app);
-                _list.Children.Add(Ui.ActionRow(app.Name, $"versão {app.Version} · {app.Id}", button));
+                _list.Children.Add(Ui.Searchable(
+                    Ui.ActionRow(app.Name, $"versão {app.Version} · {app.Id}", button), app.Name + " " + app.Id));
             }
-            // Se uma desinstalação está rodando (ou acabou de rodar), o texto dela tem preferência.
-            if (!_job.Running)
-                _state.Text = installed.Apps.Count switch
+            Ui.Filter(_list, _search.Text); // a lista é nova: aplica de novo o que está na busca
+            _state.Text = installed.Apps.Count switch
                 {
                     0 when installed.ExitCode == 0 => "O winget não conhece nenhum aplicativo instalado neste PC.",
                     0 => $"O winget não respondeu como esperado (código 0x{installed.ExitCode:X8}).",
@@ -111,9 +115,11 @@ internal sealed class UninstallView : UserControl
             return;
 
         string result;
+        bool ok = false;
         try
         {
             int code = await Winget.UninstallAsync(app);
+            ok = code == 0;
             result = Winget.DescribeUninstall(code);
             // Sem volta, então não há valor anterior a guardar: o histórico registra o que aconteceu.
             History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.UninstallApp,
@@ -125,14 +131,13 @@ internal sealed class UninstallView : UserControl
             result = "não foi possível (" + ex.Message + ")";
         }
         // Roda mesmo que o usuário tenha saído da tela: o resultado fica guardado na ficha.
-        _job.End($"{app.Name}: {result}");
+        _job.End($"{app.Name}: {result}", ok);
         if (IsLoaded) Load(); // a lista mudou
     }
 
     // Mostra o texto da desinstalação (em andamento ou a última) e acerta os botões.
     private void Render()
     {
-        if (_job.Key is not null && (_job.Running || !_reading)) _state.Text = _job.State;
         bool busy = _reading || _job.Running;
         _busy.IsActive = busy;
         _refresh.IsEnabled = !busy;

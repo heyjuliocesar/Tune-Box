@@ -7,6 +7,21 @@ namespace TuneBox.Tests;
 // usando o inofensivo "cmd /c echo".
 public sealed class RepairTests : IDisposable
 {
+    // A porcentagem da tela vem do que a própria ferramenta escreveu. Sem número no texto, null:
+    // o TuneBox não inventa porcentagem.
+    [Theory]
+    [InlineData("Iniciando a verificação\nVerificação 42% concluída.", 42)]
+    [InlineData("[===          20.5%                    ]", 20)]
+    [InlineData("[==      10,0%      ]\n[====    62,3%      ]", 62)] // vale a última
+    [InlineData("Verificação 100% concluída.", 100)]
+    [InlineData("Nenhuma linha com número", null)]
+    [InlineData("", null)]
+    [InlineData("Uso de 250% do previsto", null)] // acima de 100 não é progresso
+    public void A_porcentagem_vem_do_texto_da_ferramenta(string texto, int? esperado)
+    {
+        Assert.Equal(esperado, Repair.LastPercent(texto));
+    }
+
     private readonly string _pasta = Path.Combine(Path.GetTempPath(), "tunebox-teste-" + Guid.NewGuid().ToString("N"));
     private static readonly string Cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
 

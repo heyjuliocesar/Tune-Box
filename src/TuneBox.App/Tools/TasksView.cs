@@ -13,6 +13,7 @@ internal sealed class TasksView : UserControl
     private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _mine = new() { Spacing = 12 };
     private readonly StackPanel _others = new() { Spacing = 12 };
+    private readonly AutoSuggestBox _search;
 
     // true enquanto a própria tela mexe num interruptor (ao voltar atrás), para o evento
     // "Toggled" não achar que foi o usuário.
@@ -25,6 +26,8 @@ internal sealed class TasksView : UserControl
         var scheduler = new Button { Content = "Abrir o Agendador de Tarefas" };
         scheduler.Click += (_, _) => OpenScheduler();
 
+        _search = Ui.SearchBox("Procurar tarefa", ApplySearch);
+
         var page = new StackPanel { Spacing = 14 };
         page.Children.Add(new TextBlock
         {
@@ -33,14 +36,15 @@ internal sealed class TasksView : UserControl
                    "entrar na sua conta. Muitos programas criam uma para se atualizar. Aqui aparecem as que não " +
                    "são do próprio Windows. Desligar não apaga a tarefa nem desinstala o programa.",
         });
+        page.Children.Add(_search);
         page.Children.Add(_state);
         page.Children.Add(Ui.Heading("Você pode ligar e desligar"));
         page.Children.Add(_mine);
-        page.Children.Add(Ui.Heading("Só com administrador"));
+        page.Children.Add(Ui.Heading("O TuneBox só mostra"));
         page.Children.Add(new TextBlock
         {
             Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-            Text = "O TuneBox não pede administrador para mexer em tarefas. Para mudar estas, use o Agendador de Tarefas do Windows.",
+            Text = "Estas são do sistema ou de outras contas, e o TuneBox não mexe nelas. Para mudar, use o Agendador de Tarefas do Windows.",
         });
         page.Children.Add(scheduler);
         page.Children.Add(_others);
@@ -72,6 +76,13 @@ internal sealed class TasksView : UserControl
         if (_mine.Children.Count == 0) _mine.Children.Add(Hint("Nenhuma."));
         if (_others.Children.Count == 0) _others.Children.Add(Hint("Nenhuma."));
         _state.Text = tasks.Count == 1 ? "1 tarefa." : $"{tasks.Count} tarefas.";
+        ApplySearch(_search.Text);
+    }
+
+    private void ApplySearch(string query)
+    {
+        Ui.Filter(_mine, query);
+        Ui.Filter(_others, query);
     }
 
     private static TextBlock Hint(string text) =>
@@ -91,7 +102,7 @@ internal sealed class TasksView : UserControl
         AutomationProperties.SetName(toggle, $"Tarefa {task.Name}");
         if (task.CanChange)
             toggle.Toggled += (_, _) => OnToggled(toggle, task);
-        return Ui.ActionRow(task.Name, task.Command, toggle);
+        return Ui.Searchable(Ui.ActionRow(task.Name, task.Command, toggle), task.Name + " " + task.Command);
     }
 
     private async void OnToggled(ToggleSwitch toggle, TaskInfo task)

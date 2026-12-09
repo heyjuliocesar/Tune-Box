@@ -26,6 +26,10 @@ public sealed partial class RepairView : UserControl
             Tools.Children.Add(CreateRow(tool, action!));
         }
 
+        // O painel de progresso fica logo abaixo das ferramentas.
+        var page = (StackPanel)Tools.Parent;
+        page.Children.Insert(page.Children.IndexOf(Tools) + 1, new JobPanel(_job));
+
         _progress = DispatcherQueue.CreateTimer();
         _progress.Interval = TimeSpan.FromSeconds(2);
         _progress.Tick += (_, _) => ShowProgress();
@@ -93,15 +97,14 @@ public sealed partial class RepairView : UserControl
             // Deu errado: a tela diz o motivo, em vez de só "não conseguiu" (defeito da 1.4).
             : "Não foi possível rodar a ferramenta: " + (admin.Error ?? "motivo desconhecido");
         // Esta linha roda mesmo que o usuário tenha saído da tela: o resultado fica na ficha.
-        _job.End(result);
+        _job.End(result, ok: admin.Code == AdminCode.Done);
     }
 
     // Desenha a tela a partir da ficha. Chamada ao abrir a tela e a cada mudança da ficha.
     private void Render()
     {
-        Busy.IsActive = _job.Running;
         foreach (Button button in _buttons) button.IsEnabled = !_job.Running;
-        State.Text = _job.State;
+        if (_job.Running) State.Text = ""; // o aviso de "outra tarefa rodando" já não vale
 
         if (_job.Running)
         {
@@ -132,9 +135,9 @@ public sealed partial class RepairView : UserControl
     {
         if (!_job.Running || CurrentLog() is not { } log) return;
 
-        TimeSpan elapsed = DateTime.UtcNow - _job.StartedUtc;
+        // A etapa é a última linha que a ferramenta escreveu; a porcentagem, só se estiver nela.
         string last = Repair.LastLine(Repair.ReadLog(log.Tool, log.Path));
-        _job.Report($"Rodando há {(int)elapsed.TotalMinutes} min {elapsed.Seconds} s. {last}");
+        _job.Report(last, Repair.LastPercent(last));
     }
 
     // Mostra o fim do relatório (as últimas 40 linhas, já sem o progresso repetido).

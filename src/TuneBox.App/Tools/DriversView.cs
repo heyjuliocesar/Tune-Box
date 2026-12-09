@@ -13,12 +13,15 @@ internal sealed class DriversView : UserControl
     private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _sources = new() { Spacing = 8 };
     private readonly StackPanel _list = new() { Spacing = 14 };
+    private readonly AutoSuggestBox _search;
 
     public DriversView()
     {
         // O leitor de tela anuncia quando o texto de estado muda.
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(_state,
             Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+
+        _search = Ui.SearchBox("Procurar driver", query => Ui.Filter(_list, query));
 
         var page = new StackPanel { Spacing = 18 };
         page.Children.Add(new TextBlock
@@ -30,6 +33,7 @@ internal sealed class DriversView : UserControl
         });
         page.Children.Add(_state);
         page.Children.Add(_sources);
+        page.Children.Add(_search);
         page.Children.Add(_list);
         Content = page;
 
@@ -76,8 +80,8 @@ internal sealed class DriversView : UserControl
                 _list.Children.Add(heading);
             }
             string date = driver.Date is { } d ? d.ToString("dd/MM/yyyy") : "data não informada";
-            _list.Children.Add(Ui.StatusRow(Ui.Info, driver.Device,
-                $"{driver.Provider} · versão {driver.Version} · {date}"));
+            _list.Children.Add(Ui.Searchable(Ui.StatusRow(Ui.Info, driver.Device,
+                $"{driver.Provider} · versão {driver.Version} · {date}"), driver.Device + " " + driver.Provider));
         }
     }
 

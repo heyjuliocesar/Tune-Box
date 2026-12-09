@@ -43,6 +43,70 @@ public class JobTests
         Assert.False(reparo.TryBegin("dism", "Outra", Agora)); // vale nos dois sentidos
     }
 
+    // ---------- Progresso visível (1.5) ----------
+    // O que roda, há quanto tempo, em que etapa, a porcentagem (só a real) e como terminou.
+
+    [Fact]
+    public void A_porcentagem_so_existe_quando_alguem_informa()
+    {
+        var job = new Job();
+        job.TryBegin("sfc", "Começando...", Agora);
+        Assert.Null(job.Percent);
+
+        job.Report("Verificação 42% concluída", 42);
+        Assert.Equal(42, job.Percent);
+
+        job.Report("Etapa sem número"); // etapa nova sem porcentagem: o número antigo não fica
+        Assert.Null(job.Percent);
+    }
+
+    [Fact]
+    public void O_resultado_diz_se_terminou_bem_ou_com_erro()
+    {
+        var job = new Job();
+        Assert.Null(job.Ok); // nada rodou ainda
+
+        job.TryBegin("sfc", "Começando...", Agora);
+        Assert.Null(job.Ok); // rodando: ainda não há resultado
+        job.Report("quase", 99);
+        job.End("Deu erro.", ok: false, Agora.AddSeconds(65));
+        Assert.False(job.Ok);
+        Assert.Null(job.Percent); // terminou: a barra some
+
+        job.TryBegin("sfc", "De novo", Agora.AddMinutes(5));
+        Assert.Null(job.Ok); // uma tarefa nova não herda o resultado da anterior
+        job.End("Concluído.", ok: true, Agora.AddMinutes(6));
+        Assert.True(job.Ok);
+    }
+
+    [Fact]
+    public void O_titulo_diz_ha_quanto_tempo_roda_e_como_terminou()
+    {
+        var job = new Job();
+        Assert.Equal("", job.Headline(Agora));
+
+        job.TryBegin("sfc", "Começando...", Agora);
+        Assert.Equal("Rodando há 1 min 5 s", job.Headline(Agora.AddSeconds(65)));
+
+        job.End("Concluído.", ok: true, Agora.AddSeconds(125));
+        Assert.Equal("Terminou bem, em 2 min 5 s", job.Headline(Agora.AddHours(3))); // o relógio para no fim
+
+        job.TryBegin("sfc", "De novo", Agora);
+        job.End("Deu erro.", ok: false, Agora.AddSeconds(9));
+        Assert.Equal("Terminou com erro, depois de 9 s", job.Headline(Agora.AddHours(3)));
+    }
+
+    [Theory]
+    [InlineData(0, "0 s")]
+    [InlineData(9, "9 s")]
+    [InlineData(65, "1 min 5 s")]
+    [InlineData(3600, "1 h 0 min")]
+    [InlineData(3725, "1 h 2 min")]
+    public void Tempo_decorrido_por_extenso(int segundos, string esperado)
+    {
+        Assert.Equal(esperado, Format.Elapsed(TimeSpan.FromSeconds(segundos)));
+    }
+
     [Fact]
     public void Terminar_libera_e_guarda_o_texto_final()
     {

@@ -27,6 +27,12 @@ public static class Format
     // Quantidade com ponto de milhar: 19659 vira "19.659".
     public static string Count(int n) => n.ToString("N0", PtBr);
 
+    // Tempo de uma tarefa: "9 s", "1 min 5 s", "1 h 2 min".
+    public static string Elapsed(TimeSpan t) =>
+        t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes} min"
+        : t.TotalMinutes >= 1 ? $"{t.Minutes} min {t.Seconds} s"
+        : $"{Math.Max(0, t.Seconds)} s";
+
     // Tempo ligado, mostrando só as duas maiores unidades: ninguém precisa dos segundos.
     public static string Uptime(TimeSpan t)
     {

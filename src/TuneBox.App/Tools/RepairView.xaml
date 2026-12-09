@@ -13,15 +13,9 @@
 
         <!-- Grid, e não StackPanel deitado: num StackPanel deitado o texto nunca quebra de linha, e
              uma mensagem de erro comprida saía cortada (visto em 08/12/2026). -->
-        <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <ProgressRing x:Name="Busy" IsActive="False" Width="20" Height="20" VerticalAlignment="Top" />
-            <TextBlock x:Name="State" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center"
-                       IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite" />
-        </Grid>
+        <!-- O painel de progresso (JobPanel) entra aqui, pelo código. Este texto só avisa quando
+             outra tarefa do TuneBox impede de começar. -->
+        <TextBlock x:Name="State" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
 
         <!-- O relatório da última ferramenta que rodou. IsTextSelectionEnabled deixa copiar o texto. -->
         <TextBlock x:Name="ReportTitle" Text="Relatório" Style="{StaticResource SubtitleTextBlockStyle}"
