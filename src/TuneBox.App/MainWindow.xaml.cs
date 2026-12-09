@@ -193,6 +193,7 @@ public sealed partial class MainWindow : Window
         {
             _pulseTimer.Stop();
         }
+        Diag.CountFrames(e.Visible); // só em medição: o contador também para minimizado
         Diag.Log(e.Visible ? "pulso: ligado" : "pulso: parado");
     }
 

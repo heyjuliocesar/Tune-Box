@@ -178,6 +178,12 @@ public static partial class Winget
 
     // ---------- Rodar sem administrador, com o TuneBox como administrador (1.5) ----------
 
+    // Decide se a rodada chama o winget pela conta comum. Só faz sentido com o app como
+    // administrador da MESMA conta de quem está no PC: com outra conta, a área de trabalho não
+    // grava na pasta temporária do administrador (a espera ia até o limite de 30 minutos).
+    public static bool ViaCommonAccount(bool isAdmin, bool asAdmin, bool sameAccount) =>
+        isAdmin && !asAdmin && sameAccount;
+
     // Atualiza um app pela conta comum. Serve para os instaladores que falham como administrador.
     // Pode abrir o pedido de administrador do Windows, se o instalador do app pedir.
     public static Task<int> UpgradeUnelevatedAsync(AppUpgrade app) =>
@@ -260,7 +266,9 @@ public static partial class Winget
         // para alguém injetar um comando a mais.
         foreach (string argument in arguments) startInfo.ArgumentList.Add(argument);
 
-        using Process process = Process.Start(startInfo)!;
+        // Abrir o processo do winget leva dezenas de milissegundos: fora da linha da tela (1.6),
+        // senão a janela para de desenhar enquanto isso.
+        using Process process = (await Task.Run(() => Process.Start(startInfo), ct))!;
         string output = await process.StandardOutput.ReadToEndAsync(ct);
         await process.WaitForExitAsync(ct);
         return (process.ExitCode, output);

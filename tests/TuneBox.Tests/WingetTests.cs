@@ -192,4 +192,16 @@ public class WingetTests
     {
         Assert.Equal(esperado, Winget.DescribeExit(codigo));
     }
+    // 1.6: com o administrador de OUTRA conta, a área de trabalho é de quem está no PC e não
+    // consegue gravar o código de saída na pasta temporária do administrador: a espera ia até
+    // 30 minutos. Nesse caso o winget roda direto, como administrador.
+    [Theory]
+    [InlineData(true, false, true, true)]   // administrador, rodada normal, mesma conta: conta comum
+    [InlineData(true, false, false, false)] // administrador de outra conta: direto
+    [InlineData(true, true, true, false)]   // "tentar de novo como administrador": direto
+    [InlineData(false, false, true, false)] // app sem administrador: já é a conta comum, direto
+    public void Decide_quando_o_winget_roda_pela_conta_comum(bool admin, bool comoAdmin, bool mesmaConta, bool esperado)
+    {
+        Assert.Equal(esperado, Winget.ViaCommonAccount(admin, comoAdmin, mesmaConta));
+    }
 }

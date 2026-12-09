@@ -19,6 +19,7 @@ public sealed partial class RepairView : UserControl
     public RepairView()
     {
         InitializeComponent();
+        Ui.HideWhenEmpty(State);
 
         foreach (RepairTool tool in Repair.Tools)
         {

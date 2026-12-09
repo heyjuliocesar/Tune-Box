@@ -18,7 +18,7 @@ internal sealed class UninstallView : UserControl
     private readonly ProgressRing _busy = new() { IsActive = false, Width = 20, Height = 20 };
     private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _list = new() { Spacing = 12 };
-    private readonly AutoSuggestBox _search;
+    private readonly TextBox _search;
     private bool _reading;
 
     public UninstallView()
@@ -72,8 +72,10 @@ internal sealed class UninstallView : UserControl
         try
         {
             WingetInstalled installed = await Winget.InstalledAsync();
+            int added = 0;
             foreach (InstalledApp app in installed.Apps)
             {
+                await Ui.Breathe(++added); // em lotes, para a janela não travar
                 var button = new Button { Content = "Desinstalar" };
                 AutomationProperties.SetName(button, "Desinstalar: " + app.Name);
                 button.Click += (_, _) => Uninstall(app);

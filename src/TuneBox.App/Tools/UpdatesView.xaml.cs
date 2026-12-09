@@ -26,6 +26,7 @@ public sealed partial class UpdatesView : UserControl
     public UpdatesView()
     {
         InitializeComponent();
+        Ui.HideWhenEmpty(AppsState, WindowsState);
         // Um painel de progresso para cada parte, logo acima da lista dela.
         StackPanel page = Root; // o painel de fora da tela, nomeado no XAML
         page.Children.Insert(page.Children.IndexOf(AppsList), new JobPanel(_job));
@@ -126,7 +127,7 @@ public sealed partial class UpdatesView : UserControl
     // (asAdmin = false) e a de "tentar de novo" chama direto, como administrador.
     private async Task UpgradeAsync(bool asAdmin)
     {
-        bool common = App.IsAdmin && !asAdmin; // precisa do caminho "pela área de trabalho"
+        bool common = Winget.ViaCommonAccount(App.IsAdmin, asAdmin, App.SameAccount); // pela área de trabalho
         List<CheckBox> chosen = AppsList.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).ToList();
         if (chosen.Count == 0)
         {
@@ -142,7 +143,8 @@ public sealed partial class UpdatesView : UserControl
                 chosen.Count == 1 ? "Atualizar 1 aplicativo?" : $"Atualizar {chosen.Count} aplicativos?",
                 action!.Changes + (common
                     ? " Cada instalador roda pela sua conta comum, como se você mesmo o abrisse; se ele precisar de administrador, o Windows pergunta."
-                    : asAdmin ? " Desta vez cada instalador roda como administrador." : "") + "\n" + list,
+                    : asAdmin ? " Desta vez cada instalador roda como administrador."
+                    : App.IsAdmin ? " Cada instalador roda como administrador: o TuneBox abriu com outra conta, e o caminho pela sua conta comum não funciona nesse caso." : "") + "\n" + list,
                 ActionCatalog.Label(action.Risk) + ". Feche antes os aplicativos marcados, para não perder trabalho aberto. Atualizar corrige falhas e brechas; não é promessa de PC mais rápido.",
                 action.Undo, "Atualizar"))
             return;

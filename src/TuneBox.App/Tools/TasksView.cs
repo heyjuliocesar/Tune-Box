@@ -13,7 +13,7 @@ internal sealed class TasksView : UserControl
     private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _mine = new() { Spacing = 12 };
     private readonly StackPanel _others = new() { Spacing = 12 };
-    private readonly AutoSuggestBox _search;
+    private readonly TextBox _search;
 
     // true enquanto a própria tela mexe num interruptor (ao voltar atrás), para o evento
     // "Toggled" não achar que foi o usuário.

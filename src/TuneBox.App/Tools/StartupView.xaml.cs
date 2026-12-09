@@ -12,11 +12,12 @@ public sealed partial class StartupView : UserControl
     // true enquanto a própria tela mexe nos interruptores (ao carregar ou ao voltar atrás),
     // para o evento "Toggled" não achar que foi o usuário.
     private bool _settingUp;
-    private readonly AutoSuggestBox _search;
+    private readonly TextBox _search;
 
     public StartupView()
     {
         InitializeComponent();
+        Ui.HideWhenEmpty(State);
         // A caixa de busca entra logo acima do texto de situação.
         _search = Ui.SearchBox("Procurar programa", ApplySearch);
         StackPanel page = Root; // o painel de fora da tela, nomeado no XAML
@@ -24,7 +25,8 @@ public sealed partial class StartupView : UserControl
         Loaded += (_, _) => Load();
     }
 
-    private void Load()
+    // "async void": o Load espera (await) entre os lotes de linhas, sem travar a janela.
+    private async void Load()
     {
         IReadOnlyList<StartupEntry> entries;
         try
@@ -40,8 +42,12 @@ public sealed partial class StartupView : UserControl
         _settingUp = true;
         UserList.Children.Clear();
         MachineList.Children.Clear();
+        int added = 0;
         foreach (StartupEntry entry in entries)
+        {
             (entry.CanChange ? UserList : MachineList).Children.Add(CreateRow(entry));
+            await Ui.Breathe(++added); // em lotes, para a janela não travar
+        }
         _settingUp = false;
         ApplySearch(_search.Text);
 

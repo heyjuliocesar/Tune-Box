@@ -30,7 +30,7 @@ internal sealed class DriversView : UserControl
 
     private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _list = new() { Spacing = 14 };
-    private readonly AutoSuggestBox _search;
+    private readonly TextBox _search;
 
     public DriversView()
     {
@@ -39,6 +39,7 @@ internal sealed class DriversView : UserControl
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(text,
                 Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
 
+        Ui.HideWhenEmpty(_updateState);
         _search = Ui.SearchBox("Procurar driver", query => Ui.Filter(_list, query));
         _find.Click += Find_Click;
         _install.Click += Install_Click;

@@ -12,7 +12,7 @@ internal sealed class ProcessesView : UserControl
 {
     private const int RefreshSeconds = 5; // de quanto em quanto tempo a lista se atualiza sozinha
 
-    private readonly AutoSuggestBox _search;
+    private readonly TextBox _search;
     private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _list = new() { Spacing = 12 };
 
@@ -118,11 +118,14 @@ internal sealed class ProcessesView : UserControl
             }
 
             // 3) A ordem (do que usa mais memória para o que usa menos): só mexe se mudou.
+            //    Na primeira vez entram umas 100 linhas: vão em lotes (Ui.Breathe).
+            int moved = 0;
             for (int i = 0; i < wanted.Count; i++)
             {
                 if (i < _list.Children.Count && ReferenceEquals(_list.Children[i], wanted[i])) continue;
                 _list.Children.Remove(wanted[i]); // se estava em outro lugar, sai de lá
-                _list.Children.Insert(i, wanted[i]);
+                _list.Children.Insert(Math.Min(i, _list.Children.Count), wanted[i]);
+                await Ui.Breathe(++moved);
             }
             ShowCount();
         }

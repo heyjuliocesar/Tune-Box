@@ -123,18 +123,37 @@ internal static class Ui
     }
 
     // A caixa de busca. "changed" é chamada a cada letra digitada, com o texto atual.
-    public static AutoSuggestBox SearchBox(string placeholder, Action<string> changed)
+    // 1.6: uma TextBox simples. A AutoSuggestBox de antes traz junto uma lista de sugestões que
+    // o TuneBox não usa e pesava na abertura da tela.
+    public static TextBox SearchBox(string placeholder, Action<string> changed)
     {
-        var box = new AutoSuggestBox
+        var box = new TextBox
         {
-            PlaceholderText = placeholder,
-            QueryIcon = new SymbolIcon(Symbol.Find), // a lupa
+            PlaceholderText = "🔍 " + placeholder,
             Width = 320,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, placeholder);
         box.TextChanged += (_, _) => changed(box.Text);
         return box;
+    }
+
+    // Pôr muitas linhas na tela de uma vez trava a janela por 60 a 90 ms (1.6, medido ao abrir
+    // Processos, Desinstalar e Inicialização). Quem monta uma lista chama isto a cada linha:
+    // a cada 12, o "await" devolve a vez à janela, que desenha um quadro antes do próximo lote.
+    public static Task Breathe(int added) => added % 12 == 0 ? Task.Delay(1) : Task.CompletedTask;
+
+    // Um texto de situação vazio some da tela e volta quando ganha texto (1.6). Num StackPanel,
+    // até um texto vazio ocupa uma linha mais o espaçamento: era o buraco entre a busca e a lista.
+    // RegisterPropertyChangedCallback = "me avise quando esta propriedade mudar".
+    public static void HideWhenEmpty(params TextBlock[] texts)
+    {
+        foreach (TextBlock text in texts)
+        {
+            void Update() => text.Visibility = string.IsNullOrEmpty(text.Text) ? Visibility.Collapsed : Visibility.Visible;
+            text.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => Update());
+            Update();
+        }
     }
 
     // Uma linha de lista: título em destaque e explicação à esquerda; à direita, o controle que

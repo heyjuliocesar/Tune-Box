@@ -18,6 +18,12 @@ public partial class App : Application
     // foi recusado: nesse caso as ações de administrador respondem que não podem rodar.
     public static bool IsAdmin => Environment.IsPrivilegedProcess;
 
+    // A conta do app é a de quem está no PC? Falso quando a senha digitada no pedido de
+    // administrador foi a de OUTRA conta. Perguntado uma vez só ("Lazy" = na primeira leitura).
+    private static readonly Lazy<bool> _sameAccount =
+        new(() => Elevation.SameAccount(Environment.UserName, Elevation.SessionUser()));
+    public static bool SameAccount => _sameAccount.Value;
+
     public App()
     {
         // Desde a 1.5 o TuneBox roda como administrador. Se abriu sem, ele se reabre pedindo e

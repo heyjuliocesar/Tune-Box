@@ -25,21 +25,37 @@ internal static class Diag
     // dispara uma vez por quadro; a cada segundo anotamos quantos foram e o maior intervalo entre
     // dois deles (um intervalo grande = uma travada visível). Só liga em medição, porque escutar
     // esse evento faz a interface desenhar sem parar.
-    public static void CountFrames()
+    // 1.6: on = false desliga com a janela minimizada (ligado, o contador mantinha o app
+    // desenhando e gastando uns 5% de um núcleo, o que sujava a medição de "minimizado").
+    private static readonly System.Diagnostics.Stopwatch Clock = new();
+    private static double _last, _second, _worst;
+    private static int _frames;
+    private static bool _counting;
+
+    public static void CountFrames(bool on = true)
     {
-        if (LogPath is null) return;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        double last = 0, second = 0, worst = 0;
-        int frames = 0;
-        Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += (_, _) =>
+        if (LogPath is null || on == _counting) return;
+        _counting = on;
+        if (on)
         {
-            double now = clock.Elapsed.TotalMilliseconds;
-            worst = Math.Max(worst, now - last);
-            last = now;
-            frames++;
-            if (now - second < 1000) return;
-            Log($"quadros: {frames} pior: {worst:F0} ms");
-            second = now; frames = 0; worst = 0;
-        };
+            Clock.Restart();
+            _last = _second = _worst = 0; _frames = 0; // a volta não conta o tempo minimizado
+            Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += OnFrame;
+        }
+        else
+        {
+            Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= OnFrame;
+        }
+    }
+
+    private static void OnFrame(object? sender, object e)
+    {
+        double now = Clock.Elapsed.TotalMilliseconds;
+        _worst = Math.Max(_worst, now - _last);
+        _last = now;
+        _frames++;
+        if (now - _second < 1000) return;
+        Log($"quadros: {_frames} pior: {_worst:F0} ms");
+        _second = now; _frames = 0; _worst = 0;
     }
 }

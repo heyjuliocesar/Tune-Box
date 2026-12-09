@@ -25,6 +25,7 @@ public sealed partial class CleanupView : UserControl
     public CleanupView()
     {
         InitializeComponent();
+        Ui.HideWhenEmpty(State);
 
         // A ordem da tela: do mais inofensivo para o que pede mais cuidado.
         string[] order = [Cleanup.UserTemp, Cleanup.CrashDumps, Cleanup.ShaderCache,
