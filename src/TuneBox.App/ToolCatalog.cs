@@ -294,10 +294,10 @@ internal static class ToolStatus
         {
             Set("limpeza", await Task.Run(() =>
             {
-                DateTime cutoff = DateTime.UtcNow - Cleanup.MinAge;
                 long bytes = (RecycleBin.Query()?.Bytes ?? 0) + Cleanup.Targets
-                    .Where(t => t.ActionId != Cleanup.WindowsTemp) // esta só abre para administrador
-                    .Sum(t => Cleanup.Sweep(t.Folder, cutoff, delete: false).Bytes);
+                    // As pastas do sistema só abrem como administrador.
+                    .Where(t => App.IsAdmin || ActionCatalog.TryGet(t.ActionId, out CatalogAction? a) && !a!.RequiresAdmin)
+                    .Sum(t => Cleanup.Measure(t, DateTime.UtcNow).Bytes);
                 return (Summaries.Cleanup(bytes), Ui.Info);
             }));
         }

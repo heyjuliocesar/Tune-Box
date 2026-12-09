@@ -71,6 +71,25 @@ public static class ActionCatalog
             Risk.Caution, Evidence.Measured, RequiresAdmin: true, Reversible: false, NoUndo,
             () => Cleanup.RunElevated(Cleanup.WindowsTemp)),
 
+        new(Cleanup.Thumbnails, "Miniaturas",
+            "As imagens pequenas que o Explorador de Arquivos guarda das suas fotos e vídeos.",
+            @"Apaga os arquivos thumbcache_*.db de %LocalAppData%\Microsoft\Windows\Explorer. O Explorador refaz as miniaturas sozinho quando você abre as pastas de novo; a primeira abertura de uma pasta com muitas fotos fica mais lenta. O arquivo que o Explorador estiver usando é mantido.",
+            Risk.Safe, Evidence.Measured, RequiresAdmin: false, Reversible: false,
+            "Não precisa desfazer: o Windows refaz as miniaturas sozinho."),
+
+        new(Cleanup.ErrorReports, "Relatórios de erro do Windows",
+            "Os relatórios que o Windows guarda quando um programa trava, depois de enviados ou na fila para envio.",
+            @"Apaga de C:\ProgramData\Microsoft\Windows\WER as pastas ReportArchive e ReportQueue, no que não é mexido há mais de 24 horas. As outras pastas do WER ficam. Pede administrador.",
+            Risk.Safe, Evidence.Measured, RequiresAdmin: true, Reversible: false, NoUndo,
+            () => Cleanup.RunElevated(Cleanup.ErrorReports)),
+
+        new(Cleanup.UpdateCache, "Cache do Windows Update",
+            "Os arquivos de atualização que o Windows já baixou. Atualização instalada não precisa mais deles.",
+            @"Apaga de C:\Windows\SoftwareDistribution\Download o que não é mexido há mais de 24 horas. O serviço do Windows Update não é parado: o que ele estiver usando é mantido, e o que for preciso ele baixa de novo. Pede administrador.",
+            Risk.Caution, Evidence.Measured, RequiresAdmin: true, Reversible: false,
+            "Não tem desfazer, e não precisa: se o Windows Update precisar de algum arquivo apagado, ele baixa de novo.",
+            () => Cleanup.RunElevated(Cleanup.UpdateCache)),
+
         new(StartupToggle, "Ligar ou desligar um programa na inicialização",
             "Escolhe se um programa abre sozinho quando o Windows liga.",
             "Muda só o interruptor que o Gerenciador de Tarefas também usa. O programa continua instalado e pode ser aberto normalmente.",

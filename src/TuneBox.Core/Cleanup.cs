@@ -9,7 +9,13 @@ public readonly record struct SweepResult(int Files, long Bytes, int Skipped)
 }
 
 // Uma pasta que o TuneBox sabe limpar, ligada à ação do catálogo que a descreve.
-public sealed record CleanupTarget(string ActionId, string Folder);
+//   Pattern: quais itens do primeiro nível da pasta entram ("*" = todos). Dentro de uma pasta que
+//            passou no filtro, entra tudo.
+//   Age: só entra o que não é mexido há mais que isto. null = o padrão de 24 horas.
+public sealed record CleanupTarget(string ActionId, string Folder, string Pattern = "*", TimeSpan? Age = null)
+{
+    public TimeSpan MinAge => Age ?? Cleanup.MinAge;
+}
 
 public static class Cleanup
 {
@@ -21,6 +27,9 @@ public static class Cleanup
     public const string CrashDumps = "limpeza.despejos";
     public const string ShaderCache = "limpeza.cache-directx";
     public const string WindowsTemp = "limpeza.temp-windows";
+    public const string Thumbnails = "limpeza.miniaturas";              // 1.7
+    public const string ErrorReports = "limpeza.relatorios-erro";       // 1.7, administrador
+    public const string UpdateCache = "limpeza.cache-windows-update";   // 1.7, administrador
 
     // As pastas são montadas aqui, a partir das pastas padrão do Windows. De propósito não usamos
     // a variável de ambiente TEMP: ela pode ser trocada por qualquer programa (até para "C:\").
@@ -29,8 +38,20 @@ public static class Cleanup
         new(UserTemp, Path.Combine(Local, "Temp")),
         new(CrashDumps, Path.Combine(Local, "CrashDumps")),
         new(ShaderCache, Path.Combine(Local, "D3DSCache")),
-        new(WindowsTemp, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp")),
+        new(WindowsTemp, Path.Combine(Windows, "Temp")),
+        // As miniaturas que o Explorador guarda das fotos e vídeos. Ele as refaz sozinho, então não
+        // precisam esperar 24 horas; a que está em uso é pulada. O cache de ícones (iconcache) fica.
+        new(Thumbnails, Path.Combine(Local, @"Microsoft\Windows\Explorer"), "thumbcache_*.db", TimeSpan.Zero),
+        // Os relatórios de erro já enviados (ReportArchive) ou na fila (ReportQueue). As outras
+        // pastas do WER, como a de configuração, ficam.
+        new(ErrorReports, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            @"Microsoft\Windows\WER"), "Report*"),
+        // Os arquivos que o Windows Update baixou. O serviço não é parado: o que ele estiver usando
+        // é pulado, e o que faltar ele baixa de novo.
+        new(UpdateCache, Path.Combine(Windows, @"SoftwareDistribution\Download")),
     ];
+
+    private static string Windows => Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 
     private static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
@@ -38,14 +59,16 @@ public static class Cleanup
     // É a MESMA função nos dois casos, para a prévia mostrar exatamente o que a limpeza faria.
     //   cutoffUtc: só entra o que foi mexido pela última vez antes deste instante.
     //   ct: "ficha de cancelamento"; quando o usuário clica Cancelar, a varredura para.
-    public static SweepResult Sweep(string root, DateTime cutoffUtc, bool delete, CancellationToken ct = default)
+    //   pattern: o filtro do primeiro nível ("*" = tudo). As subpastas são varridas inteiras.
+    public static SweepResult Sweep(string root, DateTime cutoffUtc, bool delete, CancellationToken ct = default,
+        string pattern = "*")
     {
         var total = new SweepResult();
         IEnumerable<FileSystemInfo> items;
         try
         {
             // ToList lê a lista inteira antes: apagar durante a leitura confundiria a enumeração.
-            items = new DirectoryInfo(root).EnumerateFileSystemInfos().ToList();
+            items = new DirectoryInfo(root).EnumerateFileSystemInfos(pattern).ToList();
         }
         catch (DirectoryNotFoundException) { return total; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -94,14 +117,18 @@ public static class Cleanup
     // ajudante (ação de administrador); só muda o arquivo de histórico.
     public static SweepResult Run(CleanupTarget target, string historyPath, DateTime nowUtc, CancellationToken ct = default)
     {
-        SweepResult result = Sweep(target.Folder, nowUtc - MinAge, delete: true, ct);
+        SweepResult result = Sweep(target.Folder, nowUtc - target.MinAge, delete: true, ct, target.Pattern);
         ActionCatalog.TryGet(target.ActionId, out CatalogAction? action);
         History.Append(historyPath, HistoryEntry.New(target.ActionId,
             "Limpeza: " + (action?.Name ?? target.ActionId), Describe(result)));
         return result;
     }
 
-    // O que roda, como administrador, para "limpeza.temp-windows". Devolve um código de saída.
+    // Mede um alvo sem apagar nada: a mesma varredura da limpeza, com delete = false.
+    public static SweepResult Measure(CleanupTarget target, DateTime nowUtc, CancellationToken ct = default) =>
+        Sweep(target.Folder, nowUtc - target.MinAge, delete: false, ct, target.Pattern);
+
+    // O que roda, como administrador, para as limpezas de pastas do sistema. Devolve um código de saída.
     internal static int RunElevated(string actionId)
     {
         CleanupTarget target = Targets.Single(t => t.ActionId == actionId);

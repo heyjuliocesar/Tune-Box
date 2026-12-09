@@ -191,8 +191,79 @@ public sealed class CleanupTests : IDisposable
             ["limpeza.despejos"] = Path.Combine(local, "CrashDumps"),
             ["limpeza.cache-directx"] = Path.Combine(local, "D3DSCache"),
             ["limpeza.temp-windows"] = Path.Combine(windows, "Temp"),
+            ["limpeza.miniaturas"] = Path.Combine(local, @"Microsoft\Windows\Explorer"),
+            ["limpeza.relatorios-erro"] = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), @"Microsoft\Windows\WER"),
+            ["limpeza.cache-windows-update"] = Path.Combine(windows, @"SoftwareDistribution\Download"),
         };
 
         Assert.Equal(esperado, Cleanup.Targets.ToDictionary(t => t.ActionId, t => t.Folder));
+    }
+
+    // ---------- 1.7: miniaturas, relatórios de erro e cache do Windows Update ----------
+
+    // O filtro vale só para o primeiro nível: na pasta do Explorer só entram os arquivos
+    // "thumbcache_*.db" (o cache de ícones e o resto ficam); dentro de uma pasta que passou no
+    // filtro (como ReportArchive), entra tudo.
+    [Fact]
+    public void O_filtro_escolhe_so_o_primeiro_nivel()
+    {
+        Arquivo("thumbcache_256.db", 100, dias: 3);
+        Arquivo("iconcache_256.db", 1000, dias: 3);
+        Arquivo(@"outra\thumbcache_32.db", 10000, dias: 3);
+
+        Assert.Equal(new SweepResult(1, 100, 0), Cleanup.Sweep(Raiz, Corte, delete: false, pattern: "thumbcache_*.db"));
+    }
+
+    [Fact]
+    public void Pasta_que_passa_no_filtro_entra_inteira()
+    {
+        Arquivo(@"ReportArchive\AppCrash_x\Report.wer", 100, dias: 3);
+        Arquivo(@"ReportQueue\Report.wer", 50, dias: 3);
+        Arquivo(@"ERC\config.xml", 1000, dias: 3);
+
+        SweepResult r = Cleanup.Sweep(Raiz, Corte, delete: true, pattern: "Report*");
+
+        Assert.Equal(new SweepResult(2, 150, 0), r);
+        Assert.True(File.Exists(Path.Combine(Raiz, @"ERC\config.xml")));
+    }
+
+    // Cache que o Windows refaz sozinho (as miniaturas) não precisa esperar 24 horas: o que está
+    // em uso é pulado do mesmo jeito.
+    [Fact]
+    public void Alvo_com_idade_zero_limpa_tambem_o_recente()
+    {
+        Arquivo("thumbcache_96.db", 100, dias: 0);
+        var alvo = new CleanupTarget("limpeza.miniaturas", Raiz, "thumbcache_*.db", TimeSpan.Zero);
+
+        DateTime depois = Agora.AddSeconds(1); // a medição sempre vem depois de o arquivo ser gravado
+        Assert.Equal(1, Cleanup.Measure(alvo, depois).Files);
+        Assert.Equal(1, Cleanup.Run(alvo, Path.Combine(_pasta, "h.jsonl"), depois).Files);
+        Assert.False(File.Exists(Path.Combine(Raiz, "thumbcache_96.db")));
+    }
+
+    [Fact]
+    public void Os_filtros_e_idades_dos_alvos_novos()
+    {
+        CleanupTarget Alvo(string id) => Cleanup.Targets.Single(t => t.ActionId == id);
+
+        Assert.Equal(("thumbcache_*.db", TimeSpan.Zero), (Alvo("limpeza.miniaturas").Pattern, Alvo("limpeza.miniaturas").MinAge));
+        Assert.Equal(("Report*", Cleanup.MinAge), (Alvo("limpeza.relatorios-erro").Pattern, Alvo("limpeza.relatorios-erro").MinAge));
+        Assert.Equal(("*", Cleanup.MinAge), (Alvo("limpeza.cache-windows-update").Pattern, Alvo("limpeza.cache-windows-update").MinAge));
+        Assert.Equal(("*", Cleanup.MinAge), (Alvo("limpeza.temp-usuario").Pattern, Alvo("limpeza.temp-usuario").MinAge));
+    }
+
+    [Theory]
+    [InlineData("limpeza.miniaturas", false)]
+    [InlineData("limpeza.relatorios-erro", true)]
+    [InlineData("limpeza.cache-windows-update", true)]
+    public void Os_alvos_novos_estao_no_catalogo(string id, bool administrador)
+    {
+        Assert.True(ActionCatalog.TryGet(id, out CatalogAction? acao));
+        Assert.Equal(administrador, acao!.RequiresAdmin);
+        Assert.False(acao.Reversible);
+        // Sem administrador, a ação de administrador não roda e diz o motivo (não toca no PC).
+        if (administrador)
+            Assert.Equal(AdminCode.NeedsAdmin, ActionCatalog.RunAdmin(id, elevated: false).Code);
     }
 }

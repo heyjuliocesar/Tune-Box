@@ -28,8 +28,8 @@ public sealed partial class CleanupView : UserControl
         Ui.HideWhenEmpty(State);
 
         // A ordem da tela: do mais inofensivo para o que pede mais cuidado.
-        string[] order = [Cleanup.UserTemp, Cleanup.CrashDumps, Cleanup.ShaderCache,
-            ActionCatalog.CleanRecycleBin, Cleanup.WindowsTemp];
+        string[] order = [Cleanup.UserTemp, Cleanup.CrashDumps, Cleanup.ShaderCache, Cleanup.Thumbnails,
+            ActionCatalog.CleanRecycleBin, Cleanup.ErrorReports, Cleanup.WindowsTemp, Cleanup.UpdateCache];
         foreach (string id in order)
         {
             ActionCatalog.TryGet(id, out CatalogAction? action);
@@ -82,7 +82,6 @@ public sealed partial class CleanupView : UserControl
     // Mede cada item sem apagar nada. É a mesma varredura da limpeza, com delete = false.
     private async void MeasureItems()
     {
-        DateTime cutoff = DateTime.UtcNow - Cleanup.MinAge;
         foreach (Item item in _items)
         {
             // A pasta de temporários do Windows só abre como administrador: sem ele, não dá para medir.
@@ -96,7 +95,7 @@ public sealed partial class CleanupView : UserControl
             item.Size.Text = "Medindo...";
             item.Found = await Task.Run(() => item.Target is null
                 ? RecycleBin.Query()
-                : Cleanup.Sweep(item.Target.Folder, cutoff, delete: false));
+                : Cleanup.Measure(item.Target, DateTime.UtcNow));
             item.Size.Text = item.Found switch
             {
                 null => "Não foi possível medir.",
