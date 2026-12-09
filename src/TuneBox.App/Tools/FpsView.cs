@@ -16,6 +16,7 @@ internal sealed class FpsView : UserControl
     private readonly ProgressBar _progress = new() { IsIndeterminate = true, Visibility = Visibility.Collapsed };
     private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _result = new() { TextWrapping = TextWrapping.Wrap, FontSize = 18 };
+    private readonly TextBlock _compare = new() { TextWrapping = TextWrapping.Wrap }; // 1.9: o benchmark
 
     // Um programa com janela: o que aparece na lista e o nome do .exe que vai para o PresentMon.
     private sealed record Game(string Label, string Exe)
@@ -49,7 +50,8 @@ internal sealed class FpsView : UserControl
         page.Children.Add(_progress);
         page.Children.Add(_state);
         page.Children.Add(_result);
-        Ui.HideWhenEmpty(_state, _result);
+        page.Children.Add(_compare);
+        Ui.HideWhenEmpty(_state, _result, _compare);
         Content = page;
 
         // O PresentMon lê os eventos de quadro do Windows, e isso só funciona como administrador.
@@ -84,15 +86,24 @@ internal sealed class FpsView : UserControl
         _measure.IsEnabled = false;
         _progress.Visibility = Visibility.Visible;
         _result.Text = "";
+        _compare.Text = "";
         _state.Text = $"Medindo {game.Exe} por {seconds} segundos. Volte para o jogo e jogue normalmente.";
         try
         {
+            // 1.9: enquanto o PresentMon mede, a temperatura da placa de vídeo é lida a cada 3 segundos.
+            using var done = new CancellationTokenSource();
+            Task<int?> hottest = Task.Run(() => HottestGpu(done.Token));
             (int code, string output, string error) = await Task.Run(() => RunPresentMon(game.Exe, seconds));
+            done.Cancel();
+            int? gpuMax = await hottest;
+
             FpsResult? r = Fps.Summarize(Fps.ParseCsv(output.Split('\n', StringSplitOptions.TrimEntries)));
             if (r is not null)
             {
                 _state.Text = $"{game.Exe}, {Format.Count(r.Frames)} quadros em {seconds} segundos.";
-                _result.Text = $"Média: {r.Average:0} FPS · 1% mais lentos: {r.Low1:0} FPS · pior quadro: {r.WorstMs:0} ms";
+                _result.Text = $"Média: {r.Average:0} FPS · 1% mais lentos: {r.Low1:0} FPS · pior quadro: {r.WorstMs:0} ms" +
+                               (gpuMax is { } t ? $"\nPlaca de vídeo chegou a {t} °C." : "");
+                _compare.Text = await Task.Run(() => Save(game.Exe, r, gpuMax));
             }
             else if (code != 0)
                 _state.Text = $"O PresentMon não conseguiu medir (código {code}). " + error.Split('\n')[0].Trim();
@@ -109,6 +120,31 @@ internal sealed class FpsView : UserControl
             _progress.Visibility = Visibility.Collapsed;
             _measure.IsEnabled = App.IsAdmin;
         }
+    }
+
+    // Guarda a medição com o perfil que está valendo e devolve a comparação com a anterior do mesmo
+    // jogo. É o benchmark: medir, trocar de perfil, medir de novo.
+    private static string Save(string game, FpsResult r, int? gpuMax)
+    {
+        string profile = Summaries.Profile(Tuning.Read(Microsoft.Win32.Registry.CurrentUser), Tuning.PowerPlans(),
+            Prefs.Current.CustomProfile);
+        var record = new FpsRecord(DateTime.Now, game, profile, r.Average, r.Low1, r.WorstMs, gpuMax);
+        FpsRecord? before = FpsLog.Last(FpsLog.Read(FpsLog.Path), game);
+        try { FpsLog.Append(FpsLog.Path, record); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "Não deu para guardar a medição: " + e.Message; }
+        return profile + ". " + FpsLog.Compare(before, record);
+    }
+
+    // A maior temperatura da placa de vídeo até "stop" ser cancelado. null = não deu para ler.
+    private static int? HottestGpu(CancellationToken stop)
+    {
+        int? max = null;
+        while (!stop.IsCancellationRequested)
+        {
+            foreach (GpuTemp g in Temperatures.ReadGpus()) max = Math.Max(max ?? g.Celsius, g.Celsius);
+            stop.WaitHandle.WaitOne(3000);
+        }
+        return max;
     }
 
     // Roda o PresentMon e devolve o código de saída, o CSV e as mensagens de erro. Roda fora da

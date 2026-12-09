@@ -21,6 +21,15 @@
                        Text="Mostra quanto do processador está ocupado agora. É normal subir e descer o tempo todo." />
         </StackPanel>
 
+        <StackPanel Spacing="6">
+            <TextBlock Text="Temperaturas" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <StackPanel x:Name="TempLines" Spacing="4">
+                <TextBlock Text="Lendo os sensores..." />
+            </StackPanel>
+            <TextBlock Style="{StaticResource TuneBoxHintStyle}"
+                       Text="Jogando, a placa de vídeo esquenta bem mais que parada. Se passar de uns 85 °C, vale limpar a poeira e conferir a ventilação do gabinete." />
+        </StackPanel>
+
         <StackPanel Spacing="10">
             <TextBlock Text="Unidades de disco" Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock x:Name="DriveState" Text="Lendo as unidades..." />

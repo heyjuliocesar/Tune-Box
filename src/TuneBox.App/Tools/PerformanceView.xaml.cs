@@ -36,8 +36,19 @@ public sealed partial class PerformanceView : UserControl
 
         UptimeText.Text = Format.Uptime(TimeSpan.FromMilliseconds(Environment.TickCount64));
 
+        // A temperatura muda devagar e ler custa abrir o nvidia-smi: a cada 5 segundos.
+        if (_pulses % 5 == 0) RefreshTemperatures();
         // As unidades mudam devagar: reler a cada 10 segundos basta.
         if (_pulses++ % 10 == 0) RefreshDrives();
+    }
+
+    // 1.9: a leitura roda fora da thread da tela (abrir o nvidia-smi leva ~100 ms).
+    private async void RefreshTemperatures()
+    {
+        List<string> lines = await Task.Run(() => Temperatures.Describe(Temperatures.ReadGpus(), Temperatures.ReadCpu()));
+        while (TempLines.Children.Count < lines.Count) TempLines.Children.Add(new TextBlock());
+        while (TempLines.Children.Count > lines.Count) TempLines.Children.RemoveAt(TempLines.Children.Count - 1);
+        for (int i = 0; i < lines.Count; i++) ((TextBlock)TempLines.Children[i]).Text = lines[i];
     }
 
     // Ler as unidades pode demorar (um HD parado precisa girar antes de responder),
