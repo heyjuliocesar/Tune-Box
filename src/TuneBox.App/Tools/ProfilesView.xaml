@@ -18,7 +18,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.ColumnSpan="2" Style="{StaticResource TuneBoxHintStyle}"
-                   Text="Um perfil ajusta de uma vez as animações do Windows, a transparência, o plano de energia e o Modo de Jogo. O TuneBox ainda não mede FPS, então não promete ganho: mostra o que muda e deixa desfazer." />
+                   Text="Um perfil ajusta de uma vez as animações e os efeitos visuais do Windows (os das Opções de Desempenho), a transparência, o plano de energia e o Modo de Jogo. O TuneBox ainda não mede FPS, então não promete ganho: mostra o que muda e deixa desfazer." />
 
         <StackPanel Grid.Row="1" Spacing="12">
             <TextBlock Text="Escolha um perfil" Style="{StaticResource SubtitleTextBlockStyle}"
@@ -46,6 +46,12 @@
                 </Grid>
                 <ComboBox x:Name="PlanBox" Header="Plano de energia" MinWidth="220"
                           SelectionChanged="Custom_Changed" />
+                <!-- Os doze efeitos visuais: as caixas são criadas no código, uma por efeito.
+                     Expander = um título que abre e fecha o que está dentro dele. -->
+                <Expander Header="Efeitos visuais do Windows" HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Left">
+                    <StackPanel x:Name="EffectsPanel" />
+                </Expander>
             </StackPanel>
         </StackPanel>
 

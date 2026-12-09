@@ -26,6 +26,14 @@ public sealed partial class ProfilesView : UserControl
         // Tag guarda o perfil junto da opção; a do personalizado guarda só o nome.
         AddChoice(CustomName, "Você escolhe cada ajuste. O TuneBox guarda a sua escolha.", CustomName);
 
+        // Uma caixa de marcar por efeito visual; Tag guarda qual efeito ela representa.
+        foreach (VisualEffect effect in Tuning.Effects)
+        {
+            var box = new CheckBox { Content = effect.Name, Tag = effect.Flag };
+            box.Click += Custom_Changed;
+            EffectsPanel.Children.Add(box);
+        }
+
         Loaded += (_, _) =>
         {
             Load();
@@ -87,6 +95,10 @@ public sealed partial class ProfilesView : UserControl
         ContentAnimationsBox.IsChecked = start.ContentAnimations;
         TransparencyBox.IsChecked = start.Transparency;
         GameModeBox.IsChecked = start.GameMode;
+        // Personalizado guardado antes da 1.5 não tem os efeitos: usa os do PC.
+        VisualEffects effects = start.Effects ?? _current.Effects ?? VisualEffects.All;
+        foreach (CheckBox box in EffectsPanel.Children.Cast<CheckBox>())
+            box.IsChecked = effects.HasFlag((VisualEffects)box.Tag);
 
         PlanBox.Items.Clear();
         foreach (Guid plan in Tuning.PlanChoices(_plans, _current.PowerPlan))
@@ -107,7 +119,10 @@ public sealed partial class ProfilesView : UserControl
         ContentAnimations: ContentAnimationsBox.IsChecked == true,
         Transparency: TransparencyBox.IsChecked == true,
         PowerPlan: PlanBox.SelectedItem is ComboBoxItem item ? (Guid)item.Tag : _current.PowerPlan,
-        GameMode: GameModeBox.IsChecked == true);
+        GameMode: GameModeBox.IsChecked == true,
+        // Junta num número só as marcas das caixas marcadas (| é o "ou" bit a bit, como em C).
+        Effects: EffectsPanel.Children.Cast<CheckBox>().Where(b => b.IsChecked == true)
+            .Aggregate(VisualEffects.None, (sum, b) => sum | (VisualEffects)b.Tag));
 
     // O usuário mexeu num ajuste: guarda nas preferências do TuneBox (não no Windows) e refaz a prévia.
     private void Custom_Changed(object sender, RoutedEventArgs e)
@@ -146,6 +161,9 @@ public sealed partial class ProfilesView : UserControl
             : changes.Select(c => "• " + c).ToList();
         if (SelectedTag is Profile profile && !_plans.Contains(profile.PowerPlan))
             lines.Add($"Este PC não tem o plano de energia \"{Tuning.PlanName(profile.PowerPlan)}\"; o plano atual fica como está.");
+
+        if (Tuning.NeedsSignOut(_current, target))
+            lines.Add("Alguns destes efeitos só aparecem depois de sair da conta do Windows e entrar de novo.");
 
         Preview.Text = string.Join("\n", lines);
         ApplyButton.IsEnabled = changes.Count > 0;

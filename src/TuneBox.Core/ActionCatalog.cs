@@ -84,7 +84,7 @@ public static class ActionCatalog
             "Não dá para voltar à versão anterior pelo TuneBox. Se precisar, reinstale a versão antiga pelo site do aplicativo."),
 
         new(ApplyProfile, "Aplicar um perfil",
-            "Ajusta de uma vez as animações do Windows, a transparência, o plano de energia e o Modo de Jogo.",
+            "Ajusta de uma vez as animações e os efeitos visuais do Windows, a transparência, o plano de energia e o Modo de Jogo.",
             "Só mexe nesses ajustes do Windows. Nenhum programa é instalado, removido ou desligado.",
             Risk.Safe, Evidence.Plausible, RequiresAdmin: false, Reversible: true,
             "Use Desfazer no Histórico: os ajustes voltam exatamente ao que eram."),

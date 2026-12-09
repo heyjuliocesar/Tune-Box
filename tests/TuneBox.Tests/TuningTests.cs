@@ -57,7 +57,7 @@ public sealed class TuningTests : IDisposable
 
         TuningState alvo = Tuning.Target(fps, atual, [Tuning.Balanced, Tuning.HighPerformance]);
 
-        Assert.Equal(new TuningState(false, false, false, Tuning.HighPerformance, true), alvo);
+        Assert.Equal(new TuningState(false, false, false, Tuning.HighPerformance, true, VisualEffects.None), alvo);
     }
 
     // Notebooks novos costumam ter só o plano Equilibrado. O TuneBox não cria planos.
@@ -177,6 +177,134 @@ public sealed class TuningTests : IDisposable
         ], Tuning.Describe(new TuningState(false, true, false, Tuning.HighPerformance, true)));
     }
 
+    // ---------- Efeitos visuais (1.5) ----------
+    // São os itens de "Opções de Desempenho > Efeitos Visuais" do Windows. Oito mudam por uma
+    // função do Windows (só LIDOS nos testes) e quatro pelo registro (testados na chave de rascunho).
+
+    private const string Advanced = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+    private const string Dwm = @"Software\Microsoft\Windows\DWM";
+
+    [Fact]
+    public void Sao_doze_efeitos_cada_um_com_nome_e_marca_propria()
+    {
+        Assert.Equal(12, Tuning.Effects.Count);
+        Assert.Equal(12, Tuning.Effects.Select(e => e.Flag).Distinct().Count());
+        Assert.Equal(12, Tuning.Effects.Select(e => e.Name).Distinct().Count());
+        // Juntas, as marcas formam "todos": nenhum efeito fica fora de VisualEffects.All.
+        Assert.Equal(VisualEffects.All, Tuning.Effects.Aggregate(VisualEffects.None, (soma, e) => soma | e.Flag));
+    }
+
+    [Theory]
+    [InlineData("fps-maximo", VisualEffects.None)]
+    [InlineData("fps-com-animacao", VisualEffects.None)]
+    [InlineData("dia-a-dia", VisualEffects.All)]
+    [InlineData("visual-completo", VisualEffects.All)]
+    public void Cada_perfil_diz_o_que_faz_com_os_efeitos(string id, VisualEffects esperado)
+    {
+        Profile perfil = Tuning.Profiles.Single(p => p.Id == id);
+
+        Assert.Equal(esperado, Tuning.Target(perfil, Tudo, [Tuning.Balanced, Tuning.HighPerformance]).Effects);
+    }
+
+    [Fact]
+    public void A_previa_cita_cada_efeito_que_muda_pelo_nome()
+    {
+        var antes = Tudo with { Effects = VisualEffects.All };
+        var depois = antes with { Effects = VisualEffects.All & ~VisualEffects.DropShadow & ~VisualEffects.Peek };
+
+        Assert.Equal(
+            ["Sombra sob as janelas: ligado → desligado", "Espiar a área de trabalho (Peek): ligado → desligado"],
+            Tuning.Changes(antes, depois));
+    }
+
+    // Fotografias antigas do histórico (até a 1.4) não têm os efeitos: null quer dizer "não mexa".
+    [Fact]
+    public void Sem_efeitos_na_fotografia_nada_de_efeito_muda()
+    {
+        var antes = Tudo with { Effects = VisualEffects.All };
+
+        Assert.Empty(Tuning.Changes(antes, Tudo)); // Tudo foi criado sem efeitos (null)
+
+        TuningState antiga = Tuning.Parse("{\"WindowAnimations\":true,\"ContentAnimations\":true,\"Transparency\":true,\"PowerPlan\":\"381b4222-f694-41f0-9685-ff5bb260df2e\",\"GameMode\":true}");
+        Assert.Null(antiga.Effects);
+    }
+
+    [Fact]
+    public void Os_efeitos_vao_e_voltam_na_fotografia()
+    {
+        var estado = Tudo with { Effects = VisualEffects.MenuAnimation | VisualEffects.Peek };
+
+        Assert.Equal(estado, Tuning.Parse(Tuning.Serialize(estado)));
+    }
+
+    [Fact]
+    public void Sem_valor_no_registro_os_quatro_efeitos_do_registro_contam_como_ligados()
+    {
+        VisualEffects lidos = Tuning.Read(_usuario).Effects!.Value;
+
+        Assert.True(lidos.HasFlag(VisualEffects.TaskbarAnimations));
+        Assert.True(lidos.HasFlag(VisualEffects.TranslucentSelection));
+        Assert.True(lidos.HasFlag(VisualEffects.IconLabelShadow));
+        Assert.True(lidos.HasFlag(VisualEffects.Peek));
+    }
+
+    [Fact]
+    public void Aplicar_grava_no_registro_so_os_efeitos_que_mudaram_e_le_de_volta()
+    {
+        TuningState atual = Tuning.Read(_usuario); // os oito efeitos da função do Windows: valores reais, só lidos
+        // Só dois efeitos do registro mudam; os outros ficam iguais, então nada do PC real é tocado.
+        VisualEffects alvo = atual.Effects!.Value & ~VisualEffects.TaskbarAnimations & ~VisualEffects.Peek;
+
+        Tuning.Apply(_usuario, atual, atual with { Effects = alvo });
+
+        Assert.Equal(0, Valor(Advanced, "TaskbarAnimations"));
+        Assert.Equal(0, Valor(Dwm, "EnableAeroPeek"));
+        Assert.Null(Valor(Advanced, "ListviewAlphaSelect")); // não mudou: não foi criado
+        Assert.Equal(alvo, Tuning.Read(_usuario).Effects);   // a leitura de volta confirma
+    }
+
+    [Fact]
+    public void Desfazer_devolve_os_efeitos_fotografados()
+    {
+        TuningState antes = Tuning.Read(_usuario);
+        string fotografia = Tuning.Serialize(antes);
+
+        Tuning.Apply(_usuario, antes, antes with { Effects = antes.Effects!.Value & ~VisualEffects.IconLabelShadow });
+        Tuning.Apply(_usuario, Tuning.Read(_usuario), Tuning.Parse(fotografia));
+
+        Assert.Equal(antes, Tuning.Read(_usuario));
+        Assert.Equal(1, Valor(Advanced, "ListviewShadow"));
+    }
+
+    // O personalizado guardado antes da 1.5 não tem efeitos: o alvo herda os do PC, para a
+    // comparação "o PC já está neste perfil" continuar valendo.
+    [Fact]
+    public void Personalizado_sem_efeitos_herda_os_do_PC()
+    {
+        var atual = Tudo with { Effects = VisualEffects.Peek };
+
+        Assert.Equal(VisualEffects.Peek, Tuning.Target(Tudo, atual, [Tuning.Balanced]).Effects);
+    }
+
+    [Fact]
+    public void So_os_efeitos_do_registro_pedem_sair_da_conta()
+    {
+        var antes = Tudo with { Effects = VisualEffects.All };
+
+        Assert.False(Tuning.NeedsSignOut(antes, antes with { Effects = VisualEffects.All & ~VisualEffects.MenuAnimation }));
+        Assert.True(Tuning.NeedsSignOut(antes, antes with { Effects = VisualEffects.All & ~VisualEffects.Peek }));
+        Assert.False(Tuning.NeedsSignOut(antes, Tudo)); // sem efeitos conhecidos: nada muda
+    }
+
+    [Fact]
+    public void O_estado_atual_resume_os_efeitos_numa_linha()
+    {
+        var estado = new TuningState(false, true, false, Tuning.HighPerformance, true,
+            VisualEffects.MenuAnimation | VisualEffects.Peek | VisualEffects.DropShadow);
+
+        Assert.Equal("Efeitos visuais: 3 de 12 ligados", Tuning.Describe(estado)[^1]);
+    }
+
     // ---------- Perfil personalizado (1.2) ----------
 
     [Fact]
@@ -231,7 +359,7 @@ public sealed class TuningTests : IDisposable
         Assert.Equal("Ajustes personalizados (nenhum dos perfis)",
             Summaries.Profile(meu with { Transparency = false }, planos, custom: meu));
         // Personalizado igual a um perfil pronto: vale o nome do pronto.
-        var igualAoVisual = new TuningState(true, true, true, Tuning.Balanced, true);
+        var igualAoVisual = new TuningState(true, true, true, Tuning.Balanced, true, VisualEffects.All);
         Assert.Equal("Perfil atual: Visual completo", Summaries.Profile(igualAoVisual, planos, custom: igualAoVisual));
     }
 
@@ -241,9 +369,9 @@ public sealed class TuningTests : IDisposable
         Guid[] planos = [Tuning.Balanced, Tuning.HighPerformance];
 
         Assert.Equal("Perfil atual: FPS máximo",
-            Summaries.Profile(new TuningState(false, false, false, Tuning.HighPerformance, true), planos));
+            Summaries.Profile(new TuningState(false, false, false, Tuning.HighPerformance, true, VisualEffects.None), planos));
         Assert.Equal("Perfil atual: Visual completo",
-            Summaries.Profile(new TuningState(true, true, true, Tuning.Balanced, true), planos));
+            Summaries.Profile(new TuningState(true, true, true, Tuning.Balanced, true, VisualEffects.All), planos));
         // Combinação que não é nenhum dos quatro (Modo de Jogo desligado, por exemplo).
         Assert.Equal("Ajustes personalizados (nenhum dos perfis)",
             Summaries.Profile(new TuningState(true, true, true, Tuning.Balanced, false), planos));
