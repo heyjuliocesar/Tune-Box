@@ -11,9 +11,9 @@ fazer, qual é o risco e como desfazer.
 
 ## Situação
 
-Versão **1.4.0 em validação**. O código está completo e os testes automáticos passam. Falta
-validar numa máquina virtual tudo o que altera o sistema e usar o app por uma semana. Ainda não
-há release para baixar. O andamento fica em [docs/planejamento.md](docs/planejamento.md), seção 13.
+Versão **1.5.0 em teste pelo autor**. O código está completo e os testes automáticos passam.
+Parte do que altera o sistema já rodou de verdade no PC do autor (perfis, sfc, exame do disco);
+instalar atualizações e drivers, desinstalar e limpar ainda não. Ainda não há release para baixar. O andamento fica em [docs/planejamento.md](docs/planejamento.md), seção 13.
 
 ## O que faz
 
@@ -23,7 +23,7 @@ agora; abrir mostra as ferramentas da área.
 | Área | Ferramenta | O que faz | Altera o PC? |
 |---|---|---|---|
 | Meu PC | Desempenho | Uso de memória, processador e discos, ao vivo | Não |
-| Meu PC | Processos | Os programas abertos, com memória e processador, e o botão Encerrar nos da sua conta | Sim |
+| Meu PC | Processos | Os programas abertos (cada um com os processos que abriu), com memória e processador; a lista se atualiza sozinha e tem o botão Encerrar nos da sua conta | Sim |
 | Meu PC | Disco | Cada disco e o que o Windows diz da saúde dele | Não |
 | Meu PC | Espaço | Quais pastas ocupam mais espaço, da maior para a menor | Não |
 | Meu PC | Segurança | Se o antivírus e o firewall estão ligados | Não |
@@ -32,10 +32,10 @@ agora; abrir mostra as ferramentas da área.
 | Limpeza | Desinstalar | Lista os aplicativos que o winget conhece e desinstala um por vez | Sim |
 | Limpeza | Apps pré-instalados | Remove da sua conta apps que vieram com o Windows, de uma lista fechada (nunca Edge, Store ou peças do sistema) | Sim |
 | Limpeza | Tarefas agendadas | Liga e desliga as tarefas que não são do Windows e que a sua conta pode alterar | Sim, com Desfazer |
-| Perfis | Perfis | Animações, transparência, plano de energia e Modo de Jogo de uma vez: quatro perfis prontos e um personalizado | Sim, com Desfazer |
+| Perfis | Perfis | Animações, os 12 efeitos visuais do Windows, transparência, plano de energia e Modo de Jogo de uma vez: quatro perfis prontos e um personalizado | Sim, com Desfazer |
 | Perfis | Privacidade | Seis interruptores da sua conta: anúncios, sugestões, busca na web e botão do Copilot | Sim, com Desfazer |
-| Manutenção | Atualizações | Atualiza aplicativos pelo winget e instala as atualizações do Windows (menos drivers, opcionais e prévias) | Só depois de você confirmar |
-| Manutenção | Drivers | Lista os drivers instalados e leva à página oficial do fabricante; não baixa nem instala | Não |
+| Manutenção | Atualizações | Atualiza aplicativos pelo winget, um a um ou com "Marcar todos", e instala as atualizações do Windows (menos drivers, opcionais e prévias) | Só depois de você confirmar |
+| Manutenção | Drivers | Procura drivers novos só no Windows Update e instala, com ponto de restauração antes; também lista os instalados. Não abre site nem usa repositório de terceiros | Só depois de você confirmar |
 | Manutenção | Reparo | Roda DISM, sfc e o exame do disco e guarda o relatório | Sim |
 | (canto) | Histórico | Tudo o que o TuneBox já alterou, com Desfazer onde há volta | — |
 | (canto) | Configurações | Papel de parede e movimento do próprio TuneBox | Não |
@@ -57,8 +57,8 @@ quando se escolhe "Movimento reduzido" nas Configurações, e somem na bateria e
 - Não desliga antivírus, firewall nem outra proteção do Windows.
 - Não promete ganho de desempenho sem medir antes e depois.
 - Não "limpa o registro", não mexe em serviços em massa e não remove partes do Windows.
-- Não envia nenhum dado para fora do PC. Só usa a internet quando você clica em "Procurar" na
-  tela Atualizações.
+- Não envia nenhum dado para fora do PC. Só usa a internet quando você clica em "Procurar" nas
+  telas Atualizações e Drivers.
 
 ## Como a segurança funciona
 
@@ -130,6 +130,10 @@ and Windows Update installation through the elevated helper.
 
 Version 1.4 adds per-account privacy switches and removal of preinstalled apps from a fixed list.
 
-Status: 1.4.0 in validation. Code and automated tests are complete; virtual-machine validation
-of the system-changing actions is pending, and there is no release yet. The interface is in
+Version 1.5 asks for administrator once at start, covers the 12 Windows visual effects in
+profiles, adds driver search and install through Windows Update only (restore point first),
+select-all for app updates, search boxes in long lists and one progress panel for every task.
+
+Status: 1.5.0 in testing by the author. Code and automated tests are complete; some
+system-changing actions have run for real, others have not, and there is no release yet. The interface is in
 Brazilian Portuguese.

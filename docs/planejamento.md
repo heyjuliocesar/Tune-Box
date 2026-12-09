@@ -20,7 +20,7 @@ Frase da marca: "Uma vida extra para o seu PC".
 3. Nenhuma proteção de segurança é desligada.
 4. ~~Administrador só quando a ação exige.~~ Desde a 1.5 (decisão do Júlio em 08/12/2026): o app pede administrador ao abrir. O que roda com esse poder continua sendo só o catálogo fechado de ações.
 5. Nenhuma promessa de ganho sem medição antes e depois.
-6. Drivers só do Windows Update e do fabricante.
+6. Drivers só do Windows Update. Desde a 1.5 o app procura e instala por ele, com ponto de restauração antes; nada de site nem de repositório de terceiros (antes: "do Windows Update e do fabricante", só com link).
 7. Respeitar licenças; nada de código, ícones ou identidade visual de software proprietário.
 8. Separar fato verificado de hipótese.
 
@@ -64,6 +64,7 @@ Licenças verificadas nas páginas dos repositórios; o código-fonte deles não
 | 1.2 Conhecer | Drivers, só listar e levar à fonte oficial (Manutenção); espaço em disco, só leitura (Meu PC); perfil personalizado (Perfis) | Só o perfil |
 | 1.3 Controlar | Processos (Meu PC); desinstalar apps e tarefas agendadas (Limpeza); instalar atualizações do Windows (Manutenção) | Sim |
 | 1.4 Privacidade e jogos | Remover apps pré-instalados (Limpeza); privacidade, telemetria e recursos de IA (área a decidir); medir FPS (Perfis) | Sim |
+| 1.5 Correções e melhorias | `docs/superpowers/plans/2026-12-08-1.5-correcoes.md`: administrador ao abrir (o ajudante saiu), perfis com os 12 efeitos visuais, os 7 defeitos do QA da 1.4, progresso em toda tarefa, busca nas listas, Processos se atualizando sozinho, "Marcar todos" nas atualizações, drivers pelo Windows Update | Sim |
 | Depois | Avisos, benchmark, temperaturas, os demais itens P3 e mais papéis de parede | |
 
 Cada versão começa com um desenho curto aprovado pelo Júlio e termina com o teste dele. O que altera
@@ -147,6 +148,7 @@ A máquina virtual não serve para FPS, Modo de Jogo, energia de notebook nem fl
 - Quanta memória o app usa com cada ferramenta aberta. Só a tela inicial foi medida.
 - Quanto o fundo animado custa de verdade. A mesma compilação da 1.0 deu 6% de um núcleo em 07/12/2026 e de 27% a 30% em 08/12/2026; os fundos da 1.1 ficaram entre 22% e 25% nesse segundo dia (`docs/medicoes-1.1.md`). Falta descobrir o que muda de um dia para o outro (monitor apagado? outros programas?) e medir numa condição conhecida.
 - Se a memória continua subindo com o fundo rodando: na 1.1 foi de 50,7 para 56,2 MB em 1 min 37 s.
+- Na 1.5: instalar um driver pelo app nunca rodou (em 08/12/2026 o Windows Update não tinha driver novo para este PC; a busca respondeu em 13 s). Atualizar um aplicativo pelo caminho novo, "pela conta comum", nunca rodou com um instalador de verdade: o caminho só foi provado com `winget --version`; também não foi visto o botão "Tentar de novo como administrador". Se a conta de administrador for outra que a da área de trabalho, o arquivo com o código de saída do winget pode não ser gravado e a espera vai até o limite de 30 minutos. O painel de progresso foi visto pelo Júlio no sfc (porcentagem real); em Limpeza, Atualizações, Desinstalar e Drivers ainda não. O aviso "Fechar com uma tarefa rodando?" e a recusa de duas tarefas rivais não foram vistos ao vivo. As travadas de 59 a 85 ms ao abrir Processos, Inicialização e Desinstalar não foram mexidas.
 - Na 1.4: se os ajustes "Resultados da web na busca" e "Botão do Copilot" ainda têm efeito no Windows 11 atual (a tela avisa que podem não ter). Remover um app pré-instalado nunca rodou. O Recall e a telemetria do PC inteiro não têm interruptor: a conta não grava em `HKCU\Software\Policies` (conferido em 08/12/2026); fazer isso pelo ajudante, com administrador, é uma decisão em aberto. Medir FPS: adiado; as opções eram o PresentMon (precisa de autorização para baixar e de administrador) ou só apontar para a Xbox Game Bar.
 - Na 1.3: a instalação das atualizações do Windows nunca rodou (o código que baixa e instala só pode ser provado na máquina virtual); se "opcional", como o Windows Update informa, cobre mesmo todas as prévias (por isso o título também é conferido). Ligar e desligar uma tarefa agendada e desinstalar um app também nunca rodaram de verdade. O uso do processador de um grupo pode aparecer como 0 por uma leitura quando um processo do grupo fecha.
 - Na 1.2: se os botões da tela Drivers abrem a página certa no navegador (não foram clicados; as páginas da NVIDIA, da AMD e da Realtek responderam a um pedido de teste em 08/12/2026, a da Intel recusou o pedido automático). Se a contagem de espaço bate com o Explorador em pastas do OneDrive (este PC não foi conferido nisso).
@@ -180,9 +182,11 @@ aprova um desenho curto antes de cada versão.
 | 1.2 Conhecer | Pronto (288 testes no total) | Drivers lista os 19 drivers de outros fabricantes deste PC; Espaço mede as pastas e bate com o Windows (656,8 GB contados no C:, 651,4 GB usados segundo o Windows); o perfil personalizado mostra a prévia e, cancelado, não muda nada | Aplicar e desfazer o perfil personalizado na máquina virtual; o Júlio clicar nos botões das páginas dos fabricantes |
 | 1.3 Controlar | Pronto (374 testes no total) | Processos lista os programas abertos e só oferece Encerrar nos da conta; Desinstalar lista 69 aplicativos deste PC, sem as peças compartilhadas; Tarefas agendadas separa as 3 que a conta pode alterar das 10 que pedem administrador; a busca do Windows Update marca o que o TuneBox instalaria (4 de 4 em 08/12/2026) | Na máquina virtual: encerrar um programa pela tela, desinstalar, ligar e desligar uma tarefa e desfazer, instalar as atualizações do Windows |
 | 1.4 Privacidade | Pronto (410 testes no total). Medir FPS ficou para depois, por decisão do Júlio | Privacidade lê os seis ajustes da conta; Apps pré-instalados mostra só os da lista fechada que estão instalados; a área Perfis abre uma lista com Perfis e Privacidade | Na máquina virtual: mudar e desfazer um ajuste de privacidade (e ver se os de busca na web e do Copilot têm efeito), remover um app pré-instalado |
+| 1.5 Correções e melhorias | Pronto (485 testes no total) | Pelo Júlio, no PC dele, como administrador: perfis FPS máximo e Visual completo mudam as caixas das Opções de Desempenho do Windows; o sfc rodou até o fim com o painel de progresso (2 min 7 s, sem erro); o exame do disco funciona. Pelo Claude, numa cópia sem administrador: as 15 telas abrem; Processos se atualiza sozinho, mantém a rolagem e tira o programa encerrado em 0,3 s; busca nas listas; "Marcar todos" marca os 18 aplicativos achados; Drivers diz "não tem driver novo" | Rodar de verdade: atualizar aplicativos (os dois caminhos), instalar um driver quando houver, limpar, desinstalar. Ver a seção 11 |
 
-Desenho de cada entrega em `docs/superpowers/specs/`. Nenhuma ação que altera o sistema foi
-executada no PC do Júlio: só nos testes automáticos, em pastas e chaves de teste.
+Desenho de cada entrega em `docs/superpowers/specs/`. Até a 1.4 nenhuma ação que altera o sistema
+tinha sido executada no PC do Júlio. Na 1.5 a regra mudou (ele testa no próprio PC; o que não tem
+volta é avisado antes) e ele rodou perfis, sfc e o exame do disco.
 
 **O que falta para a 1.0 valer como pronta** (critérios da seção 5), em ordem:
 
