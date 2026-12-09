@@ -16,7 +16,7 @@ $c = [char]0xE7; $a = [char]0xE3; $o = [char]0xF5
 $areas = @(
     @{ nome = 'Meu PC'; telas = @('Desempenho', 'Processos', 'Disco', "Espa${c}o", "Seguran${c}a") },
     @{ nome = 'Limpeza'; telas = @('Limpeza', "Inicializa${c}${a}o", 'Desinstalar', "Apps pr$([char]0xE9)-instalados", 'Tarefas agendadas') },
-    @{ nome = 'Perfis'; telas = @('Perfis', 'Privacidade') },
+    @{ nome = 'Perfis'; telas = @('Perfis', 'Privacidade', 'FPS') },
     @{ nome = "Manuten${c}${a}o"; telas = @("Atualiza${c}${o}es", 'Drivers', 'Reparo') }
 )
 $script:p = $null; $script:h = 0

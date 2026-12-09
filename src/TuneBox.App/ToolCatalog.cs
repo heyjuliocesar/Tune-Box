@@ -69,6 +69,10 @@ internal static class ToolCatalog
             "Liga e desliga o que o Windows pode fazer com os dados da sua conta: anúncios, sugestões e recursos de IA.",
             "Muda ajustes da sua conta do Windows. Dá para desfazer pelo Histórico.",
             () => new PrivacyView(), Alters: true),
+        new("fps", "FPS", "",
+            "Mede os quadros por segundo de um jogo aberto: a média, os momentos mais lentos e o pior quadro.",
+            "Só mede: não muda nada no jogo nem no PC. Precisa do TuneBox aberto como administrador.",
+            () => new FpsView()),
         new("reparo", "Reparo", "",
             "Roda as ferramentas de conserto do próprio Windows (DISM, sfc e o exame do disco) e guarda o relatório.",
             "Pode demorar bastante. Só roda depois da sua confirmação.",
@@ -208,6 +212,7 @@ internal static class ToolStatus
         Lines["desinstalar"] = ("Abra para ver os aplicativos instalados", Ui.Info);
         // Processos mudam o tempo todo: a lista só é lida com a tela aberta.
         Lines["processos"] = ("Abra para ver os programas abertos", Ui.Info);
+        Lines["fps"] = ("Abra para medir o FPS de um jogo", Ui.Info);
 
         // A cada segundo: a situação do Desempenho (memória e processador já lidos pelo pulso).
         Pulse.Tick += () => Set("desempenho", (Summaries.Performance(Live.Memory, Live.Cpu), Ui.Info));
