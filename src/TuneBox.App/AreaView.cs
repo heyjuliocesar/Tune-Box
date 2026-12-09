@@ -35,7 +35,25 @@ internal sealed class AreaView : StackPanel
             texts.Children.Add(status);
 
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18 };
-            content.Children.Add(new FontIcon { Glyph = tool.Glyph, FontSize = 22 });
+            // 1.7: o selo de risco. Ferramenta que pode alterar o PC ganha um triângulo pequeno no
+            // canto do ícone; a que só lê fica sem selo. Parar o ponteiro sobre ele mostra o risco.
+            var icon = new Grid();
+            icon.Children.Add(new FontIcon { Glyph = tool.Glyph, FontSize = 22 });
+            if (tool.Alters)
+            {
+                var badge = new FontIcon
+                {
+                    Glyph = Ui.Warn,
+                    FontSize = 11,
+                    Foreground = Ui.BrushFor(Ui.Warn),
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    Margin = new Thickness(0, 0, -7, -5),
+                };
+                ToolTipService.SetToolTip(badge, tool.Risk);
+                icon.Children.Add(badge);
+            }
+            content.Children.Add(icon);
             content.Children.Add(texts);
 
             var row = new Button
@@ -44,6 +62,7 @@ internal sealed class AreaView : StackPanel
                 Content = content,
             };
             AutomationProperties.SetName(row, tool.Title);
+            if (tool.Alters) AutomationProperties.SetHelpText(row, "Altera o PC. " + tool.Risk); // o leitor de tela lê junto
             row.Click += (_, _) => ToolRequested?.Invoke(tool);
 
             // A linha fina entre um item e o seguinte.

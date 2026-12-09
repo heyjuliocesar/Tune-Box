@@ -40,6 +40,9 @@ public static class Privacy
             CurrentVersion + @"Explorer\Advanced", "ShowCopilotButton", Evidence.NoProvenGain),
     ];
 
+    // As chaves que os ajustes tocam: é o que a cópia do registro (RegistryBackup) guarda.
+    public static IReadOnlyList<string> Keys => Settings.Select(s => s.SubKey).Distinct().ToList();
+
     // Ligado, a não ser que o valor exista e seja 0. "is not 0" compara o tipo e o número juntos.
     public static bool IsOn(RegistryKey user, PrivacySetting setting)
     {

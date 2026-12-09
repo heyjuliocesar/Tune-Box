@@ -111,6 +111,7 @@ public sealed partial class HistoryView : UserControl
                     "Desfazer"))
                 return;
 
+            RegistryBackup.Save(Registry.CurrentUser, profile ? Tuning.Keys : StartupApps.Keys, "desfazer"); // 1.7: cópia das chaves em %LocalAppData%\TuneBox\registro antes de mexer.
             if (profile) Tuning.Apply(Registry.CurrentUser, now, before);
             else StartupApps.Restore(Places.Startup, entry.UndoData!);
             // O registro "desfez" aponta para o original (Undoes), que passa a aparecer como desfeito.
@@ -138,6 +139,7 @@ public sealed partial class HistoryView : UserControl
                     "Desfazer"))
                 return;
 
+            RegistryBackup.Save(Registry.CurrentUser, Privacy.Keys, "desfazer"); // 1.7: cópia das chaves em %LocalAppData%\TuneBox\registro antes de mexer.
             Privacy.Restore(Registry.CurrentUser, entry.UndoData!);
             History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
                 "O ajuste voltou ao valor anterior.", undoes: entry.Id));

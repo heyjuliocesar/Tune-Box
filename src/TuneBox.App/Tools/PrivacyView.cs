@@ -96,6 +96,7 @@ internal sealed class PrivacyView : UserControl
             try
             {
                 // Ordem importa: fotografa o valor atual, grava no histórico e SÓ ENTÃO altera.
+                RegistryBackup.Save(Registry.CurrentUser, Privacy.Keys, "privacidade"); // 1.7: cópia das chaves em %LocalAppData%\TuneBox\registro antes de mexer.
                 string undo = Privacy.Snapshot(Registry.CurrentUser, setting);
                 History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.PrivacyToggle,
                     (wanted ? "Ligou: " : "Desligou: ") + setting.Name, setting.What, undo));

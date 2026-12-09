@@ -194,6 +194,7 @@ public sealed partial class ProfilesView : UserControl
             IReadOnlyList<string> changes = Tuning.Changes(before, target);
 
             // Ordem importa: primeiro a fotografia vai para o histórico, depois a mudança.
+            RegistryBackup.Save(Registry.CurrentUser, Tuning.Keys, "perfil"); // 1.7: cópia das chaves em %LocalAppData%\TuneBox\registro antes de mexer.
             History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.ApplyProfile,
                 "Aplicou o perfil: " + name, string.Join("; ", changes), Tuning.Serialize(before)));
             Tuning.Apply(Registry.CurrentUser, before, target);

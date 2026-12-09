@@ -110,6 +110,9 @@ public static class StartupApps
         [property: JsonConverter(typeof(JsonStringEnumConverter))] StartupSource Source,
         string Name, byte[]? Previous);
 
+    // As chaves que o interruptor toca: é o que a cópia do registro (RegistryBackup) guarda.
+    public static IReadOnlyList<string> Keys { get; } = [Approved + "Run", Approved + "StartupFolder"];
+
     // A subchave de StartupApproved de cada lugar que o TuneBox pode alterar.
     private static string ApprovedKey(StartupSource source) => source switch
     {

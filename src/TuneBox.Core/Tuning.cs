@@ -203,6 +203,13 @@ public static class Tuning
 
     // ---------- O sistema de verdade ----------
 
+    // As chaves que um perfil toca: as do TuneBox e as que o próprio Windows grava quando recebe
+    // um ajuste (Control Panel\Desktop). É o que a cópia do registro (RegistryBackup) guarda.
+    public static IReadOnlyList<string> Keys => [PersonalizeKey, GameBarKey,
+        @"Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects",
+        @"Control Panel\Desktop", @"Control Panel\Desktop\WindowMetrics",
+        .. Effects.Where(e => e.Key is not null).Select(e => e.Key!).Distinct()];
+
     private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
     private const string GameBarKey = @"Software\Microsoft\GameBar";
 
