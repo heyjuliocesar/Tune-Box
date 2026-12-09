@@ -31,6 +31,8 @@ public sealed partial class UpdatesView : UserControl
         StackPanel page = Root; // o painel de fora da tela, nomeado no XAML
         page.Children.Insert(page.Children.IndexOf(AppsList), new JobPanel(_job));
         page.Children.Insert(page.Children.IndexOf(WindowsList), new JobPanel(_windowsJob));
+        // 2.0: os componentes de jogos ficam logo depois da lista de aplicativos.
+        page.Children.Insert(page.Children.IndexOf(AppsList) + 1, new GameComponentsPanel());
 
         _progress = DispatcherQueue.CreateTimer();
         _progress.Interval = TimeSpan.FromSeconds(2);

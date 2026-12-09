@@ -164,6 +164,13 @@ public static partial class Winget
     public static async Task<int> UpgradeAsync(AppUpgrade app) =>
         (await RunAsync(UpgradeArguments(app.Id), CancellationToken.None)).Exit;
 
+    // 2.0: instala um componente de jogos pelo identificador (conferido em InstallArguments).
+    public static async Task<int> InstallAsync(string id) =>
+        (await RunAsync(GameComponents.InstallArguments(id), CancellationToken.None)).Exit;
+
+    public static Task<int> InstallUnelevatedAsync(string id) =>
+        RunUnelevatedAsync(GameComponents.InstallArguments(id), TimeSpan.FromMinutes(30));
+
     // Pergunta ao winget o que está instalado e ele conhece. Não altera nada.
     public static async Task<WingetInstalled> InstalledAsync(CancellationToken ct = default)
     {
