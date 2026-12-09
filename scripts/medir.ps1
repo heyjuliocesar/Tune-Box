@@ -5,12 +5,13 @@
 param(
     [int]$Aberturas = 10,   # quantas vezes abrir o app para medir a abertura
     [int]$Segundos = 30,    # duracao de cada amostra de CPU/GPU
-    [int]$Amostras = 3      # amostras de CPU/GPU por estado
+    [int]$Amostras = 3,     # amostras de CPU/GPU por estado
+    [string]$Exe            # outro executavel (uma copia), em vez do Release do projeto
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\win32.ps1"
 
-$exe = Join-Path $PSScriptRoot '..\src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\TuneBox.App.exe'
+$exe = if ($Exe) { $Exe } else { Join-Path $PSScriptRoot '..\src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\TuneBox.App.exe' }
 $log = Join-Path $env:TEMP 'tunebox-medir.log'
 $dwmPid = (Get-Process dwm | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId | Select-Object -First 1).Id
 

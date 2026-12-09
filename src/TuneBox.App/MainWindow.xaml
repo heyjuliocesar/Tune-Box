@@ -41,7 +41,15 @@
                  direto sobre o fundo), por isso ele é um elemento à parte, ligado no código. -->
             <Border x:Name="ToolPanel" Grid.Row="1" Background="{ThemeResource TuneBoxPanelBrush}" CornerRadius="12" />
             <ScrollViewer Grid.Row="1" Padding="28,24">
-                <ContentPresenter x:Name="ToolContent" MaxWidth="760" HorizontalAlignment="Left" />
+                <!-- 1.5: o conteúdo ocupa a largura do painel, até 1040. A coluna "*" com MaxWidth
+                     cresce até o limite e o que sobrar fica vazio à direita (conteúdo à esquerda). -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MaxWidth="1040" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ContentPresenter x:Name="ToolContent" HorizontalContentAlignment="Stretch" />
+                </Grid>
             </ScrollViewer>
         </Grid>
 

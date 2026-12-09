@@ -66,23 +66,10 @@ public sealed partial class StartupView : UserControl
             ? Path.GetFileNameWithoutExtension(entry.Name)
             : entry.Name;
 
-    // Uma linha: nome e comando à esquerda, interruptor à direita.
+    // Uma linha: nome à esquerda, interruptor à direita.
     private FrameworkElement CreateRow(StartupEntry entry)
     {
         string name = DisplayName(entry);
-
-        var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        texts.Children.Add(new TextBlock
-        {
-            Text = name,
-            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        });
-        var command = Hint(entry.Command);
-        command.TextWrapping = TextWrapping.NoWrap;
-        command.TextTrimming = TextTrimming.CharacterEllipsis; // comando comprido termina em "..."
-        ToolTipService.SetToolTip(command, entry.Command);
-        texts.Children.Add(command);
 
         var toggle = new ToggleSwitch
         {
@@ -97,12 +84,8 @@ public sealed partial class StartupView : UserControl
         if (entry.CanChange)
             toggle.Toggled += (_, _) => OnToggled(toggle, entry, name);
 
-        var row = new Grid { ColumnSpacing = 16 };
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(toggle, 1);
-        row.Children.Add(texts);
-        row.Children.Add(toggle);
+        // O comando (um caminho de arquivo) fica atrás de "ver detalhes".
+        Grid row = Ui.ActionRow(name, entry.Command, toggle, details: true);
         return Ui.Searchable(row, name + " " + entry.Command);
     }
 

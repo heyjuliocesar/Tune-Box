@@ -134,7 +134,13 @@
 
             <!-- Texto de explicação, mais apagado que o texto principal. -->
             <Style x:Key="TuneBoxHintStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <!-- 1.5: eram pequenos e cinza. Cor principal um pouco apagada, letra 15 e linha
+                     de no máximo 760 (linha comprida demais cansa a leitura). -->
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="Opacity" Value="0.82" />
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="MaxWidth" Value="760" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
         </ResourceDictionary>

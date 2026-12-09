@@ -140,8 +140,12 @@ internal static class Ui
     // Uma linha de lista: título em destaque e explicação à esquerda; à direita, o controle que
     // age sobre ela (um botão, um interruptor) ou nada.
     // "wrap" = a explicação quebra em várias linhas em vez de terminar em "...".
-    public static Grid ActionRow(string title, string detail, FrameworkElement? right = null, bool wrap = false)
+    // "details" = a explicação é um caminho de arquivo ou comando: fica escondida atrás de um
+    // "ver detalhes" (1.5), para a lista mostrar só os nomes.
+    public static Grid ActionRow(string title, string detail, FrameworkElement? right = null, bool wrap = false,
+        bool details = false)
     {
+        wrap |= details;
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(new TextBlock
         {
@@ -157,6 +161,21 @@ internal static class Ui
             TextTrimming = TextTrimming.CharacterEllipsis, // texto comprido termina em "..."
         };
         if (!wrap) ToolTipService.SetToolTip(hint, detail); // e aparece inteiro ao parar o mouse
+        if (details)
+        {
+            hint.Visibility = Visibility.Collapsed;
+            hint.IsTextSelectionEnabled = true; // dá para copiar o caminho
+            // HyperlinkButton: um botão com cara de link. Cada clique mostra ou esconde o caminho.
+            var link = new HyperlinkButton { Content = "ver detalhes", Padding = new Thickness(0) };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, "Ver detalhes de " + title);
+            link.Click += (_, _) =>
+            {
+                bool show = hint.Visibility == Visibility.Collapsed;
+                hint.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                link.Content = show ? "esconder detalhes" : "ver detalhes";
+            };
+            texts.Children.Add(link);
+        }
         texts.Children.Add(hint);
 
         var row = new Grid { ColumnSpacing = 16 };

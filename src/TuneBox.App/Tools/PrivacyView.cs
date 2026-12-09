@@ -83,7 +83,10 @@ internal sealed class PrivacyView : UserControl
         bool confirmed = await Ui.ConfirmAsync(XamlRoot,
             (wanted ? "Ligar: " : "Desligar: ") + setting.Name + "?",
             setting.What + "\n" + action!.Changes,
-            ActionCatalog.Label(action.Risk) + ". " + ActionCatalog.Label(setting.Evidence) + ": é um ajuste de privacidade, não deixa o PC mais rápido.",
+            // Frase simples no lugar dos selos "Seguro. Plausível:" (1.5).
+            (action.Risk == Risk.Safe ? "É seguro e dá para desfazer" : ActionCatalog.Label(action.Risk))
+                + ". É um ajuste de privacidade: não deixa o PC mais rápido."
+                + (setting.Evidence == Evidence.NoProvenGain ? " Em versões recentes do Windows 11 pode não ter efeito." : ""),
             action.Undo,
             wanted ? "Ligar" : "Desligar");
 

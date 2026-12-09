@@ -8,9 +8,7 @@
         <TextBlock Style="{StaticResource TuneBoxHintStyle}"
                    Text="Marque o que quer apagar. O TuneBox mostra antes o que vai fazer e só apaga o que não é mexido há mais de 24 horas. Arquivo em uso por algum programa é mantido." />
 
-        <!-- Uma caixa de marcar por item; criadas no código a partir do catálogo de ações. -->
-        <StackPanel x:Name="Items" Spacing="14" />
-
+        <!-- O botão principal fica acima da lista (1.5): assim está sempre à vista. -->
         <StackPanel Orientation="Horizontal" Spacing="12">
             <Button x:Name="CleanButton" Content="Limpar o que está marcado" Click="CleanButton_Click"
                     Style="{StaticResource AccentButtonStyle}" />
@@ -20,5 +18,8 @@
 
         <!-- LiveSetting faz o leitor de tela anunciar quando o texto muda. -->
         <TextBlock x:Name="State" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+
+        <!-- Uma caixa de marcar por item; criadas no código a partir do catálogo de ações. -->
+        <StackPanel x:Name="Items" Spacing="14" />
     </StackPanel>
 </UserControl>

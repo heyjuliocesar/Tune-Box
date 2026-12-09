@@ -102,7 +102,7 @@ internal sealed class TasksView : UserControl
         AutomationProperties.SetName(toggle, $"Tarefa {task.Name}");
         if (task.CanChange)
             toggle.Toggled += (_, _) => OnToggled(toggle, task);
-        return Ui.Searchable(Ui.ActionRow(task.Name, task.Command, toggle), task.Name + " " + task.Command);
+        return Ui.Searchable(Ui.ActionRow(task.Name, task.Command, toggle, details: true), task.Name + " " + task.Command);
     }
 
     private async void OnToggled(ToggleSwitch toggle, TaskInfo task)
