@@ -1,10 +1,9 @@
 # Abre cada tela da copia do TuneBox e diz se o app continuou vivo. So le; nao aciona nada dentro das telas.
-# Uso: powershell -ExecutionPolicy Bypass -File scripts\conferir-abrir-telas.ps1 -Pasta C:otos [-Exe C:\copia\TuneBox.App.exe]
+# Uso: powershell -ExecutionPolicy Bypass -File scripts\conferir-abrir-telas.ps1 -Pasta C:\fotos [-Exe C:\copia\TuneBox.App.exe]
 param([Parameter(Mandatory)][string]$Pasta, [string]$Exe)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\win32.ps1"
-if (-not $Exe) { $Exe = Join-Path $PSScriptRoot '..\src\TuneBox.Appin\Release
-et10.0-windows10.0.19041.0\win-x64\TuneBox.App.exe' }
+if (-not $Exe) { $Exe = Join-Path $PSScriptRoot '..\src\TuneBox.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\TuneBox.App.exe' }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $UIA = [System.Windows.Automation.AutomationElement]
 $Tipo = [System.Windows.Automation.ControlType]
