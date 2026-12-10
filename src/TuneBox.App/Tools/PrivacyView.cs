@@ -58,7 +58,7 @@ internal sealed class PrivacyView : UserControl
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
         {
-            _state.Text = "Não foi possível ler os ajustes de privacidade: " + e.Message;
+            _state.Text = "Não foi possível ler os ajustes de privacidade: " + Failure.Explain(e);
         }
     }
 
@@ -100,13 +100,13 @@ internal sealed class PrivacyView : UserControl
                 // Ordem importa: fotografa o valor atual, grava no histórico e SÓ ENTÃO altera.
                 RegistryBackup.Save(Registry.CurrentUser, Privacy.Keys, "privacidade"); // 1.7: cópia das chaves em %LocalAppData%\TuneBox\registro antes de mexer.
                 string undo = Privacy.Snapshot(Registry.CurrentUser, setting);
-                History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.PrivacyToggle,
-                    (wanted ? "Ligou: " : "Desligou: ") + setting.Name, setting.What, undo));
-                Privacy.Set(Registry.CurrentUser, setting, wanted);
+                await History.RecordThenRunAsync(History.UserPath, HistoryEntry.New(ActionCatalog.PrivacyToggle,
+                    (wanted ? "Ligou: " : "Desligou: ") + setting.Name, setting.What, undo),
+                    () => { Privacy.Set(Registry.CurrentUser, setting, wanted); return Task.FromResult(true); });
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
             {
-                error = "Não foi possível alterar: " + e.Message;
+                error = "Não foi possível alterar: " + Failure.Explain(e);
             }
         }
 

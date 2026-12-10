@@ -29,22 +29,28 @@ internal static class AdminActions
             return "Outra tarefa que mexe no mesmo lugar começou agora. Espere ela terminar.";
         try
         {
-            // Reversível: o valor de antes vai para o histórico ANTES de mudar.
-            if (undoData is not null)
-                History.Append(History.UserPath, HistoryEntry.New(actionId, action.Name, action.Changes, undoData));
             beforeRun?.Invoke();
-            AdminResult r = await App.RunAdminAsync(actionId);
-            bool ok = r.Code == AdminCode.Done;
-            if (ok && undoData is null)
-                History.Append(History.UserPath, HistoryEntry.New(actionId, action.Name, action.Changes));
+            AdminResult r = null!;
+            bool ok;
+            // Reversível: o valor de antes vai para o histórico ANTES de mudar; se falhar, o
+            // Histórico marca como "não aconteceu" (sem Desfazer).
+            if (undoData is not null)
+                ok = await History.RecordThenRunAsync(History.UserPath, HistoryEntry.New(actionId, action.Name, action.Changes, undoData),
+                    async () => (r = await App.RunAdminAsync(actionId)).Code == AdminCode.Done);
+            else
+            {
+                r = await App.RunAdminAsync(actionId);
+                ok = r.Code == AdminCode.Done;
+                if (ok) History.Append(History.UserPath, HistoryEntry.New(actionId, action.Name, action.Changes));
+            }
             string result = ok ? action.Name + ": feito." : action.Name + ": não foi possível (" + (r.Error ?? "motivo desconhecido") + ").";
             job?.End(result, ok);
             return result;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            job?.End(e.Message, ok: false);
-            return action.Name + ": não foi possível (" + e.Message + ").";
+            job?.End(Failure.Explain(e), ok: false);
+            return action.Name + ": não foi possível (" + Failure.Explain(e) + ").";
         }
     }
 }

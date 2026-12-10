@@ -195,9 +195,11 @@ public sealed partial class ProfilesView : UserControl
 
             // Ordem importa: primeiro a fotografia vai para o histórico, depois a mudança.
             RegistryBackup.Save(Registry.CurrentUser, Tuning.Keys, "perfil"); // 1.7: cópia das chaves em %LocalAppData%\TuneBox\registro antes de mexer.
-            History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.ApplyProfile,
-                "Aplicou o perfil: " + name, string.Join("; ", changes), Tuning.Serialize(before)));
-            Tuning.Apply(Registry.CurrentUser, before, target);
+            // Se der erro, o Histórico marca "não aconteceu". Se o Windows aceitar só parte, o
+            // registro fica com Desfazer: alguma coisa mudou e o valor anterior volta.
+            await History.RecordThenRunAsync(History.UserPath, HistoryEntry.New(ActionCatalog.ApplyProfile,
+                "Aplicou o perfil: " + name, string.Join("; ", changes), Tuning.Serialize(before)),
+                () => { Tuning.Apply(Registry.CurrentUser, before, target); return Task.FromResult(true); });
 
             // Confere: lê de novo e compara com o que o perfil pedia.
             IReadOnlyList<string> missing = Tuning.Changes(Tuning.Read(Registry.CurrentUser), target);
@@ -208,7 +210,7 @@ public sealed partial class ProfilesView : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException
                                        or System.ComponentModel.Win32Exception)
         {
-            State.Text = "Não foi possível aplicar o perfil: " + ex.Message;
+            State.Text = "Não foi possível aplicar o perfil: " + Failure.Explain(ex);
         }
         finally
         {

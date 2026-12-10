@@ -118,14 +118,14 @@ public sealed partial class StartupView : UserControl
                 // Se algo falhar no meio, o histórico já tem como voltar.
                 RegistryBackup.Save(Places.Startup.User, StartupApps.Keys, "inicializacao"); // 1.7: cópia das chaves em %LocalAppData%\TuneBox\registro antes de mexer.
                 string undo = StartupApps.Snapshot(Places.Startup, entry);
-                History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.StartupToggle,
+                await History.RecordThenRunAsync(History.UserPath, HistoryEntry.New(ActionCatalog.StartupToggle,
                     (wanted ? "Ligou na inicialização: " : "Desligou da inicialização: ") + name,
-                    entry.Command, undo));
-                StartupApps.SetEnabled(Places.Startup, entry, wanted, DateTime.UtcNow);
+                    entry.Command, undo),
+                    () => { StartupApps.SetEnabled(Places.Startup, entry, wanted, DateTime.UtcNow); return Task.FromResult(true); });
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
             {
-                error = "Não foi possível alterar: " + e.Message;
+                error = "Não foi possível alterar: " + Failure.Explain(e);
             }
         }
 

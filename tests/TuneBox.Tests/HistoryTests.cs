@@ -22,6 +22,51 @@ public sealed class HistoryTests : IDisposable
     private static HistoryEntry Registro(string titulo, DateTime quando, Guid? desfaz = null, string? dados = null) =>
         new(Guid.NewGuid(), quando, "inicializacao.alternar", titulo, "detalhe", dados, desfaz);
 
+    // QA na VM (10/12/2026): o registro (com o valor anterior) é gravado ANTES de mudar. Se a
+    // mudança falhar, o Histórico não pode mostrar como feita nem oferecer Desfazer.
+    [Fact]
+    public async Task Mudanca_que_falha_aparece_como_nao_feita_e_sem_desfazer()
+    {
+        var antes = HistoryEntry.New("ajuste.alternar", "Ligar: Algo", "detalhe", undoData: "{\"x\":1}");
+        bool? gravadoAntes = null;
+
+        bool ok = await History.RecordThenRunAsync(Arquivo, antes, () =>
+        {
+            gravadoAntes = History.Read(Arquivo).Single().UndoData == "{\"x\":1}";
+            return Task.FromResult(false);
+        });
+
+        Assert.False(ok);
+        Assert.True(gravadoAntes); // o valor anterior já estava no arquivo quando a mudança rodou
+        HistoryEntry visto = Assert.Single(History.Read(Arquivo));
+        Assert.Equal(antes.Id, visto.Id);
+        Assert.StartsWith("Não aconteceu: ", visto.Title);
+        Assert.Null(visto.UndoData); // sem Desfazer
+    }
+
+    [Fact]
+    public async Task Mudanca_que_lanca_erro_tambem_aparece_como_nao_feita()
+    {
+        var antes = HistoryEntry.New("ajuste.alternar", "Ligar: Algo", "detalhe", undoData: "{}");
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            History.RecordThenRunAsync(Arquivo, antes, () => throw new UnauthorizedAccessException("Attempted to perform an unauthorized operation.")));
+
+        HistoryEntry visto = Assert.Single(History.Read(Arquivo));
+        Assert.StartsWith("Não aconteceu: ", visto.Title);
+        Assert.Null(visto.UndoData);
+    }
+
+    [Fact]
+    public async Task Mudanca_que_da_certo_fica_com_o_desfazer()
+    {
+        var antes = HistoryEntry.New("ajuste.alternar", "Ligar: Algo", "detalhe", undoData: "{}");
+
+        Assert.True(await History.RecordThenRunAsync(Arquivo, antes, () => Task.FromResult(true)));
+
+        Assert.Equal([antes], History.Read(Arquivo));
+    }
+
     [Fact]
     public void Arquivo_ausente_devolve_lista_vazia()
     {

@@ -8,8 +8,9 @@ namespace TuneBox.Core;
 //   UndoData: o valor anterior, guardado como texto. null = a ação não tem volta.
 //   Undoes:   preenchido quando ESTE registro é o desfazer de outro (guarda o Id do original).
 // Guid é um identificador único gerado ao acaso (como um número de série).
+//   Failed:   preenchido quando ESTE registro diz que outro não aconteceu (a mudança falhou).
 public sealed record HistoryEntry(Guid Id, DateTime WhenUtc, string ActionId, string Title, string Detail,
-    string? UndoData = null, Guid? Undoes = null)
+    string? UndoData = null, Guid? Undoes = null, Guid? Failed = null)
 {
     // Atalho para criar um registro novo, com Id e hora preenchidos.
     public static HistoryEntry New(string actionId, string title, string detail,
@@ -35,7 +36,24 @@ public static class History
         File.AppendAllText(path, JsonSerializer.Serialize(entry) + "\n");
     }
 
-    // Lê um ou mais arquivos e devolve tudo junto, do mais novo para o mais antigo.
+    // O caminho de toda mudança reversível: grava o registro com o valor anterior ANTES, roda a
+    // mudança e, se ela falhar (devolver false ou lançar erro), grava que não aconteceu. O
+    // arquivo só recebe acréscimos, então a falha é uma linha nova que aponta para a primeira.
+    public static async Task<bool> RecordThenRunAsync(string path, HistoryEntry before, Func<Task<bool>> change)
+    {
+        Append(path, before);
+        bool ok = false;
+        try { return ok = await change(); }
+        finally
+        {
+            if (!ok)
+                Append(path, HistoryEntry.New(before.ActionId, "Falhou: " + before.Title, "A mudança não aconteceu.") with { Failed = before.Id });
+        }
+    }
+
+    // Lê um ou mais arquivos e devolve tudo junto, do mais novo para o mais antigo. O registro de
+    // uma mudança que falhou aparece como "Não aconteceu" e sem o valor anterior (sem Desfazer);
+    // a linha que avisa a falha não aparece sozinha.
     // Arquivo ausente ou linha estragada não derruba a leitura: é só pulado.
     public static IReadOnlyList<HistoryEntry> Read(params string[] paths)
     {
@@ -56,7 +74,10 @@ public static class History
                 catch (JsonException) { }
             }
         }
-        return entries.OrderByDescending(e => e.WhenUtc).ToList();
+        var failed = entries.Where(e => e.Failed is not null).Select(e => e.Failed!.Value).ToHashSet();
+        return entries.Where(e => e.Failed is null)
+            .Select(e => failed.Contains(e.Id) ? e with { Title = "Não aconteceu: " + e.Title, UndoData = null } : e)
+            .OrderByDescending(e => e.WhenUtc).ToList();
     }
 
     // Uma ação já foi desfeita se existe um registro apontando para ela em Undoes.

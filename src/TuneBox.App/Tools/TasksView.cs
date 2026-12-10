@@ -64,7 +64,7 @@ internal sealed class TasksView : UserControl
         catch (Exception e) when (e is COMException or InvalidOperationException or UnauthorizedAccessException
                                       or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
-            _state.Text = "Não foi possível ler as tarefas agendadas: " + e.Message;
+            _state.Text = "Não foi possível ler as tarefas agendadas: " + Failure.Explain(e);
             return;
         }
 
@@ -125,15 +125,15 @@ internal sealed class TasksView : UserControl
             {
                 // Ordem importa: grava no histórico como a tarefa estava e SÓ ENTÃO altera.
                 // "task" ainda tem o estado de antes do clique.
-                History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.TaskToggle,
+                await History.RecordThenRunAsync(History.UserPath, HistoryEntry.New(ActionCatalog.TaskToggle,
                     (wanted ? "Ligou a tarefa: " : "Desligou a tarefa: ") + task.Name,
-                    task.Command, ScheduledTasks.Snapshot(task)));
-                await Task.Run(() => ScheduledTasks.SetEnabled(task.Path, wanted));
+                    task.Command, ScheduledTasks.Snapshot(task)),
+                    async () => { await Task.Run(() => ScheduledTasks.SetEnabled(task.Path, wanted)); return true; });
             }
             catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException
                                           or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
             {
-                error = "O Windows não deixou alterar esta tarefa: " + e.Message;
+                error = "O Windows não deixou alterar esta tarefa: " + Failure.Explain(e);
             }
         }
 

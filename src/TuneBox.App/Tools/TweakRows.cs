@@ -74,20 +74,24 @@ internal static class TweakRows
             RegistryKey root = tweak.Hive == Hive.User ? Registry.CurrentUser : Registry.LocalMachine;
             // Ordem importa: cópia .reg, valor anterior no histórico, e SÓ ENTÃO a mudança.
             RegistryBackup.Save(root, Tweaks.Keys(tweak), "ajuste-" + tweak.Id);
-            History.Append(History.UserPath, HistoryEntry.New(Tweaks.ToggleActionId,
-                title.TrimEnd('?'), tweak.What, Tweaks.Snapshot(root, tweak)));
-
-            if (tweak.Hive == Hive.User)
+            // Se a mudança falhar, o Histórico marca como "não aconteceu" (sem Desfazer).
+            AdminResult? r = null;
+            bool ok = await History.RecordThenRunAsync(History.UserPath, HistoryEntry.New(Tweaks.ToggleActionId,
+                title.TrimEnd('?'), tweak.What, Tweaks.Snapshot(root, tweak)), async () =>
             {
-                Tweaks.Set(root, tweak, apply);
-                return null;
-            }
-            AdminResult r = await App.RunAdminAsync(Tweaks.ActionId(tweak, apply));
-            return r.Code == AdminCode.Done ? null : "Não foi possível alterar: " + r.Error;
+                if (tweak.Hive == Hive.User)
+                {
+                    Tweaks.Set(root, tweak, apply);
+                    return true;
+                }
+                r = await App.RunAdminAsync(Tweaks.ActionId(tweak, apply));
+                return r.Code == AdminCode.Done;
+            });
+            return ok ? null : "Não foi possível alterar: " + r?.Error;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
         {
-            return "Não foi possível alterar: " + e.Message;
+            return "Não foi possível alterar: " + Failure.Explain(e);
         }
     }
 }
