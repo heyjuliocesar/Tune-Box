@@ -7,6 +7,9 @@ fazer, qual é o risco e como desfazer.
 
 *English summary at the end.*
 
+O que mudou em cada versão: [CHANGELOG.md](CHANGELOG.md). Como avisar sobre uma falha de
+segurança e o que o app faz como administrador: [SECURITY.md](SECURITY.md).
+
 ![A tela inicial do TuneBox](docs/img/launcher.png)
 
 ## Situação
@@ -46,7 +49,11 @@ agora; abrir mostra as ferramentas da área.
 
 Na lista de cada área, a ferramenta que pode alterar o PC tem um triângulo pequeno no canto do ícone.
 
-![A lista de ferramentas de uma área](docs/img/lista-da-area.png)
+![A lista de ferramentas da área Rede e reparos](docs/img/lista-da-area.png)
+
+![A tela Aparência e uso](docs/img/aparencia-e-uso.png)
+
+![A tela Limpeza, com o tamanho de cada item](docs/img/limpeza.png)
 
 Oito papéis de parede animados. Os três da 1.1 (Palco de luz, que é o padrão, Esferas e Aurora)
 mudam de cor conforme a área em foco e se deslocam um pouco com o mouse; os cinco da 1.0
@@ -56,7 +63,7 @@ quando se escolhe "Movimento reduzido" nas Configurações, e somem na bateria e
 
 ![O papel de parede Esferas na cor da área Perfis](docs/img/fundo-esferas.png)
 
-![Confirmação antes de aplicar um perfil](docs/img/confirmacao.png)
+![Confirmação antes de apagar arquivos: o que acontece, o risco e como desfazer](docs/img/confirmacao.png)
 
 ## O que o TuneBox não faz
 
@@ -81,10 +88,17 @@ quando se escolhe "Movimento reduzido" nas Configurações, e somem na bateria e
 - Desde a 1.7, antes de mudar o registro (Perfis, Privacidade, Inicialização e os Desfazer deles),
   o app grava uma cópia das chaves que vai tocar em `%LocalAppData%\TuneBox\registro`, no formato
   `.reg` do Editor do Registro. Dois cliques no arquivo devolvem os valores.
-- As ferramentas do Windows são chamadas pelo caminho completo dentro da pasta do sistema.
+- As ferramentas do Windows são chamadas pelo caminho completo dentro da pasta do sistema. O
+  winget é o de dentro de `C:\Program Files\WindowsApps`, nunca o atalho da pasta da conta.
+- O Desfazer que roda como administrador (hosts, DNS, hibernação, ajustes do PC inteiro) só vale
+  para o que está no Histórico protegido, em `C:\ProgramData\TuneBox`, que só administradores
+  alteram. A limpeza e as gravações nas pastas da conta conferem o caminho real e não seguem
+  atalhos de pasta. A revisão completa está em [docs/seguranca-2.0.md](docs/seguranca-2.0.md).
 
 Limite conhecido: o app é portátil, então a pasta dele pode ser alterada por qualquer programa
-do usuário. Assinar o executável e instalar numa pasta protegida fica para depois da 1.0.
+do usuário, que passaria a rodar como administrador na próxima abertura. **Extraia o TuneBox em
+`C:\Program Files\TuneBox`** (só administradores gravam lá), e não em Downloads ou na Área de
+Trabalho. Assinar o executável e ter um instalador fica para depois.
 
 ## Compilar e rodar
 
