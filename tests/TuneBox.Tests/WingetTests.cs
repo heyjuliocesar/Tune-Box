@@ -195,16 +195,31 @@ public class WingetTests
     {
         Assert.Equal(esperado, Winget.DescribeExit(codigo));
     }
-    // 1.6: com o administrador de OUTRA conta, a área de trabalho é de quem está no PC e não
-    // consegue gravar o código de saída na pasta temporária do administrador: a espera ia até
-    // 30 minutos. Nesse caso o winget roda direto, como administrador.
+
+    // 2.1: o winget roda direto, como administrador (um só pedido do Windows, ao abrir o TuneBox).
+    // Só quando o instalador responde "não rodo como administrador" ele roda pela conta comum.
+    private const int RecusaAdmin = unchecked((int)0x8A150056);
+
     [Theory]
-    [InlineData(true, false, true, true)]   // administrador, rodada normal, mesma conta: conta comum
-    [InlineData(true, false, false, false)] // administrador de outra conta: direto
-    [InlineData(true, true, true, false)]   // "tentar de novo como administrador": direto
-    [InlineData(false, false, true, false)] // app sem administrador: já é a conta comum, direto
-    public void Decide_quando_o_winget_roda_pela_conta_comum(bool admin, bool comoAdmin, bool mesmaConta, bool esperado)
+    [InlineData(0, true, 0, false)]                       // deu certo: não roda de novo
+    [InlineData(5, true, 5, false)]                       // outro erro: não adianta trocar de conta
+    [InlineData(RecusaAdmin, true, 0, true)]              // recusou administrador: conta comum
+    [InlineData(RecusaAdmin, false, RecusaAdmin, false)]  // administrador de OUTRA conta: a área de trabalho é de outra pessoa
+    public async Task So_troca_para_a_conta_comum_quando_o_instalador_recusa_administrador(
+        int direto, bool podeComum, int esperado, bool foiPelaComum)
     {
-        Assert.Equal(esperado, Winget.ViaCommonAccount(admin, comoAdmin, mesmaConta));
+        int avisos = 0, chamadasComuns = 0;
+        (int code, bool common) = await Winget.AdminFirstAsync(podeComum, () => Task.FromResult(direto),
+            () => { chamadasComuns++; return Task.FromResult(0); }, () => avisos++);
+
+        Assert.Equal((esperado, foiPelaComum), (code, common));
+        Assert.Equal(foiPelaComum ? 1 : 0, chamadasComuns);
+        Assert.Equal(foiPelaComum ? 1 : 0, avisos); // a tela avisa antes de trocar de conta
+    }
+
+    [Fact]
+    public void Explica_o_instalador_que_recusa_administrador()
+    {
+        Assert.Contains("não aceita rodar como administrador", Winget.DescribeExit(RecusaAdmin));
     }
 }

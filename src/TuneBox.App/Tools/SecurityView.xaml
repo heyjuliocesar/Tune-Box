@@ -2,27 +2,29 @@
 <UserControl
     x:Class="TuneBox.App.Tools.SecurityView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:TuneBox.App">
 
-    <StackPanel Spacing="22">
-        <TextBlock Style="{StaticResource TuneBoxHintStyle}"
-                   Text="O TuneBox só mostra o estado das proteções do Windows. Ele não liga nem desliga nada." />
-        <TextBlock x:Name="State" Text="Lendo as proteções..." AutomationProperties.LiveSetting="Polite" />
+    <!-- Cada StackPanel com TuneBoxCardStyle é um cartão; RowList é a lista de linhas dele (Cards.cs). -->
+    <StackPanel Spacing="14">
+        <TextBlock Style="{StaticResource TuneBoxIntroStyle}"
+                   Text="O TuneBox só mostra as proteções do Windows. Ele não liga nem desliga nada aqui." />
+        <TextBlock x:Name="State" Text="Lendo as proteções..." Style="{StaticResource TuneBoxIntroStyle}" AutomationProperties.LiveSetting="Polite" />
 
-        <StackPanel Spacing="12">
-            <TextBlock Text="Antivírus" Style="{StaticResource SubtitleTextBlockStyle}" />
-            <StackPanel x:Name="AntivirusList" Spacing="14" />
-            <TextBlock Style="{StaticResource TuneBoxHintStyle}"
-                       Text="Basta um antivírus ligado e atualizado. Ter um segundo programa parado ao lado não é problema." />
+        <StackPanel Style="{StaticResource TuneBoxCardStyle}">
+            <TextBlock Text="Antivírus" Style="{StaticResource TuneBoxCardTitleStyle}" />
+            <local:RowList x:Name="AntivirusList" />
+            <TextBlock Style="{StaticResource TuneBoxCardTextStyle}"
+                       Text="Basta um antivírus ligado e atualizado. Outro parado ao lado não é problema." />
         </StackPanel>
 
-        <StackPanel Spacing="12">
-            <TextBlock Text="Firewall do Windows" Style="{StaticResource SubtitleTextBlockStyle}" />
-            <StackPanel x:Name="FirewallList" Spacing="14" />
-            <TextBlock Style="{StaticResource TuneBoxHintStyle}"
-                       Text="O firewall controla o que entra e sai pela rede. Há uma configuração para cada tipo de rede: de empresa (Domínio), de casa (Privado) e pública, como a de um café (Público)." />
+        <StackPanel Style="{StaticResource TuneBoxCardStyle}">
+            <TextBlock Text="Firewall do Windows" Style="{StaticResource TuneBoxCardTitleStyle}" />
+            <local:RowList x:Name="FirewallList" />
+            <TextBlock Style="{StaticResource TuneBoxCardTextStyle}"
+                       Text="O firewall controla o que entra e sai pela rede: a da empresa (Domínio), a de casa (Privado) e a de um café (Público)." />
         </StackPanel>
 
-        <Button Click="OpenWindowsSecurity_Click" Content="Abrir Segurança do Windows" />
+        <Button Click="OpenWindowsSecurity_Click" Content="Abrir Segurança do Windows" Margin="22,0" />
     </StackPanel>
 </UserControl>

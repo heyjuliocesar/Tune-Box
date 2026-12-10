@@ -1,13 +1,12 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TuneBox.Core;
 using Windows.Management.Deployment;
 
 namespace TuneBox.App.Tools;
 
-// Tela "Apps pré-instalados": os aplicativos que vieram com o Windows e que o TuneBox aceita
+// Tela "Apps do Windows" (na home, "Apps pré-instalados"): os aplicativos que vieram com o Windows e que o TuneBox aceita
 // remover (a lista fechada está em Preinstalled, no Core). Não tem XAML: é montada aqui mesmo.
 //
 // Quem lista e remove é o gerenciador de pacotes do próprio Windows (PackageManager). Ele só
@@ -16,26 +15,15 @@ internal sealed class PreinstalledView : UserControl
 {
     private readonly Job _job = Jobs.AppUninstall; // a mesma ficha da tela Desinstalar: uma remoção por vez
     private readonly ProgressRing _busy = new() { IsActive = false, Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel _list = new() { Spacing = 12 };
+    private readonly TextBlock _state = Ui.State();
+    private readonly RowList _list = new();
 
     public PreinstalledView()
     {
-        AutomationProperties.SetLiveSetting(_state, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-
-        var page = new StackPanel { Spacing = 14 };
-        page.Children.Add(new TextBlock
-        {
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-            Text = "Aplicativos que vieram com o Windows e que podem sair sem quebrar nada. Aparecem só os que estão " +
-                   "instalados na sua conta. O TuneBox não oferece remover o Edge, a Microsoft Store, o Fotos, a " +
-                   "Calculadora nem as peças do sistema. Para ter um deles de volta, instale pela Microsoft Store.",
-        });
-        page.Children.Add(_busy);
-        page.Children.Add(_state);
-        page.Children.Add(new JobPanel(_job));
-        page.Children.Add(_list);
-        Content = page;
+        Content = Ui.Page(
+            Ui.Intro("Aplicativos que vieram com o Windows e podem sair sem quebrar nada. " +
+                "Para ter um de volta, instale pela Microsoft Store."),
+            _busy, _state, new JobPanel(_job), new Card("Instalados na sua conta", _list));
 
         Loaded += (_, _) =>
         {
@@ -61,10 +49,8 @@ internal sealed class PreinstalledView : UserControl
 
             foreach (PreinstalledApp app in apps)
             {
-                var button = new Button { Content = "Remover" };
-                AutomationProperties.SetName(button, "Remover: " + app.Title);
-                button.Click += (_, _) => Remove(app);
-                _list.Children.Add(Ui.ActionRow(app.Title, app.What, button));
+                _list.Children.Add(new Row("\uE7B8", app.Title, app.What,
+                    Ui.Button("Remover", () => Remove(app), "Remover: " + app.Title)));
             }
             _state.Text = message ?? apps.Count switch
             {
@@ -119,7 +105,7 @@ internal sealed class PreinstalledView : UserControl
     private void Render()
     {
         _busy.IsActive = _job.Running;
-        foreach (Button button in _list.Children.OfType<Grid>().SelectMany(row => row.Children.OfType<Button>()))
+        foreach (Button button in _list.Children.OfType<Row>().SelectMany(row => row.Children.OfType<Button>()))
             button.IsEnabled = !_job.Running;
     }
 }

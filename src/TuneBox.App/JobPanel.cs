@@ -11,6 +11,7 @@ namespace TuneBox.App;
 internal sealed class JobPanel : StackPanel
 {
     private readonly Job _job;
+    private bool? _wasRunning; // como estava no último desenho; null = ainda não desenhou
     private readonly FontIcon _icon = new() { FontSize = 16, VerticalAlignment = VerticalAlignment.Center };
     private readonly ProgressRing _ring = new() { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _title = new() { Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextWrapping = TextWrapping.Wrap };
@@ -22,8 +23,8 @@ internal sealed class JobPanel : StackPanel
     {
         _job = job;
         Spacing = 6;
-        MaxWidth = 760;
-        HorizontalAlignment = HorizontalAlignment.Left;
+        Style = (Style)Application.Current.Resources["TuneBoxCardStyle"]; // 2.1: um cartão, como os outros
+        Padding = new Thickness(22, 14, 22, 16);
         // O leitor de tela anuncia a etapa e o resultado quando mudam.
         AutomationProperties.SetLiveSetting(_state, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
 
@@ -57,7 +58,11 @@ internal sealed class JobPanel : StackPanel
     {
         // Key null = nenhuma tarefa rodou desde que o app abriu: o painel nem aparece.
         Visibility = _job.Key is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_job.Key is null) return;
+        if (_job.Key is null)
+        {
+            _wasRunning = false;
+            return;
+        }
 
         // O nome da tarefa vem do catálogo de ações, pelo identificador guardado na ficha.
         _title.Text = ActionCatalog.TryGet(_job.Key, out CatalogAction? action) ? action!.Name : _job.Key; // fora do catálogo, a chave já é o nome
@@ -75,5 +80,13 @@ internal sealed class JobPanel : StackPanel
         _bar.Value = _job.Percent ?? 0;
 
         _state.Text = _job.Percent is { } percent ? $"{percent}% · {_job.State}" : _job.State;
+
+        // 2.1: ao começar e ao terminar, a tela rola até o painel. Sem isto, os botões desligados e
+        // as linhas que saem empurram o foco para longe e o resultado ficava escondido.
+        // TryEnqueue com prioridade baixa = depois que o foco e o desenho se acertarem.
+        if (_wasRunning is { } before && before != _job.Running)
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                () => StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0 }));
+        _wasRunning = _job.Running;
     }
 }

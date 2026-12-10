@@ -1,7 +1,6 @@
 using System.Security;
 using Microsoft.UI.Xaml;
 using Microsoft.Win32;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TuneBox.Core;
 
@@ -19,6 +18,7 @@ public sealed partial class HistoryView : UserControl
     public HistoryView()
     {
         InitializeComponent();
+        Ui.HideWhenEmpty(State);
         Loaded += (_, _) => Load();
     }
 
@@ -50,53 +50,24 @@ public sealed partial class HistoryView : UserControl
         // Só tem Desfazer o que guardou o valor anterior, ainda não foi desfeito e é de um tipo
         // que esta versão sabe desfazer (liga/desliga da inicialização ou de uma tarefa, e perfil aplicado).
         bool canUndo = entry.UndoData is not null && !undone
-            && entry.ActionId is ActionCatalog.StartupToggle or ActionCatalog.ApplyProfile or ActionCatalog.TaskToggle
+            && entry.ActionId is ActionCatalog.StartupToggle or ActionCatalog.ApplyProfile or ActionCatalog.TaskToggle or ScheduledTasks.AdminActionId
                 or ActionCatalog.PrivacyToggle or Tweaks.ToggleActionId or Hosts.SaveActionId
                     or Hibernation.DisableId or Hibernation.EnableId
                 || entry.UndoData is not null && !undone && entry.ActionId.StartsWith("rede.dns-", StringComparison.Ordinal);
         // Revisão de segurança: Desfazer que roda como administrador só para registro do Histórico protegido.
         canUndo &= History.TrustedForUndo(entry, _machineIds);
 
-        var texts = new StackPanel { Spacing = 2 };
-        texts.Children.Add(new TextBlock
-        {
-            Text = entry.Title,
-            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
-            TextWrapping = TextWrapping.Wrap,
-        });
-        texts.Children.Add(new TextBlock
-        {
-            Text = entry.Detail,
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-            TextWrapping = TextWrapping.Wrap, // o texto inteiro, em quantas linhas precisar
-            IsTextSelectionEnabled = true,    // dá para selecionar e copiar
-        });
-        texts.Children.Add(new TextBlock
-        {
-            Text = undone ? $"{when} · Desfeito" : when,
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-        });
-
-        var row = new Grid { ColumnSpacing = 16 };
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(texts);
-
-        if (canUndo)
-        {
-            var button = new Button { Content = "Desfazer", VerticalAlignment = VerticalAlignment.Center };
-            AutomationProperties.SetName(button, "Desfazer: " + entry.Title);
-            button.Click += (_, _) => Undo(entry);
-            Grid.SetColumn(button, 1);
-            row.Children.Add(button);
-        }
+        Button? button = canUndo ? Ui.Button("Desfazer", () => Undo(entry), "Desfazer: " + entry.Title) : null;
+        var row = new Row(undone ? "\uE7A7" : "\uE81C", entry.Title, entry.Detail, button);
+        row.Detail.IsTextSelectionEnabled = true; // dá para selecionar e copiar
+        row.Texts.Children.Add(new TextBlock { Text = undone ? $"{when} · Desfeito" : when, FontSize = 13, Opacity = 0.7 });
         return row;
     }
 
     private async void Undo(HistoryEntry entry)
     {
         bool profile = entry.ActionId == ActionCatalog.ApplyProfile;
-        if (entry.ActionId == ActionCatalog.TaskToggle)
+        if (entry.ActionId is ActionCatalog.TaskToggle or ScheduledTasks.AdminActionId)
         {
             UndoTask(entry);
             return;
@@ -262,7 +233,10 @@ public sealed partial class HistoryView : UserControl
         try
         {
             TaskUndo before = ScheduledTasks.ParseUndo(entry.UndoData!);
-            if (!ScheduledTasks.MayUndo(before, await Task.Run(ScheduledTasks.Read)))
+            // 2.1: a tarefa que só administrador muda. O botão só existe para o registro que veio do
+            // Histórico protegido (TrustedForUndo), e a ação confere a tarefa de novo.
+            bool admin = entry.ActionId == ScheduledTasks.AdminActionId;
+            if (!admin && !ScheduledTasks.MayUndo(before, await Task.Run(ScheduledTasks.Read)))
                 throw new InvalidOperationException("Esta tarefa não pode ser mudada pela sua conta; o TuneBox não a altera pelo Histórico.");
             if (!await Ui.ConfirmAsync(XamlRoot, "Desfazer esta alteração?",
                     $"\"{entry.Title}\" será desfeito: a tarefa volta a ficar {(before.Enabled ? "ligada" : "desligada")}.",
@@ -271,7 +245,13 @@ public sealed partial class HistoryView : UserControl
                     "Desfazer"))
                 return;
 
-            await Task.Run(() => ScheduledTasks.SetEnabled(before.Path, before.Enabled));
+            if (admin)
+            {
+                ScheduledTasks.Pending = before;
+                AdminResult r = await App.RunAdminAsync(ScheduledTasks.AdminActionId);
+                if (r.Code != AdminCode.Done) throw new InvalidOperationException(r.Error ?? "a ação de administrador não terminou.");
+            }
+            else await Task.Run(() => ScheduledTasks.SetEnabled(before.Path, before.Enabled));
             History.Append(UndoPath(entry), HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
                 "A tarefa voltou ao estado anterior.", undoes: entry.Id));
             State.Text = "Desfeito.";

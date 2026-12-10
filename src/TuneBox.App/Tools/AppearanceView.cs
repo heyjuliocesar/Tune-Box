@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Security;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TuneBox.Core;
 
@@ -11,51 +10,37 @@ namespace TuneBox.App.Tools;
 // tela azul). Sem XAML: é montada aqui mesmo. Ligado = o ajuste do TuneBox está aplicado.
 internal sealed class AppearanceView : UserControl
 {
-    private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel _list = new() { Spacing = 14 };
+    private readonly TextBlock _state = Ui.State();
 
     public AppearanceView()
     {
-        AutomationProperties.SetLiveSetting(_state, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-
-        var restart = new Button { Content = "Reiniciar o Explorador" };
-        restart.Click += (_, _) => RestartExplorer();
-
-        var page = new StackPanel { Spacing = 14 };
-        page.Children.Add(new TextBlock
-        {
-            Text = "Cada interruptor muda o jeito do Windows, não a velocidade do PC. Desligado é como o Windows vem de fábrica, " +
-                   "e tudo volta pelo Histórico." + (App.IsAdmin ? "" : " Os ajustes do PC inteiro pedem o TuneBox aberto como administrador."),
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-            TextWrapping = TextWrapping.Wrap,
-        });
-        page.Children.Add(_state);
-        page.Children.Add(_list);
-        // Widgets: só abre as Configurações (não muda nada, por isso sem confirmação).
-        var widgets = new Button { Content = "Abrir as Configurações" };
-        AutomationProperties.SetName(widgets, "Abrir: " + Tweaks.WidgetsShortcut.Name);
-        widgets.Click += async (_, _) => _state.Text = await ShortcutsView.OpenAsync(Tweaks.WidgetsShortcut);
-        page.Children.Add(Ui.ActionRow(Tweaks.WidgetsShortcut.Name, Tweaks.WidgetsShortcut.What, widgets, wrap: true));
-        page.Children.Add(Ui.ActionRow("Reiniciar o Explorador",
-            "O menu do botão direito completo só aparece depois disso. A barra de tarefas some por alguns segundos.", restart, wrap: true));
-        Content = page;
-
-        Loaded += (_, _) => Load();
-    }
-
-    private void Load()
-    {
-        _list.Children.Clear();
         try
         {
-            foreach (Tweak tweak in Tweaks.Appearance)
-                _list.Children.Add(TweakRows.Create(this, tweak, showFeature: false, text => _state.Text = text));
+            List<Card> cards = Tweaks.AppearanceGroups.Select(g => Card.Of(g.Title, g.Ids.Select(CreateRow))).ToList();
+            cards.Add(Card.Of("Atalhos",
+            [
+                new Row("\uE72C", "Reiniciar o Explorador", "A barra some por alguns segundos",
+                    Ui.Button("Reiniciar", RestartExplorer, "Reiniciar o Explorador")),
+                // Widgets: só abre as Configurações (não muda nada, por isso sem confirmação).
+                new Row("\uF0E2", "Widgets", "Desligue na tela do Windows",
+                    Ui.Button("Abrir", OpenWidgets, "Abrir: " + Tweaks.WidgetsShortcut.Name)),
+            ]));
+            // O primeiro cartão (a barra de tarefas) à esquerda; os outros à direita.
+            Content = Ui.Page(_state, new CardColumns(cards.Take(1), cards.Skip(1)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
         {
             _state.Text = "Não foi possível ler os ajustes: " + Failure.Explain(e);
+            Content = _state;
         }
+        if (!App.IsAdmin && _state.Text.Length == 0)
+            _state.Text = "O ajuste do PC todo só muda com o TuneBox aberto como administrador.";
     }
+
+    private UIElement CreateRow(string id) =>
+        TweakRows.Create(this, Tweaks.Appearance.First(t => t.Id == id), showFeature: false, text => _state.Text = text);
+
+    private async void OpenWidgets() => _state.Text = await ShortcutsView.OpenAsync(Tweaks.WidgetsShortcut);
 
     // Fecha o Explorador; o próprio Windows o abre de novo em seguida (é o que acontece quando ele cai).
     private async void RestartExplorer()

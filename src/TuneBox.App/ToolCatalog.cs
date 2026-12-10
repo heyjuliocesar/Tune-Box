@@ -7,8 +7,14 @@ namespace TuneBox.App;
 // A ficha de uma ferramenta do launcher. Glyph é o código do ícone na fonte de ícones do
 // Windows 11 (Segoe Fluent Icons), escrito como "\uXXXX". CreateView é uma função que cria a
 // tela da ferramenta só na hora de abrir. Alters diz se a ferramenta pode alterar o PC.
+//   Wide:  a tela tem duas colunas de cartões.
+//   Hint:  a frase da linha na lista da área, para as ferramentas sem situação para ler (2.1).
+//   Short: o nome na lista e na tela, quando é mais curto que o da home.
 internal sealed record ToolInfo(string Id, string Title, string Glyph, string What, string Risk,
-    Func<UserControl> CreateView, bool Alters = false);
+    Func<UserControl> CreateView, bool Alters = false, bool Wide = false, string? Hint = null, string? Short = null)
+{
+    public string Name => Short ?? Title;
+}
 
 // As ferramentas, na ordem em que aparecem na fileira.
 internal static class ToolCatalog
@@ -20,7 +26,7 @@ internal static class ToolCatalog
         new("processos", "Processos", "",
             "Mostra os programas abertos e quanto cada um usa de memória e de processador.",
             "Encerrar um programa fecha sem salvar. Só acontece depois da sua confirmação.",
-            () => new ProcessesView(), Alters: true),
+            () => new ProcessesView(), Alters: true, Hint: "Os programas abertos e quanto cada um usa"),
         new("disco", "Disco", "",
             "Mostra cada disco do PC e o que o Windows diz sobre a saúde dele.",
             ReadOnly, () => new DiskView()),
@@ -41,35 +47,35 @@ internal static class ToolCatalog
         new("desinstalar", "Desinstalar", "",
             "Lista os aplicativos instalados e remove os que você não usa mais.",
             "Desinstalar não tem volta pelo TuneBox. Um aplicativo por vez, depois da sua confirmação.",
-            () => new UninstallView(), Alters: true),
+            () => new UninstallView(), Alters: true, Hint: "Remove programas que você não usa mais"),
         new("tarefas", "Tarefas agendadas", "\uE823",
             "Mostra os programas que o Windows abre sozinho em horas marcadas e liga ou desliga as tarefas deles.",
             "Muda o interruptor de uma tarefa. Dá para desfazer pelo Histórico.",
-            () => new TasksView(), Alters: true),
+            () => new TasksView(), Alters: true, Hint: "Programas que abrem em hora marcada"),
         new("pre-instalados", "Apps pré-instalados", "",
             "Remove da sua conta aplicativos que vieram com o Windows e que você não usa.",
             "Remover não tem volta pelo TuneBox: só reinstalando pela Microsoft Store.",
-            () => new PreinstalledView(), Alters: true),
+            () => new PreinstalledView(), Alters: true, Hint: "Remove aplicativos que já vieram no PC", Short: "Apps do Windows"),
         new("atualizacoes", "Atualizações", "",
             "Procura versões novas dos seus aplicativos e do Windows, e instala as que você escolher.",
             "Só instala depois da sua confirmação. Usa a internet só quando você clica em Procurar.",
-            () => new UpdatesView(), Alters: true),
+            () => new UpdatesView(), Alters: true, Hint: "Versões novas dos aplicativos e do Windows"),
         new("drivers", "Drivers", "",
             "Procura drivers novos no Windows Update e instala, com ponto de restauração antes.",
             "Só instala depois da sua confirmação. Usa a internet só quando você clica em Procurar.",
-            () => new DriversView(), Alters: true),
+            () => new DriversView(), Alters: true, Hint: "Versões novas para as peças do PC"),
         new("perfis", "Perfis", "",
             "Troca de uma vez as animações, a transparência e o plano de energia: mais FPS ou mais visual.",
             "Muda ajustes do Windows. Mostra antes o que muda e dá para desfazer pelo Histórico.",
-            () => new ProfilesView(), Alters: true),
+            () => new ProfilesView(), Alters: true, Wide: true),
         new("privacidade", "Privacidade", "",
             "Liga e desliga o que o Windows pode fazer com os dados da sua conta: anúncios, sugestões e recursos de IA.",
             "Muda ajustes da sua conta do Windows. Dá para desfazer pelo Histórico.",
-            () => new PrivacyView(), Alters: true),
+            () => new PrivacyView(), Alters: true, Wide: true),
         new("aparencia", "Aparência e uso", "",
             "Barra de tarefas à esquerda, menu do botão direito completo, segundos no relógio, mouse sem aceleração e outros ajustes do jeito de usar.",
             "Muda ajustes do Windows. Só aparência e costume; dá para desfazer pelo Histórico.",
-            () => new AppearanceView(), Alters: true),
+            () => new AppearanceView(), Alters: true, Wide: true),
         new("dns", "DNS", "",
             "Mostra e troca o DNS, o serviço que diz ao PC onde fica cada site: Cloudflare, Google, Quad9, AdGuard ou o automático.",
             "Muda o DNS das placas de rede. Guarda o anterior e dá para desfazer pelo Histórico. Pede administrador.",
@@ -77,18 +83,18 @@ internal static class ToolCatalog
         new("reparos-rede", "Reparos", "",
             "Conserta a rede, o Windows Update e o winget quando eles param de funcionar.",
             "Volta configurações do Windows ao padrão; reparar a rede pede reinício. Não tem desfazer. Pede administrador.",
-            () => new NetRepairView(), Alters: true),
+            () => new NetRepairView(), Alters: true, Hint: "Para quando a internet ou o Windows Update param"),
         new("hosts", "Arquivo hosts", "",
             "Mostra e edita o arquivo hosts, a lista de endereços que o Windows consulta antes do DNS.",
             "Uma linha errada pode bloquear um site. Guarda uma cópia antes e dá para desfazer pelo Histórico. Pede administrador.",
-            () => new HostsView(), Alters: true),
+            () => new HostsView(), Alters: true, Hint: "Bloqueia ou redireciona sites"),
         new("atalhos", "Atalhos do Windows", "",
             "Abre as telas do Windows mais usadas: aplicativos, segurança, Windows Update, som, rede, impressoras e outras.",
-            ReadOnly, () => new ShortcutsView()),
+            ReadOnly, () => new ShortcutsView(), Hint: "Abre telas do Windows com um clique", Wide: true),
         new("reparo", "Reparo", "",
             "Roda as ferramentas de conserto do próprio Windows (DISM, sfc e o exame do disco) e guarda o relatório.",
             "Pode demorar bastante. Só roda depois da sua confirmação.",
-            () => new RepairView(), Alters: true),
+            () => new RepairView(), Alters: true, Hint: "Para quando o Windows está com erros"),
     ];
 
     // A ficha de uma ferramenta pelo identificador (as áreas, no Core, guardam só os identificadores).

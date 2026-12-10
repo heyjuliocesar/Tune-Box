@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TuneBox.Core;
 
@@ -10,27 +9,30 @@ namespace TuneBox.App.Tools;
 // por isso não pedem confirmação.
 internal sealed class ShortcutsView : UserControl
 {
-    private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _state = Ui.State();
 
     public ShortcutsView()
     {
-        var page = new StackPanel { Spacing = 14 };
-        page.Children.Add(new TextBlock
-        {
-            Text = "Cada botão abre uma tela do Windows. O TuneBox não muda nada aqui.",
-            TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-        });
-        page.Children.Add(_state);
-        foreach (Shortcut s in Network.Shortcuts)
-        {
-            var open = new Button { Content = "Abrir" };
-            AutomationProperties.SetName(open, "Abrir: " + s.Name);
-            open.Click += async (_, _) => _state.Text = await OpenAsync(s);
-            page.Children.Add(Ui.ActionRow(s.Name, s.What, open, wrap: true));
-        }
-        Content = page;
+        List<UIElement> rows = Network.Shortcuts.Select(s => (UIElement)new Row(Glyph(s.Id), s.Name, s.What,
+            Ui.Button("Abrir", async () => _state.Text = await OpenAsync(s), "Abrir: " + s.Name))).ToList();
+        int half = (rows.Count + 1) / 2;
+        Content = Ui.Page(Ui.Intro("Cada botão abre uma tela do Windows. O TuneBox não muda nada aqui."), _state,
+            new CardColumns([Card.Of(null, rows.Take(half))], [Card.Of(null, rows.Skip(half))]));
     }
+
+    private static string Glyph(string id) => id switch
+    {
+        "apps" => "\uE71D",
+        "seguranca" => "\uEA18",
+        "windows-update" => "\uE895",
+        "som" => "\uE767",
+        "rede" => "\uE774",
+        "impressoras" => "\uE749",
+        "data-hora" => "\uE787",
+        "energia" => "\uE945",
+        "armazenamento" => "\uEDA2",
+        _ => "\uE772",
+    };
 
     // Também usada pela tela Aparência e uso (o botão dos Widgets).
     internal static async Task<string> OpenAsync(Shortcut s)

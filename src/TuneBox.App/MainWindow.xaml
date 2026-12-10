@@ -12,18 +12,25 @@
         <!-- Camada 1: o fundo animado é desenhado aqui (pasta Backgrounds). -->
         <Grid x:Name="BackgroundHost" />
 
+        <!-- 2.1: um véu escuro sobre o papel de parede, só quando há uma tela aberta: o texto
+             continua legível nos fundos muito desenhados (Retrô neon, Fase em pixel). -->
+        <Border x:Name="Veil" Background="{ThemeResource TuneBoxVeilBrush}" Opacity="0" IsHitTestVisible="False" />
+
         <!-- Camada 2: a home, com a fileira das quatro áreas. -->
         <local:LauncherView x:Name="Launcher" />
 
         <!-- Camada 3: o que foi aberto: a lista de ferramentas de uma área ou uma ferramenta.
              Começa escondida. Os 72 de cima deixam livre a faixa do alto (camada 4). -->
-        <Grid x:Name="ToolLayer" Visibility="Collapsed" Padding="32,72,32,28" RowSpacing="16">
+        <Grid x:Name="ToolLayer" Visibility="Collapsed" Padding="18,72,18,0" RowSpacing="12">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <StackPanel Orientation="Horizontal" Spacing="14">
+            <!-- 2.1: o título e o conteúdo têm a mesma largura máxima (MaxWidth, escolhida no
+                 código conforme a tela) e ficam no meio da janela: numa tela cheia, nada fica
+                 solto longe do resto. A margem de 14 é o espaço da barra de rolagem. -->
+            <StackPanel x:Name="ToolHeader" Orientation="Horizontal" Spacing="14" Margin="14,0">
                 <Button x:Name="BackButton" Click="BackButton_Click" Style="{StaticResource TuneBoxRoundButtonStyle}"
                         AutomationProperties.Name="Voltar"
                         ToolTipService.ToolTip="Voltar (Esc)">
@@ -37,17 +44,10 @@
                            VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" />
             </StackPanel>
 
-            <!-- O painel escuro atrás de uma ferramenta. A lista de uma área não o usa (fica
-                 direto sobre o fundo), por isso ele é um elemento à parte, ligado no código. -->
-            <Border x:Name="ToolPanel" Grid.Row="1" Background="{ThemeResource TuneBoxPanelBrush}" CornerRadius="12" />
-            <ScrollViewer Grid.Row="1" Padding="28,24">
-                <!-- 1.5: o conteúdo ocupa a largura do painel, até 1040. A coluna "*" com MaxWidth
-                     cresce até o limite e o que sobrar fica vazio à direita (conteúdo à esquerda). -->
+            <ScrollViewer Grid.Row="1" Padding="14,4,14,28">
+                <!-- A grade no meio é de propósito: com MaxWidth direto na área de rolagem, o WinUI
+                     centraliza pela largura que o conteúdo pediu, e a tela saía torta. -->
                 <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MaxWidth="1040" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
                     <ContentPresenter x:Name="ToolContent" HorizontalContentAlignment="Stretch" />
                 </Grid>
             </ScrollViewer>
@@ -69,25 +69,30 @@
                  também responder ao mouse. -->
             <Grid x:Name="TitleBarArea" Background="Transparent">
                 <StackPanel Orientation="Horizontal" Spacing="12" Margin="24,0,0,0" VerticalAlignment="Center">
-                    <!-- O logo: o coração de "vida extra", desenhado aqui mesmo numa régua de
-                         64 unidades (o mesmo desenho de scripts\gerar-icone.ps1). O Viewbox
-                         reduz tudo para 32 pixels. É enfeite: o leitor de tela o ignora. -->
+                    <!-- O logo (2.1): a fileira do início, com o bloco do meio maior e um play. Desenhado
+                         aqui mesmo numa régua de 64 unidades (o mesmo desenho de
+                         scripts\gerar-icone.ps1). O Viewbox reduz tudo para 32 pixels. É enfeite:
+                         o leitor de tela o ignora. -->
                     <Viewbox Width="32" Height="32" AutomationProperties.AccessibilityView="Raw">
                         <Canvas Width="64" Height="64">
-                            <Rectangle Width="64" Height="64" RadiusX="22" RadiusY="22" Fill="#171A33" />
-                            <Path Data="M32,50 C18,41 12,34 12,26 C12,20 16.6,15.5 22.3,15.5 C26.3,15.5 30,17.7 32,21.3 C34,17.7 37.7,15.5 41.7,15.5 C47.4,15.5 52,20 52,26 C52,34 46,41 32,50 Z">
-                                <Path.Fill>
+                            <Canvas.Resources>
+                                <LinearGradientBrush x:Key="LogoSide" StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#7F87B8" Offset="0" />
+                                    <GradientStop Color="#555D8F" Offset="1" />
+                                </LinearGradientBrush>
+                            </Canvas.Resources>
+                            <Rectangle Width="64" Height="64" RadiusX="17" RadiusY="17" Fill="#171A33" />
+                            <Rectangle Canvas.Left="3" Canvas.Top="21" Width="9.5" Height="22" RadiusX="4" RadiusY="4" Fill="{StaticResource LogoSide}" />
+                            <Rectangle Canvas.Left="51.5" Canvas.Top="21" Width="9.5" Height="22" RadiusX="4" RadiusY="4" Fill="{StaticResource LogoSide}" />
+                            <Rectangle Canvas.Left="15" Canvas.Top="15" Width="34" Height="34" RadiusX="10.5" RadiusY="10.5">
+                                <Rectangle.Fill>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#FF8AA6" Offset="0" />
-                                        <GradientStop Color="#E0356F" Offset="1" />
+                                        <GradientStop Color="#A880FF" Offset="0" />
+                                        <GradientStop Color="#6B33E6" Offset="1" />
                                     </LinearGradientBrush>
-                                </Path.Fill>
-                            </Path>
-                            <Ellipse Canvas.Left="17" Canvas.Top="20.5" Width="9" Height="6" Fill="White" Opacity="0.75">
-                                <Ellipse.RenderTransform>
-                                    <RotateTransform Angle="-35" CenterX="4.5" CenterY="3" />
-                                </Ellipse.RenderTransform>
-                            </Ellipse>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                            <Path Data="M27.4,25 L27.4,39 L39.6,32 Z" Fill="White" Stroke="White" StrokeThickness="3" StrokeLineJoin="Round" />
                         </Canvas>
                     </Viewbox>
                     <TextBlock x:Name="TitleText" Text="TuneBox" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"

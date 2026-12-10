@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TuneBox.Core;
 
@@ -13,16 +12,15 @@ internal sealed class ProcessesView : UserControl
     private const int RefreshSeconds = 5; // de quanto em quanto tempo a lista se atualiza sozinha
 
     private readonly TextBox _search;
-    private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel _list = new() { Spacing = 12 };
+    private readonly TextBlock _state = Ui.State();
+    private readonly RowList _list = new();
 
     // As linhas já desenhadas, pelo nome do programa. A cada atualização a linha é reaproveitada
     // e só os textos mudam: é isso que mantém a rolagem no lugar (recriar tudo voltava ao topo).
-    private readonly Dictionary<string, Row> _rows = new(StringComparer.OrdinalIgnoreCase);
-    private sealed class Row
+    private readonly Dictionary<string, Line> _rows = new(StringComparer.OrdinalIgnoreCase);
+    private sealed class Line
     {
-        public required Grid Element;
-        public required TextBlock Title, Detail;
+        public required Row Element;
         public required ProcessGroup Group; // a leitura mais recente: é ela que o Encerrar usa
     }
 
@@ -39,19 +37,10 @@ internal sealed class ProcessesView : UserControl
     {
         _search = Ui.SearchBox("Procurar programa", _ => ShowCount());
 
-        var page = new StackPanel { Spacing = 14 };
-        page.Children.Add(new TextBlock
-        {
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-            Text = "Os programas abertos agora, do que usa mais memória para o que usa menos. O processador é a " +
-                   "média desde a leitura anterior. A lista se atualiza sozinha a cada 5 segundos. Um programa " +
-                   "conta com todos os processos que ele abriu. As peças do Windows e os programas de outras " +
-                   "contas aparecem sem o botão Encerrar (para esses, use o Gerenciador de Tarefas).",
-        });
-        page.Children.Add(_search);
-        page.Children.Add(_state);
-        page.Children.Add(_list);
-        Content = page;
+        Content = Ui.Page(
+            Ui.Intro("Do que usa mais memória para o que usa menos, atualizado a cada 5 segundos. " +
+                "As peças do Windows aparecem sem o botão Encerrar."),
+            Ui.Bar(_search), _state, new Card("Abertos agora", _list));
 
         Loaded += (_, _) =>
         {
@@ -105,15 +94,15 @@ internal sealed class ProcessesView : UserControl
                 double cpu = Processes.CpuPercent(before.GetValueOrDefault(group.Name, group.Cpu), group.Cpu,
                     elapsed, Environment.ProcessorCount);
                 // O botão só existe em quem pode ser encerrado: se isso mudou, a linha é refeita.
-                if (_rows.TryGetValue(group.Name, out Row? row) && row.Group.CanEnd != group.CanEnd)
+                if (_rows.TryGetValue(group.Name, out Line? row) && row.Group.CanEnd != group.CanEnd)
                 {
                     Remove(group.Name);
                     row = null;
                 }
                 row ??= _rows[group.Name] = CreateRow(group);
                 row.Group = group;
-                row.Title.Text = group.Count == 1 ? group.Name : $"{group.Name} ({group.Count} processos)";
-                row.Detail.Text = $"{Format.Bytes(group.Bytes)} de memória · {Format.Percent(cpu)} do processador";
+                row.Element.Title.Text = group.Count == 1 ? group.Name : $"{group.Name} ({group.Count} processos)";
+                row.Element.Detail.Text = $"{Format.Bytes(group.Bytes)} de memória · {Format.Percent(cpu)} do processador";
                 wanted.Add(row.Element);
             }
 
@@ -137,7 +126,7 @@ internal sealed class ProcessesView : UserControl
 
     private void Remove(string name)
     {
-        if (_rows.Remove(name, out Row? row)) _list.Children.Remove(row.Element);
+        if (_rows.Remove(name, out Line? row)) _list.Children.Remove(row.Element);
     }
 
     // Aplica a busca e mostra a contagem (ou o resultado do último Encerrar).
@@ -155,25 +144,11 @@ internal sealed class ProcessesView : UserControl
         _beforeAt = Stopwatch.GetTimestamp();
     }
 
-    private Row CreateRow(ProcessGroup group)
+    private Line CreateRow(ProcessGroup group)
     {
-        Button? end = null;
-        if (group.CanEnd)
-        {
-            end = new Button { Content = "Encerrar" };
-            AutomationProperties.SetName(end, "Encerrar: " + group.Name);
-            // Usa a leitura mais recente guardada na linha, não a de quando a linha foi criada.
-            end.Click += (_, _) => End(_rows[group.Name].Group);
-        }
-        Grid element = Ui.Searchable(Ui.ActionRow("", "", end), group.Name);
-        var texts = (StackPanel)element.Children[0]; // o primeiro filho da linha é a pilha de textos
-        return new Row
-        {
-            Element = element,
-            Title = (TextBlock)texts.Children[0],
-            Detail = (TextBlock)texts.Children[1],
-            Group = group,
-        };
+        // Usa a leitura mais recente guardada na linha, não a de quando a linha foi criada.
+        Button? end = group.CanEnd ? Ui.Button("Encerrar", () => End(_rows[group.Name].Group), "Encerrar: " + group.Name) : null;
+        return new Line { Element = Ui.Searchable(new Row("\uE737", "", "", end), group.Name), Group = group };
     }
 
     private async void End(ProcessGroup group)

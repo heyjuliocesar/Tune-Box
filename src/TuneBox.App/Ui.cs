@@ -51,46 +51,63 @@ internal static class Ui
         _ => "TextFillColorSecondaryBrush",
     }];
 
-    // O título de uma parte da tela. O leitor de tela o anuncia como título de nível 2.
-    public static TextBlock Heading(string text)
+    // ---------- Pedaços de uma tela (2.1) ----------
+
+    // A página: as partes, uma embaixo da outra.
+    public static StackPanel Page(params UIElement[] parts)
     {
-        var heading = new TextBlock { Text = text, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading,
-            Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        return heading;
+        var page = new StackPanel { Spacing = 14 };
+        foreach (UIElement part in parts) page.Children.Add(part);
+        return page;
     }
 
-    // Uma linha de estado: ícone à esquerda, título em destaque e explicação embaixo.
-    public static FrameworkElement StatusRow(string glyph, string title, string detail)
-    {
-        var icon = new FontIcon
-        {
-            Glyph = glyph,
-            FontSize = 20,
-            Foreground = BrushFor(glyph),
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 2, 14, 0),
-        };
-        var texts = new StackPanel { Spacing = 2 };
-        texts.Children.Add(new TextBlock
-        {
-            Text = title,
-            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
-            TextWrapping = TextWrapping.Wrap,
-        });
-        texts.Children.Add(new TextBlock
-        {
-            Text = detail,
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-        });
+    // A frase de abertura da tela, direto sobre o fundo.
+    public static TextBlock Intro(string text) => Styled(text, "TuneBoxIntroStyle");
 
-        var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        Grid.SetColumn(texts, 1);
-        row.Children.Add(icon);
-        row.Children.Add(texts);
-        return row;
+    // Uma explicação dentro de um cartão.
+    public static TextBlock Note(string text) => Styled(text, "TuneBoxCardTextStyle");
+
+    // O texto de situação: some quando vazio, e o leitor de tela anuncia quando ele muda.
+    public static TextBlock State(bool inCard = false)
+    {
+        TextBlock state = Styled("", inCard ? "TuneBoxCardTextStyle" : "TuneBoxIntroStyle");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(state,
+            Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        HideWhenEmpty(state);
+        return state;
+    }
+
+    private static TextBlock Styled(string text, string style) =>
+        new() { Text = text, Style = (Style)Application.Current.Resources[style] };
+
+    //   name: o que o leitor de tela fala, quando só o texto do botão não basta ("Abrir" o quê?).
+    public static Button Button(string text, Action click, string? name = null)
+    {
+        var button = new Button { Content = text };
+        if (name is not null) Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    // Controles lado a lado, dentro de um cartão (alinhados com o texto dele).
+    public static StackPanel Bar(params UIElement[] parts)
+    {
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(22, 6, 22, 8) };
+        foreach (UIElement part in parts) bar.Children.Add(part);
+        return bar;
+    }
+
+    // Uma linha de estado, só para ler: o ícone tem a cor do estado.
+    public static Row StatusRow(string glyph, string title, string detail) => new Row(glyph, title, detail).Colored(glyph);
+
+    // Uma linha inteira que é um botão (entrar numa ferramenta, entrar numa pasta).
+    public static Button RowButton(Row row, string name, Action click)
+    {
+        Button button = Button("", click, name);
+        button.Style = (Style)Application.Current.Resources["TuneBoxRowButtonStyle"];
+        button.Content = row;
+        button.GotFocus += (_, _) => row.Choose();
+        return button;
     }
 
     // ---------- Busca nas listas longas (1.5) ----------
@@ -130,8 +147,9 @@ internal static class Ui
         var box = new TextBox
         {
             PlaceholderText = "🔍 " + placeholder,
-            Width = 320,
+            MinWidth = 320,
             HorizontalAlignment = HorizontalAlignment.Left,
+            CornerRadius = new CornerRadius(16),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, placeholder);
         box.TextChanged += (_, _) => changed(box.Text);
@@ -156,57 +174,23 @@ internal static class Ui
         }
     }
 
-    // Uma linha de lista: título em destaque e explicação à esquerda; à direita, o controle que
-    // age sobre ela (um botão, um interruptor) ou nada.
-    // "wrap" = a explicação quebra em várias linhas em vez de terminar em "...".
-    // "details" = a explicação é um caminho de arquivo ou comando: fica escondida atrás de um
+    // Uma linha cuja explicação é um caminho de arquivo ou comando: fica escondida atrás de um
     // "ver detalhes" (1.5), para a lista mostrar só os nomes.
-    public static Grid ActionRow(string title, string detail, FrameworkElement? right = null, bool wrap = false,
-        bool details = false)
+    public static Row PathRow(string glyph, string title, string path, FrameworkElement? right = null)
     {
-        wrap |= details;
-        var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        texts.Children.Add(new TextBlock
+        var row = new Row(glyph, title, path, right);
+        row.Detail.Visibility = Visibility.Collapsed;
+        row.Detail.IsTextSelectionEnabled = true; // dá para copiar o caminho
+        // HyperlinkButton: um botão com cara de link. Cada clique mostra ou esconde o caminho.
+        var link = new HyperlinkButton { Content = "ver detalhes", Padding = new Thickness(0), FontSize = 13 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, "Ver detalhes de " + title);
+        link.Click += (_, _) =>
         {
-            Text = title,
-            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        });
-        var hint = new TextBlock
-        {
-            Text = detail,
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-            TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
-            TextTrimming = TextTrimming.CharacterEllipsis, // texto comprido termina em "..."
+            bool show = row.Detail.Visibility == Visibility.Collapsed;
+            row.Detail.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            link.Content = show ? "esconder detalhes" : "ver detalhes";
         };
-        if (!wrap) ToolTipService.SetToolTip(hint, detail); // e aparece inteiro ao parar o mouse
-        if (details)
-        {
-            hint.Visibility = Visibility.Collapsed;
-            hint.IsTextSelectionEnabled = true; // dá para copiar o caminho
-            // HyperlinkButton: um botão com cara de link. Cada clique mostra ou esconde o caminho.
-            var link = new HyperlinkButton { Content = "ver detalhes", Padding = new Thickness(0) };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, "Ver detalhes de " + title);
-            link.Click += (_, _) =>
-            {
-                bool show = hint.Visibility == Visibility.Collapsed;
-                hint.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-                link.Content = show ? "esconder detalhes" : "ver detalhes";
-            };
-            texts.Children.Add(link);
-        }
-        texts.Children.Add(hint);
-
-        var row = new Grid { ColumnSpacing = 16 };
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(texts);
-        if (right is not null)
-        {
-            right.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(right, 1);
-            row.Children.Add(right);
-        }
+        row.Texts.Children.Insert(1, link);
         return row;
     }
 

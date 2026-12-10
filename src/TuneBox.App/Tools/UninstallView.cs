@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TuneBox.Core;
 
@@ -16,36 +15,20 @@ internal sealed class UninstallView : UserControl
     private readonly Job _job = Jobs.AppUninstall;
     private readonly Button _refresh = new() { Content = "Ler a lista de novo" };
     private readonly ProgressRing _busy = new() { IsActive = false, Width = 20, Height = 20 };
-    private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel _list = new() { Spacing = 12 };
+    private readonly TextBlock _state = Ui.State();
+    private readonly RowList _list = new();
     private readonly TextBox _search;
     private bool _reading;
 
     public UninstallView()
     {
-        AutomationProperties.SetLiveSetting(_state, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         _refresh.Click += (_, _) => Load();
         _search = Ui.SearchBox("Procurar aplicativo", query => Ui.Filter(_list, query));
 
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        bar.Children.Add(_refresh);
-        bar.Children.Add(_busy);
-
-        var page = new StackPanel { Spacing = 14 };
-        page.Children.Add(new TextBlock
-        {
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-            Text = "Os aplicativos instalados que o winget, o instalador de pacotes do Windows, conhece. Ficam de " +
-                   "fora as peças que outros programas usam (Visual C++, .NET e parecidas) e os aplicativos da " +
-                   "Microsoft Store: para esses, use \"Aplicativos instalados\", nas Configurações do Windows. " +
-                   "Um aplicativo por vez.",
-        });
-        page.Children.Add(bar);
-        page.Children.Add(_search);
-        page.Children.Add(_state);
-        page.Children.Add(new JobPanel(_job));
-        page.Children.Add(_list);
-        Content = page;
+        Content = Ui.Page(
+            Ui.Intro("Um aplicativo por vez. Os da Microsoft Store e as peças que outros programas usam ficam em " +
+                "\"Aplicativos instalados\", nas Configurações do Windows."),
+            Ui.Bar(_search, _refresh, _busy), _state, new JobPanel(_job), new Card("Instalados neste PC", _list));
 
         Loaded += (_, _) =>
         {
@@ -76,11 +59,8 @@ internal sealed class UninstallView : UserControl
             foreach (InstalledApp app in installed.Apps)
             {
                 await Ui.Breathe(++added); // em lotes, para a janela não travar
-                var button = new Button { Content = "Desinstalar" };
-                AutomationProperties.SetName(button, "Desinstalar: " + app.Name);
-                button.Click += (_, _) => Uninstall(app);
-                _list.Children.Add(Ui.Searchable(
-                    Ui.ActionRow(app.Name, $"versão {app.Version} · {app.Id}", button), app.Name + " " + app.Id));
+                _list.Children.Add(Ui.Searchable(new Row("\uE71D", app.Name, $"versão {app.Version} · {app.Id}",
+                    Ui.Button("Desinstalar", () => Uninstall(app), "Desinstalar: " + app.Name)), app.Name + " " + app.Id));
             }
             Ui.Filter(_list, _search.Text); // a lista é nova: aplica de novo o que está na busca
             _state.Text = installed.Apps.Count switch
@@ -143,7 +123,7 @@ internal sealed class UninstallView : UserControl
         bool busy = _reading || _job.Running;
         _busy.IsActive = busy;
         _refresh.IsEnabled = !busy;
-        foreach (Button button in _list.Children.OfType<Grid>().SelectMany(row => row.Children.OfType<Button>()))
+        foreach (Button button in _list.Children.OfType<Row>().SelectMany(row => row.Children.OfType<Button>()))
             button.IsEnabled = !busy;
     }
 }

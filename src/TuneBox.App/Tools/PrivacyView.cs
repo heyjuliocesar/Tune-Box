@@ -11,8 +11,7 @@ namespace TuneBox.App.Tools;
 // mudar sem administrador. Não tem XAML: é montada aqui mesmo.
 internal sealed class PrivacyView : UserControl
 {
-    private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel _list = new() { Spacing = 14 };
+    private readonly TextBlock _state = Ui.State();
 
     // true enquanto a própria tela mexe num interruptor (ao voltar atrás), para o evento
     // "Toggled" não achar que foi o usuário.
@@ -20,60 +19,39 @@ internal sealed class PrivacyView : UserControl
 
     public PrivacyView()
     {
-        AutomationProperties.SetLiveSetting(_state, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-
-        var settings = new Button { Content = "Abrir a privacidade nas Configurações do Windows" };
-        settings.Click += async (_, _) => await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy"));
-
-        var page = new StackPanel { Spacing = 14 };
-        page.Children.Add(Hint(
-            "Cada interruptor é um ajuste do Windows, o mesmo que as Configurações do Windows mudam. " +
-            "Recall e Otimização de Entrega valem para o PC inteiro e pedem o TuneBox aberto como administrador. " +
-            "Ligado é como o Windows vem de fábrica. Desligar não remove nenhum programa, e tudo volta pelo Histórico. " +
-            "Alguns ajustes só aparecem depois de sair da conta e entrar de novo."));
-        page.Children.Add(_state);
-        page.Children.Add(_list);
-        page.Children.Add(Ui.Heading("Só nas Configurações do Windows"));
-        page.Children.Add(Hint(
-            "O nível de dados de diagnóstico enviados à Microsoft fica em Privacidade e segurança, nas Configurações do Windows."));
-        page.Children.Add(settings);
-        Content = page;
-
-        Loaded += (_, _) => Load();
-    }
-
-    private static TextBlock Hint(string text) =>
-        new() { Text = text, Style = (Style)Application.Current.Resources["TuneBoxHintStyle"] };
-
-    private void Load()
-    {
-        _list.Children.Clear();
         try
         {
-            foreach (PrivacySetting setting in Privacy.Settings)
-                _list.Children.Add(CreateRow(setting, Privacy.IsOn(Registry.CurrentUser, setting)));
-            // 2.0: tela de bloqueio, apps sugeridos, localização, Recall e Otimização de Entrega.
-            foreach (Tweak tweak in Tweaks.PrivacyExtra)
-                _list.Children.Add(TweakRows.Create(this, tweak, showFeature: true, text => _state.Text = text));
+            List<Card> cards = Privacy.Groups.Select(g => Card.Of(g.Title, g.Ids.Select(CreateRow))).ToList();
+            cards.Add(Card.Of("Só nas Configurações do Windows",
+            [
+                new Row("\uE9D9", "Dados de diagnóstico", "O que o Windows envia à Microsoft",
+                    Ui.Button("Abrir", OpenSettings, "Abrir a privacidade nas Configurações do Windows")),
+            ]));
+            Content = Ui.Page(
+                Ui.Intro("Ligado é como o Windows vem de fábrica. Desligar não remove nenhum programa."),
+                _state, new CardColumns(cards.Take(1), cards.Skip(1)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
         {
             _state.Text = "Não foi possível ler os ajustes de privacidade: " + Failure.Explain(e);
+            Content = _state;
         }
     }
 
-    // Uma linha: nome e explicação à esquerda, interruptor à direita.
-    private FrameworkElement CreateRow(PrivacySetting setting, bool on)
+    private async void OpenSettings() => await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy"));
+
+    // A linha de um ajuste, pelo identificador que está no cartão (Privacy.Groups).
+    private UIElement CreateRow(string id)
     {
-        var toggle = new ToggleSwitch { IsOn = on, OnContent = "Ligado", OffContent = "Desligado", MinWidth = 0 };
+        // 2.0: tela de bloqueio, apps sugeridos, localização, Recall e Otimização de Entrega.
+        if (Tweaks.PrivacyExtra.FirstOrDefault(t => t.Id == id) is { } tweak)
+            return TweakRows.Create(this, tweak, showFeature: true, text => _state.Text = text);
+
+        PrivacySetting setting = Privacy.Settings.First(s => s.Id == id);
+        var toggle = new ToggleSwitch { IsOn = Privacy.IsOn(Registry.CurrentUser, setting) };
         AutomationProperties.SetName(toggle, setting.Name);
         toggle.Toggled += (_, _) => OnToggled(toggle, setting);
-
-        // O selo avisa quando o Windows mais novo pode ignorar o ajuste.
-        string detail = setting.Evidence == Evidence.NoProvenGain
-            ? setting.What + " Em versões recentes do Windows 11 este ajuste pode não ter efeito."
-            : setting.What;
-        return Ui.ActionRow(setting.Name, detail, toggle, wrap: true);
+        return new Row(setting.Glyph, setting.Name, setting.Hint, toggle);
     }
 
     private async void OnToggled(ToggleSwitch toggle, PrivacySetting setting)

@@ -298,6 +298,8 @@ public sealed partial class MainWindow : Window
             // Só a camada que está entrando responde ao mouse durante a troca.
             layer.IsHitTestVisible = (layer == ToolLayer) == inside;
         }
+        Veil.OpacityTransition = ms > 0 ? new ScalarTransition { Duration = time } : null;
+        Veil.Opacity = inside ? 1 : 0;
         float home = inside ? HomeAway : 1, content = inside ? 1 : InsideAway;
         Launcher.Opacity = inside ? 0 : 1;
         Launcher.Scale = new Vector3(home, home, 1);
@@ -322,6 +324,9 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    // A largura máxima de uma tela de uma coluna (o botão fica perto do texto) e de duas.
+    private const double ColumnWidth = 760, WideWidth = 1116;
+
     // Mostra a lista das ferramentas de uma área, com o foco na linha pedida.
     private void ShowList(Area area, string? focusToolId)
     {
@@ -330,7 +335,7 @@ public sealed partial class MainWindow : Window
         list.ToolRequested += ShowTool;
 
         ToolTitle.Text = area.Name;
-        ToolPanel.Visibility = Visibility.Collapsed; // a lista fica direto sobre o fundo
+        ToolHeader.MaxWidth = ToolContent.MaxWidth = ColumnWidth;
         ToolContent.Content = list;                  // a tela anterior sai e se desinscreve do pulso
         Diag.Log($"tela: area {area.Id}");
     }
@@ -338,8 +343,8 @@ public sealed partial class MainWindow : Window
     private void ShowTool(ToolInfo tool)
     {
         _openTool = tool;
-        ToolTitle.Text = tool.Title;
-        ToolPanel.Visibility = Visibility.Visible;
+        ToolTitle.Text = tool.Name;
+        ToolHeader.MaxWidth = ToolContent.MaxWidth = tool.Wide ? WideWidth : ColumnWidth;
         ToolContent.Content = tool.CreateView();
         BackButton.Focus(FocusState.Programmatic);
         Diag.Log($"tela: {tool.Id}");

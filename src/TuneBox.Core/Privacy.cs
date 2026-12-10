@@ -9,7 +9,8 @@ namespace TuneBox.Core;
 //   ValueName: o nome do valor dentro da chave.
 //   Evidence:  o selo: Plausible quando o efeito é o documentado; NoProvenGain quando o Windows
 //              mais novo pode ignorar o valor.
-public sealed record PrivacySetting(string Id, string Name, string What, string SubKey, string ValueName, Evidence Evidence);
+//   Glyph e Hint (2.1): o ícone e a frase curta da linha.
+public sealed record PrivacySetting(string Id, string Glyph, string Name, string Hint, string What, string SubKey, string ValueName, Evidence Evidence);
 
 // Lê e muda os ajustes de privacidade que a conta do usuário pode gravar sem administrador.
 // O Recall e a telemetria do PC inteiro ficam de fora: só mudam por chaves que a conta não grava.
@@ -20,24 +21,32 @@ public static class Privacy
 
     public static IReadOnlyList<PrivacySetting> Settings { get; } =
     [
-        new("anuncios", "Identificador de anúncios",
+        new("anuncios", "\uE789", "Identificador de anúncios", "Os aplicativos escolhem anúncios para você",
             "Um código da sua conta que os aplicativos usam para mostrar anúncios escolhidos para você. Desligado, os anúncios continuam, só deixam de ser personalizados.",
             CurrentVersion + "AdvertisingInfo", "Enabled", Evidence.Plausible),
-        new("experiencias", "Experiências personalizadas",
+        new("experiencias", "\uE77B", "Experiências personalizadas", "A Microsoft usa os dados deste PC",
             "Deixa a Microsoft usar os dados de diagnóstico do seu PC para montar dicas, anúncios e recomendações para você.",
             CurrentVersion + "Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", Evidence.Plausible),
-        new("dicas", "Dicas e sugestões do Windows",
+        new("dicas", "\uEA80", "Dicas e sugestões do Windows", "Avisos enquanto você usa o PC",
             "As dicas e sugestões que o Windows mostra em avisos enquanto você usa o PC.",
             CurrentVersion + "ContentDeliveryManager", "SubscribedContent-338389Enabled", Evidence.Plausible),
-        new("recomendacoes", "Recomendações no menu Iniciar",
+        new("recomendacoes", "\uE734", "Recomendações no menu Iniciar", "Dicas e aplicativos novos",
             "As recomendações de dicas, atalhos e aplicativos novos que aparecem no menu Iniciar.",
             CurrentVersion + @"Explorer\Advanced", "Start_IrisRecommendations", Evidence.Plausible),
-        new("busca-web", "Resultados da web na busca",
+        new("busca-web", "\uE774", "Resultados da web na busca", "Manda ao Bing o que você digita",
             "Faz a busca do menu Iniciar mandar o que você digita para o Bing e mostrar resultados da internet.",
             CurrentVersion + "Search", "BingSearchEnabled", Evidence.NoProvenGain),
-        new("copilot", "Botão do Copilot na barra de tarefas",
+        new("copilot", "\uE99A", "Botão do Copilot", "O assistente de IA na barra de tarefas",
             "Mostra o botão do Copilot, o assistente de IA da Microsoft, na barra de tarefas.",
             CurrentVersion + @"Explorer\Advanced", "ShowCopilotButton", Evidence.NoProvenGain),
+    ];
+
+    // Os cartões da tela Privacidade: estes ajustes e os de Tweaks.PrivacyExtra, por assunto.
+    public static IReadOnlyList<CardGroup> Groups { get; } =
+    [
+        new("Anúncios e sugestões", ["anuncios", "experiencias", "dicas", "recomendacoes", "dicas-tela-bloqueio", "apps-sugeridos"]),
+        new("Busca e IA", ["busca-web", "copilot", "recall"]),
+        new("Localização e rede", ["localizacao", "otimizacao-entrega"]),
     ];
 
     // As chaves que os ajustes tocam: é o que a cópia do registro (RegistryBackup) guarda.

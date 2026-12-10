@@ -16,16 +16,13 @@ internal static class TweakRows
     //   showFeature: true na Privacidade, onde o interruptor mostra o recurso do Windows
     //                (ligado = como vem de fábrica = ajuste NÃO aplicado).
     //   report:      onde escrever o resultado.
-    public static FrameworkElement Create(UserControl owner, Tweak tweak, bool showFeature, Action<string> report)
+    public static Row Create(UserControl owner, Tweak tweak, bool showFeature, Action<string> report)
     {
         RegistryKey root = tweak.Hive == Hive.User ? Registry.CurrentUser : Registry.LocalMachine;
         bool applied = Tweaks.IsApplied(root, tweak); // ler o PC não precisa de administrador
         var toggle = new ToggleSwitch
         {
             IsOn = showFeature ? !applied : applied,
-            OnContent = "Ligado",
-            OffContent = "Desligado",
-            MinWidth = 0,
             // Ajuste do PC inteiro sem administrador: só mostra como está.
             IsEnabled = tweak.Hive == Hive.User || App.IsAdmin,
         };
@@ -46,11 +43,7 @@ internal static class TweakRows
             report(error ?? $"{tweak.Name}: {(toggle.IsOn ? "ligado" : "desligado")}.");
         };
 
-        string detail = tweak.What
-            + (tweak.Hive == Hive.Machine ? " Vale para o PC inteiro e pede administrador." : "")
-            + (tweak.RestartsExplorer ? " Vale depois de reiniciar o Explorador." : "")
-            + (tweak.SignOut ? " Vale depois de sair da conta e entrar de novo." : "");
-        return Ui.ActionRow(tweak.Name, detail, toggle, wrap: true);
+        return new Row(tweak.Glyph, tweak.Name, tweak.Hint, toggle);
     }
 
     // Devolve null se mudou, "" se o usuário cancelou, ou a frase do erro.
@@ -64,6 +57,9 @@ internal static class TweakRows
         string changes = tweak.Hive == Hive.Machine
             ? "Muda uma regra do registro do PC inteiro (vale para todas as contas). Pede administrador."
             : "Muda um valor do registro da sua conta, o mesmo que as Configurações do Windows mudam.";
+        // 2.1: a linha da tela só tem a frase curta; o resto é dito aqui, antes de mudar.
+        if (tweak.RestartsExplorer) changes += " Vale depois de reiniciar o Explorador.";
+        if (tweak.SignOut) changes += " Vale depois de sair da conta e entrar de novo.";
         if (!await Ui.ConfirmAsync(owner.XamlRoot, title, tweak.What + "\n" + changes, risk,
                 "Mude o interruptor de volta ou use Desfazer no Histórico. Antes de mudar, o TuneBox guarda o valor anterior e uma cópia .reg em %LocalAppData%\\TuneBox\\registro.",
                 apply != privacy ? "Ligar" : "Desligar"))

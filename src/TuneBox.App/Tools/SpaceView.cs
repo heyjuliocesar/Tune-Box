@@ -14,9 +14,9 @@ internal sealed class SpaceView : UserControl
     private readonly Button _up = IconButton("", "Subir uma pasta");
     private readonly Button _explorer = IconButton("", "Abrir no Explorador");
     private readonly Button _cancel = new() { Content = "Cancelar", Visibility = Visibility.Collapsed };
-    private readonly TextBlock _path = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel _list = new() { Spacing = 4 };
+    private readonly TextBlock _path = Ui.State(inCard: true);
+    private readonly TextBlock _state = Ui.State(inCard: true);
+    private readonly RowList _list = new();
 
     private readonly List<FolderSize> _lines = [];
     private string _folder = "";
@@ -26,7 +26,6 @@ internal sealed class SpaceView : UserControl
     public SpaceView()
     {
         AutomationProperties.SetName(_places, "Lugar a medir");
-        AutomationProperties.SetLiveSetting(_state, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
 
         // Os lugares: a pasta do usuário e cada disco fixo. Tag guarda o caminho de cada opção.
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -43,24 +42,10 @@ internal sealed class SpaceView : UserControl
         _explorer.Click += (_, _) => OpenInExplorer(_folder);
         _cancel.Click += (_, _) => _counting?.Cancel();
 
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        bar.Children.Add(_places);
-        bar.Children.Add(_up);
-        bar.Children.Add(_explorer);
-        bar.Children.Add(_cancel);
-
-        var page = new StackPanel { Spacing = 14 };
-        page.Children.Add(new TextBlock
-        {
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-            Text = "Mostra quanto cada pasta ocupa, da maior para a menor. Clique numa pasta para ver o que há " +
-                   "dentro dela. O TuneBox só mede: para apagar, use o Explorador ou a Limpeza.",
-        });
-        page.Children.Add(bar);
-        page.Children.Add(_path);
-        page.Children.Add(_state);
-        page.Children.Add(_list);
-        Content = page;
+        Content = Ui.Page(
+            Ui.Intro("Quanto cada pasta ocupa, da maior para a menor. Clique numa pasta para entrar nela. O TuneBox só mede: para apagar, use o Explorador ou a Limpeza."),
+            Ui.Bar(_places, _up, _explorer, _cancel),
+            new Card("O que ocupa espaço", _path, _state, Ui.Page(_list)));
 
         Loaded += (_, _) => Go(home);
         Unloaded += (_, _) => _counting?.Cancel(); // saiu da tela: a contagem para
@@ -126,49 +111,17 @@ internal sealed class SpaceView : UserControl
             string detail = line.Denied && line.Files == 0 ? "sem acesso"
                 : $"{Format.Bytes(line.Bytes)} · {files}" + (line.Denied ? " · parte sem acesso" : "");
 
-            var name = new TextBlock { Text = line.Name, TextTrimming = TextTrimming.CharacterEllipsis };
-            var size = new TextBlock
-            {
-                Text = detail,
-                Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-                HorizontalAlignment = HorizontalAlignment.Right,
-            };
+            // Uma pasta tem a seta de "entrar"; um arquivo solto é só informação.
+            var row = new Row(line.IsFolder ? "\uE8B7" : "\uE7C3", line.Name, detail,
+                line.IsFolder ? new FontIcon { Glyph = "\uE76C", FontSize = 14 } : null);
             var meter = new ProgressBar { Value = 100.0 * line.Bytes / largest, Margin = new Thickness(0, 6, 0, 0) };
             AutomationProperties.SetAccessibilityView(meter, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            row.Texts.Children.Add(meter);
 
-            // Duas colunas (nome e tamanho) e a barra embaixo, ocupando as duas.
-            var content = new Grid { ColumnSpacing = 12 };
-            content.ColumnDefinitions.Add(new ColumnDefinition());
-            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Grid.SetColumn(size, 1);
-            Grid.SetRow(meter, 1);
-            Grid.SetColumnSpan(meter, 2);
-            content.Children.Add(name);
-            content.Children.Add(size);
-            content.Children.Add(meter);
-
-            if (line.IsFolder)
-            {
-                // Uma pasta é um botão: clicar entra nela.
-                var row = new Button
-                {
-                    Content = content,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    Padding = new Thickness(12, 8, 12, 10),
-                };
-                AutomationProperties.SetName(row, $"{line.Name}, {detail}. Entrar na pasta.");
-                row.Click += (_, _) => Go(line.Path);
-                _list.Children.Add(row);
-            }
-            else
-            {
-                // Os arquivos soltos não são uma pasta: a linha é só informação.
-                content.Margin = new Thickness(13, 8, 13, 10);
-                _list.Children.Add(content);
-            }
+            // Uma pasta é um botão: clicar entra nela.
+            _list.Children.Add(line.IsFolder
+                ? Ui.RowButton(row, $"{line.Name}, {detail}. Entrar na pasta.", () => Go(line.Path))
+                : row);
         }
     }
 

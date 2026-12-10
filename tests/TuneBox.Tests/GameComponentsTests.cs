@@ -5,17 +5,6 @@ namespace TuneBox.Tests;
 // 2.0: componentes que os jogos usam, instalados pelo winget com identificadores fixos.
 public sealed class GameComponentsTests
 {
-    // Achado da VM (10/12/2026): com o app como administrador, os componentes iam pela conta
-    // comum; o instalador da Microsoft pede administrador e o Windows abria um SEGUNDO pedido,
-    // parado até alguém clicar (até 30 min). Os componentes instalam para o PC inteiro: com o
-    // app como administrador, rodam como administrador, direto.
-    [Theory]
-    [InlineData(true, true, false)]   // app administrador, mesma conta: direto como administrador
-    [InlineData(true, false, false)]  // app administrador, outra conta: direto também
-    [InlineData(false, true, false)]  // app sem administrador: o winget pede sozinho
-    public void Componentes_nunca_vao_pela_conta_comum(bool isAdmin, bool sameAccount, bool esperado) =>
-        Assert.Equal(esperado, GameComponents.ViaCommonAccount(isAdmin, sameAccount));
-
     [Fact]
     public void A_lista_tem_os_quatro_componentes_com_identificadores_validos()
     {

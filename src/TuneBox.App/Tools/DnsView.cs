@@ -1,5 +1,4 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TuneBox.Core;
 
@@ -9,64 +8,48 @@ namespace TuneBox.App.Tools;
 // automático e limpa o cache. O DNS de antes vai para o histórico antes de trocar.
 internal sealed class DnsView : UserControl
 {
-    private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel _current = new() { Spacing = 4 };
+    private readonly TextBlock _state = Ui.State();
+    private readonly RowList _current = new();
     private IReadOnlyList<DnsSetting> _adapters = [];
 
     public DnsView()
     {
-        AutomationProperties.SetLiveSetting(_state, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        var page = new StackPanel { Spacing = 14 };
-        page.Children.Add(Hint("O DNS é quem diz ao PC em qual endereço fica cada site. Trocar não deixa a internet mais rápida " +
-            "de forma garantida; alguns serviços bloqueiam sites perigosos ou anúncios." +
-            (App.IsAdmin ? "" : " Trocar pede o TuneBox aberto como administrador.")));
-        page.Children.Add(Ui.Heading("Agora"));
-        page.Children.Add(_current);
-        page.Children.Add(_state);
-        page.Children.Add(Ui.Heading("Trocar"));
+        var rows = new List<UIElement>();
         foreach (DnsProvider p in Network.Providers)
-            page.Children.Add(Ui.ActionRow(p.Name, p.What + " Endereços: " + string.Join(", ", p.V4) + ".",
-                Button("Usar " + p.Name, () => Change(Network.DnsActionId(p), "Usar o DNS " + p.Name + "?")), wrap: true));
-        page.Children.Add(Ui.ActionRow("Automático", "O DNS que a sua rede fornece, como o Windows vem de fábrica.",
-            Button("Voltar ao automático", () => Change(Network.DnsAutomaticId, "Voltar ao DNS automático?")), wrap: true));
-        page.Children.Add(Ui.Heading("Cache"));
-        page.Children.Add(Ui.ActionRow("Limpar o cache de DNS",
-            "Ajuda quando um site mudou de endereço e não abre. Não muda nenhum ajuste.",
-            Button("Limpar o cache", async () => _state.Text = await AdminActions.ConfirmAndRunAsync(this, Network.FlushDnsId, "Limpar o cache de DNS?") ?? ""),
-            wrap: true));
-        Content = page;
+            rows.Add(new Row(p.Id switch { "quad9" => "\uEA18", "adguard" => "\uE8F8", _ => "\uE774" }, p.Name, p.What,
+                Ui.Button("Usar", () => Change(Network.DnsActionId(p), "Usar o DNS " + p.Name + "?", string.Join(", ", p.V4)), "Usar " + p.Name)));
+        rows.Add(new Row("\uE777", "Automático", "O DNS que a sua rede fornece, como o Windows vem de fábrica.",
+            Ui.Button("Usar", () => Change(Network.DnsAutomaticId, "Voltar ao DNS automático?"), "Voltar ao automático")));
+
+        Content = Ui.Page(
+            Ui.Intro("O DNS diz ao PC em qual endereço fica cada site. Trocar não garante internet mais rápida; alguns serviços bloqueiam sites perigosos ou anúncios." +
+                (App.IsAdmin ? "" : " Trocar pede o TuneBox aberto como administrador.")),
+            _state,
+            new Card("Agora", _current),
+            Card.Of("Trocar", rows),
+            Card.Of("Um site não abre?",
+            [
+                new Row("\uE72C", "Limpar o cache de DNS", "Ajuda quando um site mudou de endereço. Não muda nenhum ajuste.",
+                    Ui.Button("Limpar", async () => _state.Text = await AdminActions.ConfirmAndRunAsync(this, Network.FlushDnsId, "Limpar o cache de DNS?") ?? "", "Limpar o cache")),
+            ]));
         Loaded += (_, _) => Load();
-    }
-
-    private static TextBlock Hint(string text) =>
-        new() { Text = text, TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["TuneBoxHintStyle"] };
-
-    private static Button Button(string text, Action click)
-    {
-        var b = new Button { Content = text };
-        b.Click += (_, _) => click();
-        return b;
     }
 
     private async void Load()
     {
         _adapters = await Task.Run(Network.ReadAdapters);
         _current.Children.Clear();
-        if (_adapters.Count == 0) _current.Children.Add(new TextBlock { Text = "Nenhuma placa de rede conectada." });
+        if (_adapters.Count == 0) _current.Children.Add(Ui.Note("Nenhuma placa de rede conectada."));
         foreach (DnsSetting a in _adapters)
-            _current.Children.Add(new TextBlock
-            {
-                Text = $"{a.Name}: " + Summaries.Dns([a]),
-                TextWrapping = TextWrapping.Wrap,
-            });
+            _current.Children.Add(new Row("\uE968", a.Name, Summaries.Dns([a])));
     }
 
-    private async void Change(string actionId, string title)
+    private async void Change(string actionId, string title, string? servers = null)
     {
         IReadOnlyList<DnsSetting> before = await Task.Run(Network.ReadAdapters);
         if (before.Count == 0) { _state.Text = "Nenhuma placa de rede conectada: não há o que trocar."; return; }
         _state.Text = await AdminActions.ConfirmAndRunAsync(this, actionId, title,
-            extra: "Placas que mudam: " + string.Join(", ", before.Select(a => a.Name)) + ".",
+            extra: (servers is null ? "" : "Endereços: " + servers + ".\n") + "Placas que mudam: " + string.Join(", ", before.Select(a => a.Name)) + ".",
             undoData: Network.Snapshot(before)) ?? "";
         Load();
     }

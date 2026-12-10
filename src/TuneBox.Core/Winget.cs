@@ -204,9 +204,12 @@ public static partial class Winget
         ? "Desinstalado."
         : $"O winget não concluiu a desinstalação (código 0x{code:X8}).";
 
-    public static string DescribeExit(int code) => code == 0
-        ? "Atualizado."
-        : $"O winget não concluiu a atualização (código 0x{code:X8}).";
+    public static string DescribeExit(int code) => code switch
+    {
+        0 => "Atualizado.",
+        RefusesAdmin => "Este instalador não aceita rodar como administrador. Atualize pelo próprio aplicativo.",
+        _ => $"O winget não concluiu a atualização (código 0x{code:X8}).",
+    };
 
     // ---------- Chamadas de verdade ----------
 
@@ -217,17 +220,19 @@ public static partial class Winget
         return new WingetList(ParseUpgrades(output), exit);
     }
 
-    // Atualiza um app e devolve o código de saída do winget. Altera o PC.
+    // Atualiza um app. Altera o PC. Ver AdminFirstAsync.
     // Sem cancelamento de propósito: interromper um instalador no meio pode deixar o app quebrado.
-    public static async Task<int> UpgradeAsync(AppUpgrade app) =>
-        (await RunAsync(UpgradeArguments(app.Id), CancellationToken.None)).Exit;
+    public static Task<(int Code, bool Common)> UpgradeAsync(AppUpgrade app, bool canUseCommon, Action onCommon) =>
+        InstallerAsync(UpgradeArguments(app.Id), canUseCommon, onCommon);
 
     // 2.0: instala um componente de jogos pelo identificador (conferido em InstallArguments).
-    public static async Task<int> InstallAsync(string id) =>
-        (await RunAsync(GameComponents.InstallArguments(id), CancellationToken.None)).Exit;
+    public static Task<(int Code, bool Common)> InstallAsync(string id, bool canUseCommon, Action onCommon) =>
+        InstallerAsync(GameComponents.InstallArguments(id), canUseCommon, onCommon);
 
-    public static Task<int> InstallUnelevatedAsync(string id) =>
-        RunUnelevatedAsync(GameComponents.InstallArguments(id), TimeSpan.FromMinutes(30));
+    private static Task<(int Code, bool Common)> InstallerAsync(string[] arguments, bool canUseCommon, Action onCommon) =>
+        AdminFirstAsync(canUseCommon,
+            async () => (await RunAsync(arguments, CancellationToken.None)).Exit,
+            () => RunUnelevatedAsync(arguments, TimeSpan.FromMinutes(30)), onCommon);
 
     // Pergunta ao winget o que está instalado e ele conhece. Não altera nada.
     public static async Task<WingetInstalled> InstalledAsync(CancellationToken ct = default)
@@ -243,16 +248,25 @@ public static partial class Winget
 
     // ---------- Rodar sem administrador, com o TuneBox como administrador (1.5) ----------
 
-    // Decide se a rodada chama o winget pela conta comum. Só faz sentido com o app como
-    // administrador da MESMA conta de quem está no PC: com outra conta, a área de trabalho não
-    // grava na pasta temporária do administrador (a espera ia até o limite de 30 minutos).
-    public static bool ViaCommonAccount(bool isAdmin, bool asAdmin, bool sameAccount) =>
-        isAdmin && !asAdmin && sameAccount;
+    // O código com que o winget avisa que o instalador proíbe rodar como administrador
+    // (APPINSTALLER_CLI_ERROR_INSTALLER_PROHIBITS_ELEVATION; confira com "winget error 0x8A150056").
+    // "unchecked" = o número não cabe num int com sinal; queremos os mesmos bits, como em C.
+    private const int RefusesAdmin = unchecked((int)0x8A150056);
 
-    // Atualiza um app pela conta comum. Serve para os instaladores que falham como administrador.
-    // Pode abrir o pedido de administrador do Windows, se o instalador do app pedir.
-    public static Task<int> UpgradeUnelevatedAsync(AppUpgrade app) =>
-        RunUnelevatedAsync(UpgradeArguments(app.Id), TimeSpan.FromMinutes(30));
+    // 2.1: o instalador roda direto, com a permissão que o TuneBox já tem: um só pedido do Windows,
+    // ao abrir. Antes ele ia pela conta comum, e cada instalador abria o seu próprio pedido.
+    // Só quem responde "não rodo como administrador" vai pela conta comum, e onCommon avisa na tela.
+    //   canUseCommon: o app é administrador da MESMA conta de quem está no PC. Com outra conta, a
+    //                 área de trabalho não grava na pasta temporária do administrador (1.6).
+    // Recebe as duas chamadas como funções (Func<Task<int>>) para o teste trocar por falsas.
+    public static async Task<(int Code, bool Common)> AdminFirstAsync(bool canUseCommon, Func<Task<int>> direct,
+        Func<Task<int>> common, Action onCommon)
+    {
+        int code = await direct();
+        if (code != RefusesAdmin || !canUseCommon) return (code, false);
+        onCommon();
+        return (await common(), true);
+    }
 
     // Os argumentos do cmd.exe que roda o winget e grava o código de saída em "exitFile".
     //   /d      não roda comandos automáticos do registro

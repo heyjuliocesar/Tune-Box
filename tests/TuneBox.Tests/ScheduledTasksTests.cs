@@ -117,6 +117,95 @@ public class ScheduledTasksTests
         Assert.StartsWith(comeco, ScheduledTasks.RiskNote(ligando));
     }
 
+    // ---------- 2.1: tarefas de outros programas, como administrador ----------
+
+    private static readonly TaskInfo Minha = new(@"\Raycast\Abrir", "Abrir", @"C:\r.exe", Enabled: true, CanChange: true);
+    private static readonly TaskInfo DoBrave = new(@"\BraveUpdate", "BraveUpdate", @"C:\b.exe", Enabled: true, CanChange: false);
+
+    [Fact]
+    public void A_tarefa_que_a_conta_muda_grava_no_historico_da_conta_e_a_de_administrador_no_protegido()
+    {
+        Assert.Equal(ActionCatalog.TaskToggle, ScheduledTasks.ToggleActionId(Minha));
+        Assert.Equal(ScheduledTasks.AdminActionId, ScheduledTasks.ToggleActionId(DoBrave));
+
+        Assert.False(History.UndoNeedsAdmin(HistoryEntry.New(ActionCatalog.TaskToggle, "t", "d", ScheduledTasks.Snapshot(Minha))));
+        Assert.True(History.UndoNeedsAdmin(HistoryEntry.New(ScheduledTasks.AdminActionId, "t", "d", ScheduledTasks.Snapshot(DoBrave))));
+    }
+
+    // O ataque: um programa comum escreve no Histórico da conta um "Desfazer" de uma tarefa que só
+    // administrador muda (para desligar, por exemplo, a atualização do navegador).
+    [Fact]
+    public void Desfazer_plantado_no_historico_da_conta_nao_alcanca_tarefa_de_administrador()
+    {
+        string dados = ScheduledTasks.Snapshot(DoBrave);
+
+        // Com o nome da ação comum, a tarefa é recusada por não ser da conta.
+        Assert.False(ScheduledTasks.MayUndo(ScheduledTasks.ParseUndo(dados), [Minha, DoBrave]));
+        // Com o nome da ação de administrador, o registro nem ganha o botão Desfazer.
+        HistoryEntry plantado = HistoryEntry.New(ScheduledTasks.AdminActionId, "t", "d", dados);
+        Assert.False(History.TrustedForUndo(plantado, machineIds: new HashSet<Guid>()));
+        Assert.True(History.TrustedForUndo(plantado, machineIds: new HashSet<Guid> { plantado.Id }));
+    }
+
+    // A ação de administrador confere tudo de novo: só uma tarefa que aparece na lista lida agora,
+    // com o endereço exato. As do Windows nunca aparecem nela.
+    [Theory]
+    [InlineData(@"\BraveUpdate", true)]
+    [InlineData(@"\braveupdate", true)]
+    [InlineData(@"\NaoExiste", false)]
+    [InlineData(@"\Microsoft\Windows\WindowsUpdate\Scheduled Start", false)]
+    [InlineData(@"\.\Microsoft\Windows\WindowsUpdate\Scheduled Start", false)]
+    [InlineData(@"\x\..\Microsoft\Windows\WindowsUpdate\Scheduled Start", false)]
+    public void A_acao_de_administrador_so_aceita_tarefa_da_lista(string caminho, bool aceita)
+    {
+        var mudancas = new List<(string, bool)>();
+        ScheduledTasks.Pending = new TaskUndo(caminho, Enabled: false);
+
+        AdminResult r = ActionCatalog.Try(() => ScheduledTasks.RunElevated(() => [Minha, DoBrave], (c, l) => mudancas.Add((c, l))));
+
+        Assert.Equal(aceita ? AdminCode.Done : AdminCode.Failed, r.Code);
+        Assert.Equal(aceita ? 1 : 0, mudancas.Count);
+        Assert.Null(ScheduledTasks.Pending); // usado uma vez e esvaziado
+    }
+
+    [Fact]
+    public void Sem_pedido_a_acao_de_administrador_nao_faz_nada()
+    {
+        ScheduledTasks.Pending = null;
+        AdminResult r = ActionCatalog.Try(() => ScheduledTasks.RunElevated(() => [DoBrave], (_, _) => Assert.Fail("mexeu")));
+        Assert.Equal(AdminCode.Failed, r.Code);
+    }
+
+    [Fact]
+    public void A_acao_de_administrador_esta_no_catalogo_e_tem_desfazer()
+    {
+        Assert.True(ActionCatalog.TryGet(ScheduledTasks.AdminActionId, out CatalogAction? acao));
+        Assert.True(acao!.RequiresAdmin && acao.Reversible);
+        Assert.Equal(AdminCode.NeedsAdmin, ActionCatalog.RunAdmin(ScheduledTasks.AdminActionId, elevated: false).Code);
+    }
+
+    [Theory]
+    [InlineData("NVIDIA App SelfUpdate_{B2FE1952-0186-46C3-BAEC-A80AA35AC5B8}", "NVIDIA App SelfUpdate")]
+    [InlineData("BraveSoftwareUpdateTaskMachineCore{1F3A0B52-0186-46C3-BAEC-A80AA35AC5B8}", "BraveSoftwareUpdateTaskMachineCore")]
+    [InlineData("OneDrive Standalone Update Task-S-1-5-21-2797242948-168175785-2329746602-1000", "OneDrive Standalone Update Task")]
+    [InlineData("{1F3A0B52-0186-46C3-BAEC-A80AA35AC5B8}", "{1F3A0B52-0186-46C3-BAEC-A80AA35AC5B8}")] // só o código: fica
+    [InlineData("Raycast Open at Login", "Raycast Open at Login")]
+    public void O_nome_na_tela_perde_o_codigo_do_fim(string nome, string esperado) =>
+        Assert.Equal(esperado, ScheduledTasks.ShortName(nome));
+
+    // A confirmação diz, com o nome do programa, o que para de funcionar.
+    [Theory]
+    [InlineData("BraveSoftwareUpdateTaskMachineCore{1}", @"C:\Program Files (x86)\BraveSoftware\Update\BraveUpdate.exe", "O Brave deixa de se atualizar sozinho")]
+    [InlineData("GoogleUpdaterTaskSystem143", @"C:\Program Files (x86)\Google\GoogleUpdater\updater.exe", "Os programas do Google (como o Chrome) deixam de se atualizar sozinhos")]
+    [InlineData("MicrosoftEdgeUpdateTaskMachineUA", @"C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe", "O Edge deixa de se atualizar sozinho")]
+    [InlineData("NvTmRep_CrashReport1_{B2FE}", @"C:\Program Files\NVIDIA Corporation\NvBackend\NvTmRep.exe", "Os programas da NVIDIA deixam de enviar relatórios ao fabricante")]
+    [InlineData("NVIDIA App SelfUpdate_{B2FE}", @"C:\Program Files\NVIDIA Corporation\x.exe", "Os programas da NVIDIA deixam de se atualizar sozinhos")]
+    [InlineData("Raycast Open at Login", @"C:\r.exe", "Raycast Open at Login deixa de rodar sozinho")]
+    public void Diz_o_que_para_de_funcionar(string nome, string programa, string comeco)
+    {
+        Assert.StartsWith(comeco, ScheduledTasks.WhatStops(new TaskInfo("\\" + nome, nome, programa, true, false)));
+    }
+
     // ---------- A leitura de verdade (só lê) ----------
 
     [Fact]

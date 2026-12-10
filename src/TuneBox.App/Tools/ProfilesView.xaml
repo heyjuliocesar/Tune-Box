@@ -2,12 +2,13 @@
 <UserControl
     x:Class="TuneBox.App.Tools.ProfilesView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:TuneBox.App">
 
-    <!-- Duas colunas: à esquerda a escolha do perfil; à direita, como o PC está agora, o que
-         mudaria e o botão de aplicar (sempre à vista, sem rolar). "3*" e "2*" dividem a largura
-         em 3 partes para 2. -->
-    <Grid ColumnSpacing="28" RowSpacing="14">
+    <!-- Duas colunas: à esquerda a escolha do perfil; à direita, o que mudaria, o botão de aplicar
+         (sempre à vista, sem rolar) e como o PC está agora. "3*" e "2*" dividem a largura em 3
+         partes para 2. -->
+    <Grid ColumnSpacing="16" RowSpacing="14">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="3*" />
             <ColumnDefinition Width="2*" />
@@ -17,19 +18,21 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.ColumnSpan="2" Style="{StaticResource TuneBoxHintStyle}"
-                   Text="Um perfil ajusta de uma vez as animações e os efeitos visuais do Windows (os das Opções de Desempenho), a transparência, o plano de energia e o Modo de Jogo. O TuneBox não mede FPS, então não promete ganho: mostra o que muda e deixa desfazer." />
+        <TextBlock Grid.ColumnSpan="2" Style="{StaticResource TuneBoxIntroStyle}"
+                   Text="Um perfil ajusta vários enfeites do Windows de uma vez. O TuneBox não mede FPS, então não promete ganho." />
 
-        <StackPanel Grid.Row="1" Spacing="12">
-            <TextBlock Text="Escolha um perfil" Style="{StaticResource SubtitleTextBlockStyle}"
-                       AutomationProperties.HeadingLevel="Level2" />
-            <!-- RadioButtons: uma lista em que só uma opção fica marcada. As opções são criadas no código. -->
-            <RadioButtons x:Name="Choices" SelectionChanged="Choices_SelectionChanged" />
+        <StackPanel Grid.Row="1" Spacing="14">
+            <StackPanel Style="{StaticResource TuneBoxCardStyle}">
+                <TextBlock Text="Escolha um perfil" Style="{StaticResource TuneBoxCardTitleStyle}" />
+                <!-- Uma linha por perfil, com a bolinha de escolha única; criadas no código. -->
+                <local:RowList x:Name="Choices" />
+            </StackPanel>
 
             <!-- Os ajustes do perfil "Personalizado": só aparecem quando ele está marcado.
-                 A margem à esquerda alinha com o texto das opções acima. As quatro caixas ficam
-                 em duas colunas para ocupar pouca altura. -->
-            <StackPanel x:Name="CustomPanel" Visibility="Collapsed" Margin="28,0,0,4" Spacing="6">
+                 As quatro caixas ficam em duas colunas para ocupar pouca altura. -->
+            <StackPanel x:Name="CustomPanel" Visibility="Collapsed" Style="{StaticResource TuneBoxCardStyle}">
+                <TextBlock Text="Personalizado" Style="{StaticResource TuneBoxCardTitleStyle}" />
+                <StackPanel Margin="22,0,22,10" Spacing="8">
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -52,25 +55,27 @@
                           HorizontalContentAlignment="Left">
                     <StackPanel x:Name="EffectsPanel" />
                 </Expander>
+                </StackPanel>
             </StackPanel>
         </StackPanel>
 
-        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="12">
-            <TextBlock Text="Como está agora" Style="{StaticResource SubtitleTextBlockStyle}"
-                       AutomationProperties.HeadingLevel="Level2" />
-            <TextBlock x:Name="Current" TextWrapping="Wrap" />
-
-            <TextBlock Text="O que muda" Style="{StaticResource SubtitleTextBlockStyle}"
-                       AutomationProperties.HeadingLevel="Level2" Margin="0,8,0,0" />
-            <TextBlock x:Name="Preview" TextWrapping="Wrap" Text="Escolha um perfil para ver o que mudaria."
-                       AutomationProperties.LiveSetting="Polite" />
-
-            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
-                <Button x:Name="ApplyButton" Content="Aplicar este perfil" Click="ApplyButton_Click"
-                        Style="{StaticResource AccentButtonStyle}" IsEnabled="False" />
-                <ProgressRing x:Name="Busy" IsActive="False" Width="20" Height="20" />
+        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="14">
+            <StackPanel Style="{StaticResource TuneBoxCardStyle}">
+                <TextBlock Text="O que muda" Style="{StaticResource TuneBoxCardTitleStyle}" />
+                <TextBlock x:Name="Preview" Style="{StaticResource TuneBoxCardTextStyle}" Text="Escolha um perfil para ver o que mudaria."
+                           AutomationProperties.LiveSetting="Polite" />
+                <StackPanel Orientation="Horizontal" Spacing="12" Margin="22,4,22,10">
+                    <Button x:Name="ApplyButton" Content="Aplicar este perfil" Click="ApplyButton_Click"
+                            Style="{StaticResource TuneBoxMainButtonStyle}" IsEnabled="False" />
+                    <ProgressRing x:Name="Busy" IsActive="False" Width="20" Height="20" />
+                </StackPanel>
+                <TextBlock x:Name="State" Style="{StaticResource TuneBoxCardTextStyle}" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
-            <TextBlock x:Name="State" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+
+            <StackPanel Style="{StaticResource TuneBoxCardStyle}">
+                <TextBlock Text="Como está agora" Style="{StaticResource TuneBoxCardTitleStyle}" />
+                <TextBlock x:Name="Current" Style="{StaticResource TuneBoxCardTextStyle}" />
+            </StackPanel>
         </StackPanel>
     </Grid>
 </UserControl>

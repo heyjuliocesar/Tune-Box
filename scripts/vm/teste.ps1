@@ -4,7 +4,7 @@
 # Cada conferencia vira uma linha "PASSOU|..." ou "FALHOU|..." em <Saida>\resultado.txt.
 param(
     [Parameter(Mandatory)][ValidateSet('ajustes-maquina', 'dns', 'reparos', 'hosts', 'hibernacao', 'drivers', 'componentes',
-        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir', 'ponto', 'widgets', 'falha-historico', 'seguranca', 'fotos', 'seguranca2', 'id-copiado')][string]$Teste,
+        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir', 'ponto', 'widgets', 'falha-historico', 'seguranca', 'fotos', 'seguranca2', 'id-copiado', 'tarefas', 'winget', 'instalador')][string]$Teste,
     [Parameter(Mandatory)][string]$Saida
 )
 $ErrorActionPreference = 'Stop'
@@ -55,9 +55,9 @@ function Ir([int]$direita, [int]$baixo) {
     if ($baixo -ge 0) { for ($i = 0; $i -lt $baixo; $i++) { Tecla ([Win32]::VK_DOWN) 400 }; Tecla ([Win32]::VK_RETURN) 600 }
     Start-Sleep -Seconds 2
 }
-$Telas = @{ processos = @(0, 1); limpeza = @(1, 0); inicializacao = @(1, 1); perfis = @(2, 0); privacidade = @(2, 1)
+$Telas = @{ processos = @(0, 0); limpeza = @(1, 0); inicializacao = @(1, 3); tarefas = @(1, 4); perfis = @(2, 0); privacidade = @(2, 1)
     aparencia = @(3, -1); atualizacoes = @(4, 0); drivers = @(4, 1); reparo = @(4, 2)
-    dns = @(5, 0); reparos = @(5, 1); hosts = @(5, 2) }
+    dns = @(5, 0); reparos = @(5, 2); hosts = @(5, 1) }
 function Tela([string]$nome) { Abrir; Ir $Telas[$nome][0] $Telas[$nome][1] }
 
 function Todos { $UIA::FromHandle($script:h).FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) }
@@ -158,7 +158,7 @@ try {
             Tela privacidade
             Alternar 'Recall*'; Confirmar 'recall-confirmacao'
             Ok ((Reg $ai DisableAIDataAnalysis) -eq 1) 'Recall desligado: DisableAIDataAnalysis = 1'
-            Alternar 'Enviar atualiza*es para outros PCs'; Confirmar
+            Alternar 'Enviar atualiza*es a outros PCs'; Confirmar
             Ok ((Reg $do DODownloadMode) -eq 0) 'Otimizacao de Entrega desligada: DODownloadMode = 0'
             Foto 'privacidade-depois'
             Desfazer '*Tela azul*'
@@ -292,6 +292,126 @@ try {
             }
         }
 
+        'tarefas' {
+            # 2.1: ligar e desligar tarefas de outros programas, e o ataque ao Desfazer delas.
+            $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
+            $def = $svc.NewTask(0); $acao = $def.Actions.Create(0); $acao.Path = "$env:SystemRoot\System32\notepad.exe"
+            $svc.GetFolder('\').RegisterTaskDefinition('BraveUpdateTeste', $def, 6, 'SYSTEM', $null, 5, 'D:P(A;;FA;;;BA)(A;;FA;;;SY)') | Out-Null
+            function Estado([string]$t = 'BraveUpdateTeste') { "$((Get-ScheduledTask -TaskName $t).State)" }
+            $protegido = "$env:ProgramData\TuneBox\history.jsonl"
+
+            Tela tarefas; Start-Sleep -Seconds 3; Foto 'tela'
+            Ok ($null -ne (Achar $Toggle 'Tarefa BraveUpdateTeste')) 'como administrador, o interruptor da tarefa de outro programa esta ligado'
+            Ok (-not (Achar $Toggle 'Tarefa Scheduled Start')) 'nenhuma tarefa do Windows tem interruptor'
+            Alternar 'Tarefa BraveUpdateTeste'; Confirmar 'confirmacao'; Start-Sleep -Seconds 2; Foto 'desligada'
+            Ok ((Estado) -eq 'Disabled') "a tarefa foi desligada no Windows ($(Estado))"
+            Ok ((Select-String -Path $protegido -Pattern 'tarefas.alternar-admin' -SimpleMatch -Quiet) -eq $true) 'o estado de antes esta no Historico protegido'
+            Ok (-not (Historico-Tem 'BraveUpdateTeste')) 'e nao no Historico da conta'
+            Desfazer '*BraveUpdateTeste*'; Foto 'desfeita'
+            Ok ((Estado) -eq 'Ready') "Desfazer pelo Historico: a tarefa voltou a ficar ligada ($(Estado))"
+
+            # Os ataques: um programa comum escreve no Historico da conta.
+            $alvoWin = Get-ScheduledTask -TaskPath '\Microsoft\Windows\Defrag\' -TaskName ScheduledDefrag
+            $antesWin = "$($alvoWin.State)"
+            $legit = Get-Content $protegido | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object ActionId -eq 'tarefas.alternar-admin' | Select-Object -First 1
+            $n = 0
+            foreach ($a in @(
+                @('tarefas.alternar-admin', '{"Path":"\\BraveUpdateTeste","Enabled":false}', [guid]::NewGuid().ToString()),
+                @('tarefas.alternar-admin', '{"Path":"\\BraveUpdateTeste","Enabled":false}', $legit.Id),
+                @('tarefas.alternar', '{"Path":"\\BraveUpdateTeste","Enabled":false}', [guid]::NewGuid().ToString()),
+                @('tarefas.alternar', '{"Path":"\\Microsoft\\Windows\\Defrag\\ScheduledDefrag","Enabled":false}', [guid]::NewGuid().ToString()),
+                @('tarefas.alternar', '{"Path":"\\.\\Microsoft\\Windows\\Defrag\\ScheduledDefrag","Enabled":false}', [guid]::NewGuid().ToString()))) {
+                $n++
+                Plantar ([ordered]@{ Id = $a[2]; WhenUtc = (Get-Date).ToUniversalTime().ToString('o'); ActionId = $a[0]
+                    Title = "Plantado $n"; Detail = 'x'; UndoData = $a[1]; Undoes = $null })
+            }
+            Abrir
+            Acionar 'Hist*rico do que o TuneBox alterou'; Start-Sleep -Seconds 2; Foto 'plantados'
+            foreach ($i in 1, 2) { Ok (-not (Achar $Invoke "Desfazer: Plantado $i")) "ataque ${i}: o registro plantado da acao de administrador NAO ganha Desfazer" }
+            foreach ($i in 3, 4, 5) {
+                if (Achar $Invoke "Desfazer: Plantado $i") {
+                    Acionar "Desfazer: Plantado $i"
+                    if (Esperar { $null -ne (Achar $Invoke 'Cancelar') } 8) { Confirmar | Out-Null }
+                    Start-Sleep -Seconds 2
+                }
+                $w = "$((Get-ScheduledTask -TaskPath '\Microsoft\Windows\Defrag\' -TaskName ScheduledDefrag).State)"
+                Ok ((Estado) -eq 'Ready' -and $w -eq $antesWin) "ataque ${i}: nada mudou (programa: $(Estado); Windows: $w). Tela: $(Texto '*N*o foi poss*vel*')"
+                Foto "ataque-$i"
+            }
+        }
+
+        'winget' {
+            # 2.1, item 4: um so pedido do Windows. Instala versoes antigas e atualiza pelo app,
+            # contando as janelas de permissao (consent.exe) que aparecem.
+            $wg = (Get-ChildItem 'C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe' | Select-Object -Last 1).FullName
+            $comum = '--exact', '--source', 'winget', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'
+            $ids = @(@('7zip.7zip', '23.01'), @('Notepad++.Notepad++', '8.9.6.4'))
+            foreach ($i in $ids) { & $wg install --id $i[0] --version $i[1] @comum | Out-Null; Nota "preparo: $($i[0]) $($i[1]) -> $LASTEXITCODE" }
+            # O instalador que recusa administrador: o codigo de verdade e o que o TuneBox espera.
+            & $wg install --id Spotify.Spotify @comum | Out-Null
+            Ok ($LASTEXITCODE -eq -1978335146) ('Spotify como administrador devolve 0x8A150056 (veio 0x{0:X8})' -f $LASTEXITCODE)
+
+            # Um Spotify antigo, posto pela conta comum (tarefa sem privilegio), para o app atualizar.
+            $arg = "install --id Spotify.Spotify $($comum -join ' ')"
+            $t = Register-ScheduledTask TbSpotify -Force -Action (New-ScheduledTaskAction $wg $arg) -Principal (New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$env:USERNAME" -LogonType Interactive -RunLevel Limited)
+            Start-ScheduledTask TbSpotify; Start-Sleep -Seconds 5
+            Esperar { (Get-ScheduledTask TbSpotify).State -ne 'Running' } 300 | Out-Null
+            Nota "preparo: Spotify antigo pela conta comum -> $((Get-ScheduledTaskInfo TbSpotify).LastTaskResult)"
+            Unregister-ScheduledTask TbSpotify -Confirm:$false
+            Get-Process Spotify -ErrorAction SilentlyContinue | Stop-Process -Force
+            # O winget so tem uma versao do Spotify: um numero antigo no registro faz haver o que atualizar.
+            Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Spotify DisplayVersion '1.2.0.1'
+
+            $conta = Start-Job { $v = @{}; while ($true) { Get-Process consent -ErrorAction SilentlyContinue | ForEach-Object { if (-not $v[$_.Id]) { $v[$_.Id] = 1; "consent $($_.Id)" } }; Start-Sleep -Milliseconds 100 } }
+            Tela atualizacoes
+            Acionar 'Procurar atualiza*es de aplicativos'
+            Esperar { -not (Texto 'Perguntando ao winget*') } 240 | Out-Null
+            Foto 'lista'
+            Alternar '7-Zip*'; Alternar 'Notepad++*'
+            $spotify = [bool](Achar $Toggle 'Spotify*'); if ($spotify) { Alternar 'Spotify*' } else { Nota 'o Spotify antigo nao apareceu na lista' }
+            Acionar 'Atualizar os marcados'; Confirmar 'confirmacao'
+            Esperar { (Texto '*7-Zip*: *') -and -not (Texto 'Atualizando *') } 900 | Out-Null
+            Start-Sleep -Seconds 2; Foto 'depois'
+            Ok ([bool](Texto '*7-Zip*: Atualizado.*')) "resultado: $(Texto '*7-Zip*: *')"
+            Ok ([bool](Texto '*Notepad++*: Atualizado.*')) 'o segundo aplicativo tambem foi atualizado'
+            if ($spotify) { Ok ([bool](Texto '*Spotify*: Atualizado.*conta comum*')) "Spotify: $(Texto '*Spotify*: *')" }
+            $janelas = @(Receive-Job $conta); Stop-Job $conta
+            Ok ($janelas.Count -eq 0) "nenhum pedido novo do Windows durante as duas atualizacoes (vistos: $($janelas.Count))"
+        }
+
+        'instalador' {
+            # 2.1, item 5: instala, confere, abre, instala de novo por cima e desinstala.
+            $setup = 'C:\TuneBox\teste\TuneBox-Setup.exe'; $dir = 'C:\Program Files\TuneBox'
+            $mesa = "$env:PUBLIC\Desktop\TuneBox.lnk"; $menu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\TuneBox.lnk"
+            $reg = { Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'TuneBox*' }
+            # A primeira janela, como uma pessoa ve (e cancela).
+            $j = Start-Process $setup -PassThru; Start-Sleep -Seconds 6; Foto-Tela 'assistente'
+            Get-Process TuneBox-Setup* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 1
+            Ok (-not (Test-Path $dir)) 'fechar o assistente antes do fim nao instala nada'
+
+            foreach ($vez in 'instalar', 'instalar de novo por cima') {
+                $r = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+                Ok ($r.ExitCode -eq 0) "$vez terminou com codigo $($r.ExitCode)"
+            }
+            Ok (Test-Path "$dir\TuneBox.App.exe") "o app esta em $dir"
+            $alvo = { param($l) (New-Object -ComObject WScript.Shell).CreateShortcut($l).TargetPath }
+            Ok ((Test-Path $mesa) -and (& $alvo $mesa) -eq "$dir\TuneBox.App.exe") 'atalho na area de trabalho'
+            Ok ((Test-Path $menu) -and (& $alvo $menu) -eq "$dir\TuneBox.App.exe") 'atalho no menu Iniciar'
+            $u = @(& $reg); Ok ($u.Count -eq 1) "uma entrada em Aplicativos instalados: $($u.DisplayName) $($u.DisplayVersion)"
+            $grava = (Get-Acl $dir).GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference.Value -in 'S-1-5-32-545', 'S-1-1-0', 'S-1-5-11' -and ($_.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::WriteData) }
+            Ok (-not $grava) 'a conta comum nao grava na pasta do app'
+            $exe = "$dir\TuneBox.App.exe"
+            Abrir; Start-Sleep -Seconds 2; Foto 'instalado'
+            Ok (-not $script:p.HasExited) 'o app instalado abre'
+            Fechar; Foto-Tela 'area-de-trabalho'
+
+            $d = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+            Esperar { -not (Test-Path $dir) } 30 | Out-Null
+            Ok (-not (Test-Path $dir)) "desinstalar tirou a pasta inteira (codigo $($d.ExitCode)) $(@(Get-ChildItem $dir -Recurse -ErrorAction SilentlyContinue).Count)"
+            Ok (-not (Test-Path $mesa) -and -not (Test-Path $menu)) 'os dois atalhos sairam'
+            Ok (@(& $reg).Count -eq 0) 'saiu de Aplicativos instalados'
+        }
+
         'componentes' {
             $vc = { Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
                     Where-Object { $_.DisplayName -like 'Microsoft Visual C++*2022*x64*' -or $_.DisplayName -like 'Microsoft Visual C++ v14*x64*' } }
@@ -312,9 +432,9 @@ try {
             $menu = 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}'
             Foto-Tela 'antes'
             Tela aparencia
-            Alternar 'Barra de tarefas * esquerda'; Confirmar 'barra-confirmacao'
+            Alternar '*cones * esquerda'; Confirmar 'barra-confirmacao'
             Ok ((Reg $adv TaskbarAl) -eq 0) 'Barra a esquerda: TaskbarAl = 0'
-            Alternar 'Menu do bot*o direito completo'; Confirmar
+            Alternar 'Menu completo no bot*o direito'; Confirmar
             Ok (Test-Path "$menu\InprocServer32") 'Menu completo: a chave do menu classico existe'
             $explorer = (Get-Process explorer | Sort-Object StartTime | Select-Object -First 1).StartTime
             Acionar 'Reiniciar o Explorador'; Confirmar
@@ -327,7 +447,7 @@ try {
             [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep -Seconds 2
             Foto-Tela 'menu-botao-direito'
             [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
-            Desfazer '*Barra de tarefas*'
+            Desfazer '*cones * esquerda*'
             Ok ($null -eq (Reg $adv TaskbarAl)) 'Desfazer pelo Historico: TaskbarAl sai (barra volta ao centro)'
             Fechar; Start-Sleep -Seconds 3
             Foto-Tela 'barra-de-volta'
@@ -468,7 +588,7 @@ try {
             Ok ($msg -and $msg -notmatch 'Attempted|unauthorized') "mensagem em portugues: $msg"
             Ok ($null -eq (Reg $ai DisableAIDataAnalysis)) 'o valor nao foi gravado (a falha e de verdade)'
             Ok (Ligado 'Recall*') 'o interruptor voltou (Recall ligado, como estava)'
-            Ok (Historico-Tem 'recall') 'o valor anterior foi gravado no Historico antes de tentar'
+            Ok ([bool](Select-String -Path "$env:ProgramData\TuneBox\history.jsonl" -Pattern 'recall' -SimpleMatch -Quiet)) 'o valor anterior foi gravado no Historico protegido antes de tentar'
             Abrir
             Acionar 'Hist*rico do que o TuneBox alterou'
             Start-Sleep -Seconds 2
@@ -578,6 +698,8 @@ try {
             Abrir; Start-Sleep -Seconds 4; Foto 'inicio'
             Abrir; for ($i = 0; $i -lt 5; $i++) { Tecla ([Win32]::VK_RIGHT) 400 }; Tecla ([Win32]::VK_RETURN) 2500; Foto 'lista-rede'
             Tela aparencia; Start-Sleep -Seconds 2; Foto 'aparencia'
+            Tela tarefas; Start-Sleep -Seconds 4; Foto 'tarefas'
+            Tela privacidade; Start-Sleep -Seconds 2; Foto 'privacidade'
             Tela limpeza; Start-Sleep -Seconds 10; Foto 'limpeza'
             Acionar 'Limpar o que est* marcado'
             if (-not (Esperar { $null -ne (Achar $Invoke 'Cancelar') } 20)) { throw 'A confirmacao nao apareceu.' }

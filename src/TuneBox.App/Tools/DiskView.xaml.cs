@@ -33,7 +33,7 @@ public sealed partial class DiskView : UserControl
         List.Children.Clear();
         if (disks is null)
         {
-            State.Text = "Não foi possível ler os discos. Tente o botão Atualizar.";
+            State.Text = "Não foi possível ler os discos. Tente o botão Ler de novo.";
         }
         else if (disks.Count == 0)
         {

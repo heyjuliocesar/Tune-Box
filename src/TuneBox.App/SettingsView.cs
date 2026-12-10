@@ -1,13 +1,12 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using TuneBox.Core;
 
 namespace TuneBox.App;
 
 // A tela Configurações: uma lista simples com três partes (Papel de parede, Movimento e Sobre),
-// separadas por linhas finas. Só muda o próprio TuneBox; nada aqui mexe no Windows.
+// cada uma num cartão. Só muda o próprio TuneBox; nada aqui mexe no Windows.
 // Não tem XAML: a tela é pequena e é montada aqui mesmo.
 internal sealed class SettingsView : UserControl
 {
@@ -24,7 +23,7 @@ internal sealed class SettingsView : UserControl
 
     public SettingsView()
     {
-        var page = new StackPanel { Spacing = 20 };
+        StackPanel page = Ui.Page();
 
         // "with" copia as preferências trocando um campo; Prefs.Set grava e avisa a janela.
         page.Children.Add(Choice("Papel de parede",
@@ -34,7 +33,6 @@ internal sealed class SettingsView : UserControl
             columns: 3,
             i => Prefs.Set(Prefs.Current with { Background = Wallpapers[i].Kind })));
 
-        page.Children.Add(Line());
         page.Children.Add(Choice("Movimento",
             "Reduzido: as telas trocam na hora e o fundo fica parado.",
             ["Completo", "Reduzido"],
@@ -42,31 +40,28 @@ internal sealed class SettingsView : UserControl
             columns: 2,
             i => Prefs.Set(Prefs.Current with { ReducedMotion = i == 1 })));
 
-        page.Children.Add(Line());
         // A versão vem do próprio programa (a do .csproj). ToString(3) = três números: 1.1.0.
         string version = typeof(SettingsView).Assembly.GetName().Version?.ToString(3) ?? "";
-        var about = new StackPanel { Spacing = 8 };
-        about.Children.Add(Ui.Heading("Sobre"));
-        about.Children.Add(Text($"TuneBox {version}. Uma vida extra para o seu PC."));
-        about.Children.Add(Text("Software livre, licença GPL-3.0: você pode usar, estudar, modificar e compartilhar."));
-        about.Children.Add(Text("A organização das telas e o movimento foram inspirados em \"PS5 Interactive UI\", " +
-            "de Jarrett Harris (Comunidade do Figma, licença CC BY 4.0). Só as ideias: nenhum ícone, imagem, " +
-            "fonte, som ou marca veio de lá."));
-        about.Children.Add(Text("Feito com .NET (licença MIT) e Windows App SDK (licença própria da Microsoft). " +
-            "A lista completa está no arquivo THIRD-PARTY.md."));
-        page.Children.Add(about);
+        page.Children.Add(new Card("Sobre",
+            Ui.Note($"TuneBox {version}. Uma vida extra para o seu PC."),
+            Ui.Note("Software livre, licença GPL-3.0: você pode usar, estudar, modificar e compartilhar."),
+            Ui.Note("A organização das telas e o movimento foram inspirados em \"PS5 Interactive UI\", " +
+                "de Jarrett Harris (Comunidade do Figma, licença CC BY 4.0). Só as ideias: nenhum ícone, imagem, " +
+                "fonte, som ou marca veio de lá."),
+            Ui.Note("Feito com .NET (licença MIT) e Windows App SDK (licença própria da Microsoft). " +
+                "A lista completa está no arquivo THIRD-PARTY.md.")));
 
         Content = page;
     }
 
     // Uma parte com título, explicação e opções de escolha única. "onChange" recebe a posição
     // da opção escolhida. Action<int> = função que recebe um int e não devolve nada.
-    private static StackPanel Choice(string title, string hint, IEnumerable<string> options, int selected,
+    private static Card Choice(string title, string hint, IEnumerable<string> options, int selected,
         int columns, Action<int> onChange)
     {
         // RadioButtons é o grupo de "bolinhas" do WinUI: só uma fica marcada, e as setas do
         // teclado andam entre elas.
-        var group = new RadioButtons { MaxColumns = columns };
+        var group = new RadioButtons { MaxColumns = columns, Margin = new Thickness(22, 4, 22, 8) };
         foreach (string option in options) group.Items.Add(option);
         group.SelectedIndex = selected;
         AutomationProperties.SetName(group, title);
@@ -76,18 +71,6 @@ internal sealed class SettingsView : UserControl
             if (group.SelectedIndex >= 0) onChange(group.SelectedIndex);
         };
 
-        var part = new StackPanel { Spacing = 6 };
-        part.Children.Add(Ui.Heading(title));
-        part.Children.Add(new TextBlock { Text = hint, Style = (Style)Application.Current.Resources["TuneBoxHintStyle"] });
-        part.Children.Add(group);
-        return part;
+        return new Card(title, Ui.Note(hint), group);
     }
-
-    private static TextBlock Text(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
-
-    private static Border Line() => new()
-    {
-        Height = 1,
-        Background = (Brush)Application.Current.Resources["TuneBoxLineBrush"],
-    };
 }

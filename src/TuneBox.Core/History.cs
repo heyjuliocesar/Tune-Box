@@ -42,7 +42,7 @@ public static class History
     // (%LocalAppData%) qualquer programa comum edita; por isso elas gravam e desfazem só pelo
     // Histórico protegido (C:\ProgramData\TuneBox, onde só administradores gravam).
     public static bool UndoNeedsAdmin(HistoryEntry e) =>
-        e.ActionId is Hosts.SaveActionId or Hibernation.DisableId or Hibernation.EnableId
+        e.ActionId is Hosts.SaveActionId or Hibernation.DisableId or Hibernation.EnableId or ScheduledTasks.AdminActionId
         || e.ActionId.StartsWith("rede.dns-", StringComparison.Ordinal)
         || e.ActionId == Tweaks.ToggleActionId && e.UndoData is { } data && IsMachineTweak(data);
 

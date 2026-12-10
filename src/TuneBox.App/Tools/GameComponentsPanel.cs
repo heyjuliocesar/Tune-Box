@@ -1,17 +1,16 @@
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TuneBox.Core;
 
 namespace TuneBox.App.Tools;
 
 // 2.0, na tela Atualizações: marcar e instalar os componentes que os jogos pedem. Usa a mesma
-// trava (Jobs.AppUpgrade) e o mesmo caminho pela conta comum de "Atualizar aplicativos".
+// trava (Jobs.AppUpgrade) e o mesmo caminho de "Atualizar aplicativos".
 internal sealed class GameComponentsPanel : UserControl
 {
     private readonly Job _job = Jobs.AppUpgrade;
-    private readonly StackPanel _boxes = new() { Spacing = 10 };
+    private readonly RowList _boxes = new();
     private readonly Button _all = new() { Content = "Marcar todos" };
     private readonly Button _install = new() { Content = "Instalar os marcados" };
 
@@ -19,14 +18,10 @@ internal sealed class GameComponentsPanel : UserControl
     {
         foreach (GameComponent c in GameComponents.All)
         {
-            var texts = new StackPanel { Spacing = 2 };
-            texts.Children.Add(new TextBlock { Text = c.Name, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
-            texts.Children.Add(new TextBlock { Text = c.What, TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["TuneBoxHintStyle"] });
-            var box = new CheckBox { Content = texts, Tag = c };
-            AutomationProperties.SetName(box, c.Name);
+            var box = new CheckBox { Tag = c };
             box.Checked += (_, _) => Render();
             box.Unchecked += (_, _) => Render();
-            _boxes.Children.Add(box);
+            _boxes.Children.Add(new Row("\uE7FC", c.Name, c.What, box));
         }
         _all.Click += (_, _) =>
         {
@@ -35,26 +30,14 @@ internal sealed class GameComponentsPanel : UserControl
         };
         _install.Click += async (_, _) => await InstallAsync();
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        buttons.Children.Add(_all);
-        buttons.Children.Add(_install);
-        var page = new StackPanel { Spacing = 12 };
-        page.Children.Add(new TextBlock { Text = "Componentes de jogos", Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
-        page.Children.Add(new TextBlock
-        {
-            Text = "Peças da Microsoft que muitos jogos pedem para abrir. Instale quando um jogo reclamar de um arquivo que falta " +
-                   "(por exemplo, um nome terminado em .dll). Não deixa os jogos mais rápidos. O que já está em dia fica como está.",
-            TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-        });
-        page.Children.Add(buttons);
-        page.Children.Add(_boxes);
-        Content = page;
+        Content = new Card("Componentes de jogos",
+            Ui.Note("Peças da Microsoft que muitos jogos pedem para abrir. Instale quando um jogo reclamar de um arquivo que falta (.dll). Não deixa os jogos mais rápidos."),
+            Ui.Bar(_all, _install), _boxes);
         Loaded += (_, _) => { _job.Changed += Render; Render(); };
         Unloaded += (_, _) => _job.Changed -= Render;
     }
 
-    private IEnumerable<CheckBox> Boxes => _boxes.Children.OfType<CheckBox>();
+    private IEnumerable<CheckBox> Boxes => _boxes.Children.OfType<Row>().Select(r => r.Box).OfType<CheckBox>();
 
     private void Render()
     {
@@ -68,7 +51,6 @@ internal sealed class GameComponentsPanel : UserControl
     {
         List<GameComponent> chosen = Boxes.Where(b => b.IsChecked == true).Select(b => (GameComponent)b.Tag).ToList();
         if (chosen.Count == 0 || _job.Blocked || !Winget.IsInstalled) return;
-        bool common = GameComponents.ViaCommonAccount(App.IsAdmin, App.SameAccount);
         ActionCatalog.TryGet(GameComponents.ActionId, out CatalogAction? action);
         if (!await Ui.ConfirmAsync(XamlRoot,
                 chosen.Count == 1 ? "Instalar 1 componente?" : $"Instalar {chosen.Count} componentes?",
@@ -89,7 +71,8 @@ internal sealed class GameComponentsPanel : UserControl
                 string result;
                 try
                 {
-                    int code = common ? await Winget.InstallUnelevatedAsync(c.Id) : await Winget.InstallAsync(c.Id);
+                    (int code, _) = await Winget.InstallAsync(c.Id, App.IsAdmin && App.SameAccount,
+                        () => _job.Report($"{c.Name} não aceita administrador: rodando pela sua conta comum...", i * 100 / chosen.Count));
                     result = GameComponents.DescribeExit(code);
                     allOk &= GameComponents.Succeeded(code);
                     History.Append(History.UserPath, HistoryEntry.New(GameComponents.ActionId,

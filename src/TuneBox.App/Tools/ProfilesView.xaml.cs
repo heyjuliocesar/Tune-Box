@@ -20,11 +20,13 @@ public sealed partial class ProfilesView : UserControl
     public ProfilesView()
     {
         InitializeComponent();
+        Ui.HideWhenEmpty(State);
 
         foreach (Profile profile in Tuning.Profiles)
-            AddChoice(profile.Name, profile.Description, profile);
+            AddChoice(profile.Id switch { "fps-maximo" => "\uE7FC", "fps-com-animacao" => "\uEC4A", "dia-a-dia" => "\uE706", _ => "\uE790" },
+                profile.Name, profile.Description, profile);
         // Tag guarda o perfil junto da opção; a do personalizado guarda só o nome.
-        AddChoice(CustomName, "Você escolhe cada ajuste. O TuneBox guarda a sua escolha.", CustomName);
+        AddChoice("\uE70F", CustomName, "Você escolhe cada ajuste. O TuneBox guarda a sua escolha.", CustomName);
 
         // Uma caixa de marcar por efeito visual; Tag guarda qual efeito ela representa.
         foreach (VisualEffect effect in Tuning.Effects)
@@ -41,27 +43,18 @@ public sealed partial class ProfilesView : UserControl
         };
     }
 
-    private void AddChoice(string name, string description, object tag)
+    private void AddChoice(string glyph, string name, string description, object tag)
     {
-        var texts = new StackPanel { Spacing = 2, Margin = new Thickness(0, 0, 0, 6) };
-        texts.Children.Add(new TextBlock
-        {
-            Text = name,
-            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
-        });
-        texts.Children.Add(new TextBlock
-        {
-            Text = description,
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-        });
-        var choice = new RadioButton { Content = texts, Tag = tag };
+        // RadioButton = bolinha. GroupName igual: marcar uma desmarca as outras.
+        var choice = new RadioButton { Tag = tag, GroupName = "perfil" };
         // O nome que o leitor de tela fala (sem isto, a opção ficaria sem nome).
         AutomationProperties.SetName(choice, name + ". " + description);
-        Choices.Items.Add(choice);
+        choice.Checked += (_, _) => Choice_Changed();
+        Choices.Children.Add(new Row(glyph, name, description, choice));
     }
 
     // O que está marcado: um Profile (perfil pronto), o texto CustomName (personalizado) ou null.
-    private object? SelectedTag => (Choices.SelectedItem as RadioButton)?.Tag;
+    private object? SelectedTag => Choices.Children.OfType<Row>().FirstOrDefault(r => r.Box!.IsChecked == true)?.Box!.Tag;
 
     private string SelectedName => SelectedTag is Profile profile ? profile.Name : CustomName;
 
@@ -134,7 +127,7 @@ public sealed partial class ProfilesView : UserControl
 
     // ---------- Prévia e aplicação ----------
 
-    private void Choices_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void Choice_Changed()
     {
         CustomPanel.Visibility = SelectedTag is string ? Visibility.Visible : Visibility.Collapsed;
         // Os ajustes aparecem no fim da lista, que pode estar fora da tela: rola até eles.

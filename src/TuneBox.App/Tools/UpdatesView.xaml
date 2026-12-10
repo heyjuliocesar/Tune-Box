@@ -2,38 +2,41 @@
 <UserControl
     x:Class="TuneBox.App.Tools.UpdatesView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:TuneBox.App">
 
-    <StackPanel x:Name="Root" Spacing="18">
-        <TextBlock Style="{StaticResource TuneBoxHintStyle}"
-                   Text="Esta tela usa a internet, e só quando você clica em Procurar. Quem consulta são duas ferramentas do próprio Windows: o winget (aplicativos) e o Windows Update. O TuneBox não envia nenhum dado seu." />
+    <!-- Cada StackPanel com TuneBoxCardStyle é um cartão; RowList é a lista de linhas dele (Cards.cs). -->
+    <StackPanel x:Name="Root" Spacing="14">
+        <TextBlock Style="{StaticResource TuneBoxIntroStyle}"
+                   Text="Usa a internet só quando você clica em Procurar. O TuneBox não envia nenhum dado seu." />
 
         <!-- Parte 1: aplicativos, pelo winget. -->
-        <TextBlock Text="Aplicativos" Style="{StaticResource SubtitleTextBlockStyle}"
-                   AutomationProperties.HeadingLevel="Level2" />
-        <StackPanel Orientation="Horizontal" Spacing="12">
-            <Button x:Name="AppsSearch" Content="Procurar atualizações de aplicativos" Click="AppsSearch_Click" />
-            <Button x:Name="AppsAll" Content="Marcar todos" Click="AppsAll_Click" Visibility="Collapsed" />
-            <Button x:Name="AppsUpgrade" Content="Atualizar os marcados" Click="AppsUpgrade_Click"
-                    Style="{StaticResource AccentButtonStyle}" Visibility="Collapsed" />
-            <Button x:Name="AppsRetry" Content="Tentar de novo como administrador" Click="AppsRetry_Click" Visibility="Collapsed" />
-            <Button x:Name="AppsStop" Content="Parar depois deste" Click="AppsStop_Click" Visibility="Collapsed" />
-            <ProgressRing x:Name="AppsBusy" IsActive="False" Width="20" Height="20" />
+        <StackPanel x:Name="AppsCard" Style="{StaticResource TuneBoxCardStyle}">
+            <TextBlock Text="Aplicativos" Style="{StaticResource TuneBoxCardTitleStyle}" />
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="22,6,22,8">
+                <Button x:Name="AppsSearch" Content="Procurar" AutomationProperties.Name="Procurar atualizações de aplicativos" Click="AppsSearch_Click" />
+                <Button x:Name="AppsAll" Content="Marcar todos" Click="AppsAll_Click" Visibility="Collapsed" />
+                <Button x:Name="AppsUpgrade" Content="Atualizar os marcados" Click="AppsUpgrade_Click"
+                        Style="{StaticResource TuneBoxMainButtonStyle}" Visibility="Collapsed" />
+                <Button x:Name="AppsStop" Content="Parar depois deste" Click="AppsStop_Click" Visibility="Collapsed" />
+                <ProgressRing x:Name="AppsBusy" IsActive="False" Width="20" Height="20" />
+            </StackPanel>
+            <TextBlock x:Name="AppsState" Style="{StaticResource TuneBoxCardTextStyle}" AutomationProperties.LiveSetting="Polite" />
+            <StackPanel><local:RowList x:Name="AppsList" /></StackPanel>
         </StackPanel>
-        <TextBlock x:Name="AppsState" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-        <StackPanel x:Name="AppsList" Spacing="10" />
 
         <!-- Parte 2: o próprio Windows. Instalar é uma ação de administrador do catálogo. -->
-        <TextBlock Text="Windows" Style="{StaticResource SubtitleTextBlockStyle}"
-                   AutomationProperties.HeadingLevel="Level2" Margin="0,10,0,0" />
-        <StackPanel Orientation="Horizontal" Spacing="12">
-            <Button x:Name="WindowsSearch" Content="Procurar atualizações do Windows" Click="WindowsSearch_Click" />
-            <Button x:Name="WindowsInstall" Content="Instalar" Click="WindowsInstall_Click"
-                    Style="{StaticResource AccentButtonStyle}" Visibility="Collapsed" />
-            <Button Content="Abrir o Windows Update" Click="OpenWindowsUpdate_Click" />
-            <ProgressRing x:Name="WindowsBusy" IsActive="False" Width="20" Height="20" />
+        <StackPanel x:Name="WindowsCard" Style="{StaticResource TuneBoxCardStyle}">
+            <TextBlock Text="Windows" Style="{StaticResource TuneBoxCardTitleStyle}" />
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="22,6,22,8">
+                <Button x:Name="WindowsSearch" Content="Procurar" AutomationProperties.Name="Procurar atualizações do Windows" Click="WindowsSearch_Click" />
+                <Button x:Name="WindowsInstall" Content="Instalar" Click="WindowsInstall_Click"
+                        Style="{StaticResource TuneBoxMainButtonStyle}" Visibility="Collapsed" />
+                <Button Content="Abrir o Windows Update" Click="OpenWindowsUpdate_Click" />
+                <ProgressRing x:Name="WindowsBusy" IsActive="False" Width="20" Height="20" />
+            </StackPanel>
+            <TextBlock x:Name="WindowsState" Style="{StaticResource TuneBoxCardTextStyle}" AutomationProperties.LiveSetting="Polite" />
+            <StackPanel><local:RowList x:Name="WindowsList" /></StackPanel>
         </StackPanel>
-        <TextBlock x:Name="WindowsState" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-        <StackPanel x:Name="WindowsList" Spacing="14" />
     </StackPanel>
 </UserControl>

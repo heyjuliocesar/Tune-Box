@@ -1,6 +1,6 @@
-# Desenha o logo do TuneBox (o coracao de "vida extra") e grava o arquivo de icone do app, com
-# quatro tamanhos dentro: 16, 32, 48 e 256 pixels. O desenho e o mesmo da previa
-# docs\design\previa-fundos.html, feito por nos: nada vem de outro programa.
+# Desenha o logo do TuneBox (a "fileira do inicio": tres blocos, o do meio maior, roxo e com um
+# play) e grava o arquivo de icone do app, com quatro tamanhos dentro: 16, 32, 48 e 256 pixels.
+# O desenho e o mesmo do cabecalho (MainWindow.xaml), feito por nos: nada vem de outro programa.
 # So precisa rodar de novo se o desenho mudar; o .ico gerado fica guardado no repositorio.
 # Uso: powershell -ExecutionPolicy Bypass -File scripts\gerar-icone.ps1
 $ErrorActionPreference = 'Stop'
@@ -8,44 +8,51 @@ Add-Type -AssemblyName System.Drawing
 $destino = Join-Path $PSScriptRoot '..\src\TuneBox.App\Assets\TuneBox.ico'
 New-Item -ItemType Directory -Force (Split-Path $destino) | Out-Null
 
+function Cor([string]$hex) { [Drawing.ColorTranslator]::FromHtml($hex) }
+
+# Pinta um retangulo de cantos redondos. Com duas cores, faz um degrade de $cor1 ate $cor2.
+function Bloco($g, [float]$x, [float]$y, [float]$w, [float]$h, [float]$raio, [string]$cor1, [string]$cor2 = $cor1, [float]$angulo = 90) {
+    $f = New-Object Drawing.Drawing2D.GraphicsPath
+    $d = $raio * 2 # diametro do arco de cada canto
+    $f.AddArc($x, $y, $d, $d, 180, 90); $f.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
+    $f.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90); $f.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
+    $f.CloseFigure()
+    $pincel = New-Object Drawing.Drawing2D.LinearGradientBrush ((New-Object Drawing.RectangleF $x, $y, $w, $h), (Cor $cor1), (Cor $cor2), $angulo)
+    $g.FillPath($pincel, $f)
+}
+
 # Desenha o logo num quadrado de $lado pixels e devolve a imagem como PNG (um vetor de bytes).
-# As medidas abaixo estao numa regua de 64 unidades, a mesma do SVG da previa; ScaleTransform
-# amplia ou reduz tudo para o tamanho pedido.
+# As medidas estao numa regua de 64 unidades; ScaleTransform amplia ou reduz tudo para o tamanho
+# pedido. Em 16 pixels o desenho e outro, mais simples, com cada medida num pixel inteiro: reduzido,
+# o de 64 viraria um borrao.
 function Desenhar([int]$lado) {
     $bmp = New-Object Drawing.Bitmap $lado, $lado
     $g = [Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = 'AntiAlias'      # bordas suaves
     $g.PixelOffsetMode = 'HighQuality'
-    $g.ScaleTransform($lado / 64, $lado / 64)
 
-    # Fundo: quadrado azul-escuro com cantos bem arredondados (raio 22 de 64).
-    $fundo = New-Object Drawing.Drawing2D.GraphicsPath
-    $d = 44 # diametro do arco de cada canto
-    $fundo.AddArc(0, 0, $d, $d, 180, 90); $fundo.AddArc(64 - $d, 0, $d, $d, 270, 90)
-    $fundo.AddArc(64 - $d, 64 - $d, $d, $d, 0, 90); $fundo.AddArc(0, 64 - $d, $d, $d, 90, 90)
-    $fundo.CloseFigure()
-    $g.FillPath((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(0x17, 0x1A, 0x33))), $fundo)
-
-    # Coracao: seis curvas, na mesma ordem do caminho do SVG. Cada linha e uma curva de Bezier:
-    # ponto de partida, dois pontos de controle e ponto de chegada.
-    $c = New-Object Drawing.Drawing2D.GraphicsPath
-    $c.AddBezier(32, 50, 18, 41, 12, 34, 12, 26)
-    $c.AddBezier(12, 26, 12, 20, 16.6, 15.5, 22.3, 15.5)
-    $c.AddBezier(22.3, 15.5, 26.3, 15.5, 30, 17.7, 32, 21.3)
-    $c.AddBezier(32, 21.3, 34, 17.7, 37.7, 15.5, 41.7, 15.5)
-    $c.AddBezier(41.7, 15.5, 47.4, 15.5, 52, 20, 52, 26)
-    $c.AddBezier(52, 26, 52, 34, 46, 41, 32, 50)
-    $c.CloseFigure()
-    $rosa = New-Object Drawing.Drawing2D.LinearGradientBrush (
-        (New-Object Drawing.PointF 12, 15), (New-Object Drawing.PointF 52, 50),
-        [Drawing.Color]::FromArgb(0xFF, 0x8A, 0xA6), [Drawing.Color]::FromArgb(0xE0, 0x35, 0x6F))
-    $g.FillPath($rosa, $c)
-
-    # Brilho: uma elipse branca meio transparente, inclinada, no alto a esquerda do coracao.
-    # Em 16 pixels ela viraria um borrao, entao so entra nos tamanhos maiores.
+    if ($lado -lt 32) {
+        Bloco $g 0 0 16 16 4 '#171A33'
+        $g.FillRectangle((New-Object Drawing.SolidBrush (Cor '#7F87B8')), 0, 5, 2, 6)
+        $g.FillRectangle((New-Object Drawing.SolidBrush (Cor '#7F87B8')), 14, 5, 2, 6)
+        Bloco $g 3 3 10 10 3 '#8450F2'
+        $play = 6.5, 5.2, 6.5, 10.8, 11, 8
+    }
+    else {
+        $g.ScaleTransform($lado / 64, $lado / 64)
+        Bloco $g 0 0 64 64 17 '#171A33'
+        Bloco $g 3 21 9.5 22 4 '#7F87B8' '#555D8F'
+        Bloco $g 51.5 21 9.5 22 4 '#7F87B8' '#555D8F'
+        Bloco $g 15 15 34 34 10.5 '#A880FF' '#6B33E6' 45
+        $play = 27.4, 25, 27.4, 39, 39.6, 32
+    }
+    $pontos = [Drawing.PointF[]]@((New-Object Drawing.PointF $play[0], $play[1]), (New-Object Drawing.PointF $play[2], $play[3]), (New-Object Drawing.PointF $play[4], $play[5]))
+    $g.FillPolygon([Drawing.Brushes]::White, $pontos)
     if ($lado -ge 32) {
-        $g.TranslateTransform(21.5, 23.5); $g.RotateTransform(-35)
-        $g.FillEllipse((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(191, 255, 255, 255))), -4.5, -3, 9, 6)
+        # O contorno de canto redondo tira as pontas do triangulo.
+        $caneta = New-Object Drawing.Pen ([Drawing.Color]::White), 3
+        $caneta.LineJoin = 'Round'
+        $g.DrawPolygon($caneta, $pontos)
     }
     $g.Dispose()
 

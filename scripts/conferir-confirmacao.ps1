@@ -19,9 +19,9 @@ $prefsAntes = if (Test-Path $prefs) { Get-Content $prefs -Raw } else { $null }
 
 # O caminho ate cada tela: quantas setas para a direita ate a area e, na lista da area, quantas
 # para baixo ate a ferramenta. -1 = a area nao tem lista (Perfis abre direto).
-$caminho = @{ inicializacao = @(1, 1); perfis = @(2, 0); personalizado = @(2, 0); reparo = @(4, 2); aparencia = @(3, -1)
-    dns = @(5, 0); 'reparos-rede' = @(5, 1); hosts = @(5, 2); hibernacao = @(1, 0); drivers = @(4, 1); componentes = @(4, 0)
-    processos = @(0, 1); desinstalar = @(1, 2); 'pre-instalados' = @(1, 3); tarefas = @(1, 4); privacidade = @(2, 1) }
+$caminho = @{ inicializacao = @(1, 3); perfis = @(2, 0); personalizado = @(2, 0); reparo = @(4, 2); aparencia = @(3, -1)
+    dns = @(5, 0); 'reparos-rede' = @(5, 2); hosts = @(5, 1); hibernacao = @(1, 0); drivers = @(4, 1); componentes = @(4, 0)
+    processos = @(0, 0); desinstalar = @(1, 1); 'pre-instalados' = @(1, 2); tarefas = @(1, 4); privacidade = @(2, 1) }
 
 # Tudo o que estas telas poderiam mudar, como texto, para comparar antes e depois.
 function Estado {

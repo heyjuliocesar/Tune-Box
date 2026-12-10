@@ -83,6 +83,7 @@ if (-not (Test-Path $zip) -or (Get-Item $zip).LastWriteTime -lt (Get-Item $app).
     Compress-Archive "$base\app\*" $zip
 }
 Copy-Item -ToSession $s $zip, "$PSScriptRoot\vm\teste.ps1", "$PSScriptRoot\win32.ps1" -Destination C:\TuneBox\teste
+if ($Teste -eq 'instalador') { Copy-Item -ToSession $s "$PSScriptRoot\..\dist\TuneBox-Setup.exe" -Destination C:\TuneBox\teste }
 
 $saidaVm = "C:\TuneBox\saida\$Teste"
 $destino = Join-Path $Pasta $Teste

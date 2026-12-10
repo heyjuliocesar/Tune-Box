@@ -2,24 +2,29 @@
 <UserControl
     x:Class="TuneBox.App.Tools.CleanupView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:TuneBox.App">
 
-    <StackPanel x:Name="Root" Spacing="18">
-        <TextBlock Style="{StaticResource TuneBoxHintStyle}"
-                   Text="Marque o que quer apagar. O TuneBox mostra antes o que vai fazer e só apaga o que não é mexido há mais de 24 horas. Arquivo em uso por algum programa é mantido." />
+    <!-- Cada StackPanel com TuneBoxCardStyle é um cartão; RowList é a lista de linhas dele (Cards.cs). -->
+    <StackPanel x:Name="Root" Spacing="14">
+        <TextBlock Style="{StaticResource TuneBoxIntroStyle}"
+                   Text="Marque o que quer apagar. O TuneBox mostra antes o que vai fazer, e o que foi mexido nas últimas 24 horas fica." />
 
         <!-- O botão principal fica acima da lista (1.5): assim está sempre à vista. -->
-        <StackPanel Orientation="Horizontal" Spacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="12" Margin="22,0">
             <Button x:Name="CleanButton" Content="Limpar o que está marcado" Click="CleanButton_Click"
-                    Style="{StaticResource AccentButtonStyle}" />
+                    Style="{StaticResource TuneBoxMainButtonStyle}" />
             <Button x:Name="CancelButton" Content="Cancelar" Click="CancelButton_Click" Visibility="Collapsed" />
             <ProgressRing x:Name="Busy" IsActive="False" Width="20" Height="20" />
         </StackPanel>
 
         <!-- LiveSetting faz o leitor de tela anunciar quando o texto muda. -->
-        <TextBlock x:Name="State" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="State" Style="{StaticResource TuneBoxIntroStyle}" AutomationProperties.LiveSetting="Polite" />
 
-        <!-- Uma caixa de marcar por item; criadas no código a partir do catálogo de ações. -->
-        <StackPanel x:Name="Items" Spacing="14" />
+        <!-- Uma linha com caixa de marcar por item; criadas no código a partir do catálogo de ações. -->
+        <StackPanel Style="{StaticResource TuneBoxCardStyle}">
+            <TextBlock Text="O que pode sair" Style="{StaticResource TuneBoxCardTitleStyle}" />
+            <local:RowList x:Name="Items" />
+        </StackPanel>
     </StackPanel>
 </UserControl>

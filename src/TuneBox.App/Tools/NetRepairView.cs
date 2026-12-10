@@ -1,5 +1,3 @@
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TuneBox.Core;
 
@@ -10,39 +8,35 @@ namespace TuneBox.App.Tools;
 // do Reparo; o winget usa a trava de atualizar e desinstalar aplicativos.
 internal sealed class NetRepairView : UserControl
 {
-    private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _state = Ui.State();
 
     public NetRepairView()
     {
-        AutomationProperties.SetLiveSetting(_state, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        var page = new StackPanel { Spacing = 14 };
-        page.Children.Add(new TextBlock
-        {
-            Text = "Consertos para quando algo do Windows parou de funcionar. Use só quando houver problema: com tudo funcionando, eles não melhoram nada." +
-                   (App.IsAdmin ? "" : " Todos pedem o TuneBox aberto como administrador."),
-            TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-        });
-        page.Children.Add(_state);
-        Add(page, Network.RepairId, "A internet não funciona", "Reparar a rede", null, "Reparar a rede? Vai pedir para reiniciar o PC.");
-        Add(page, Network.UpdateResetId, "O Windows Update trava ou repete um erro", "Redefinir", Jobs.WindowsUpdate, "Redefinir o Windows Update?");
-        Add(page, Network.WingetRepairId, "O winget não funciona (telas Atualizações e Desinstalar)", "Reparar o winget", Jobs.AppUpgrade, "Reparar o winget?");
-        page.Children.Add(new JobPanel(Jobs.WindowsUpdate));
-        Content = page;
+        Content = Ui.Page(
+            Ui.Intro("Use só quando houver problema: com tudo funcionando, eles não melhoram nada." +
+                (App.IsAdmin ? "" : " Todos pedem o TuneBox aberto como administrador.")),
+            _state,
+            new JobPanel(Jobs.WindowsUpdate),
+            Card.Of("O que parou de funcionar?",
+            [
+                Create("\uE774", Network.RepairId, "A internet não funciona", null, "Reparar a rede? Vai pedir para reiniciar o PC."),
+                Create("\uE895", Network.UpdateResetId, "O Windows Update trava ou repete um erro", Jobs.WindowsUpdate, "Redefinir o Windows Update?"),
+                Create("\uE7B8", Network.WingetRepairId, "As telas Atualizações e Desinstalar não funcionam", Jobs.AppUpgrade, "Reparar o winget?"),
+            ]));
     }
 
-    private void Add(StackPanel page, string actionId, string problem, string buttonText, Job? job, string title)
+    // Uma linha: o problema em destaque (é o que a pessoa reconhece) e o conserto embaixo.
+    private Row Create(string glyph, string actionId, string problem, Job? job, string title)
     {
         ActionCatalog.TryGet(actionId, out CatalogAction? action);
-        var button = new Button { Content = buttonText };
-        AutomationProperties.SetName(button, action!.Name);
-        button.Click += async (_, _) =>
+        Button button = null!;
+        button = Ui.Button("Reparar", async () =>
         {
             button.IsEnabled = false;
-            _state.Text = action.Name + "...";
+            _state.Text = action!.Name + "...";
             _state.Text = await AdminActions.ConfirmAndRunAsync(this, actionId, title, job: job) ?? "";
             button.IsEnabled = true;
-        };
-        page.Children.Add(Ui.ActionRow(action.Name, problem + ". " + action.What, button, wrap: true));
+        }, action!.Name);
+        return new Row(glyph, problem, action.What, button);
     }
 }

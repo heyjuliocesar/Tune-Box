@@ -15,7 +15,6 @@ public sealed partial class UpdatesView : UserControl
 {
     private readonly Job _job = Jobs.AppUpgrade;
     private bool _searching; // a busca no winget é só leitura e pertence a esta tela
-    private bool _offerAdmin; // a última rodada, pela conta comum, deixou algum app sem atualizar
 
     // A instalação das atualizações do Windows, feita por uma ação de administrador. Também mora fora da tela.
     private readonly Job _windowsJob = Jobs.WindowsUpdate;
@@ -27,12 +26,12 @@ public sealed partial class UpdatesView : UserControl
     {
         InitializeComponent();
         Ui.HideWhenEmpty(AppsState, WindowsState);
-        // Um painel de progresso para cada parte, logo acima da lista dela.
+        // Um painel de progresso para cada parte, logo acima do cartão dela.
         StackPanel page = Root; // o painel de fora da tela, nomeado no XAML
-        page.Children.Insert(page.Children.IndexOf(AppsList), new JobPanel(_job));
-        page.Children.Insert(page.Children.IndexOf(WindowsList), new JobPanel(_windowsJob));
+        page.Children.Insert(page.Children.IndexOf(AppsCard), new JobPanel(_job));
+        page.Children.Insert(page.Children.IndexOf(WindowsCard), new JobPanel(_windowsJob));
         // 2.0: os componentes de jogos ficam logo depois da lista de aplicativos.
-        page.Children.Insert(page.Children.IndexOf(AppsList) + 1, new GameComponentsPanel());
+        page.Children.Insert(page.Children.IndexOf(AppsCard) + 1, new GameComponentsPanel());
 
         _progress = DispatcherQueue.CreateTimer();
         _progress.Interval = TimeSpan.FromSeconds(2);
@@ -64,7 +63,6 @@ public sealed partial class UpdatesView : UserControl
         }
 
         AppsList.Children.Clear();
-        _offerAdmin = false;
         AppsState.Text = "Perguntando ao winget... Pode levar alguns segundos.";
         _searching = true;
         RenderButtons();
@@ -73,23 +71,12 @@ public sealed partial class UpdatesView : UserControl
             WingetList list = await Winget.ListAsync();
             foreach (AppUpgrade app in list.Apps)
             {
-                var texts = new StackPanel { Spacing = 2 };
-                texts.Children.Add(new TextBlock
-                {
-                    Text = app.Name,
-                    Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
-                });
-                texts.Children.Add(new TextBlock
-                {
-                    Text = $"{app.Current} → {app.Available} · {app.Id}",
-                    Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-                });
                 // Nada vem marcado: o TuneBox só atualiza o que o usuário escolher. Tag guarda o app.
-                var box = new CheckBox { Content = texts, Tag = app };
+                var box = new CheckBox { Tag = app };
                 // Marcar ou desmarcar muda o texto do botão "Marcar todos".
                 box.Checked += (_, _) => RenderButtons();
                 box.Unchecked += (_, _) => RenderButtons();
-                AppsList.Children.Add(box);
+                AppsList.Children.Add(new Row("\uE71D", app.Name, $"{app.Current} → {app.Available}", box));
             }
 
             AppsState.Text = list.Apps.Count switch
@@ -111,26 +98,22 @@ public sealed partial class UpdatesView : UserControl
         }
     }
 
+    // As caixas de marcar da lista, uma por linha.
+    private List<CheckBox> Boxes => AppsList.Children.OfType<Row>().Select(r => r.Box).OfType<CheckBox>().ToList();
+
     // Marca todos; se já estiverem todos marcados, desmarca todos.
     private void AppsAll_Click(object sender, RoutedEventArgs e)
     {
-        List<CheckBox> boxes = AppsList.Children.OfType<CheckBox>().ToList();
+        List<CheckBox> boxes = Boxes;
         bool all = boxes.All(c => c.IsChecked == true);
         foreach (CheckBox box in boxes) box.IsChecked = !all;
     }
 
-    private async void AppsUpgrade_Click(object sender, RoutedEventArgs e) => await UpgradeAsync(asAdmin: false);
-
-    // Só aparece depois de uma rodada pela conta comum em que algum app não atualizou.
-    private async void AppsRetry_Click(object sender, RoutedEventArgs e) => await UpgradeAsync(asAdmin: true);
-
-    // Uma rodada de atualização. O TuneBox roda como administrador, mas alguns instaladores só
-    // funcionam na conta comum: por isso a rodada normal chama o winget pela conta comum
-    // (asAdmin = false) e a de "tentar de novo" chama direto, como administrador.
-    private async Task UpgradeAsync(bool asAdmin)
+    // Uma rodada de atualização. Cada instalador roda com a permissão que o TuneBox já tem; só o
+    // que recusa administrador roda pela conta comum, com aviso (ver Winget.AdminFirstAsync).
+    private async void AppsUpgrade_Click(object sender, RoutedEventArgs e)
     {
-        bool common = Winget.ViaCommonAccount(App.IsAdmin, asAdmin, App.SameAccount); // pela área de trabalho
-        List<CheckBox> chosen = AppsList.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).ToList();
+        List<CheckBox> chosen = Boxes.Where(c => c.IsChecked == true).ToList();
         if (chosen.Count == 0)
         {
             AppsState.Text = "Marque pelo menos um aplicativo.";
@@ -143,10 +126,9 @@ public sealed partial class UpdatesView : UserControl
             .Select(a => $"• {a.Name}: {a.Current} → {a.Available}"));
         if (!await Ui.ConfirmAsync(XamlRoot,
                 chosen.Count == 1 ? "Atualizar 1 aplicativo?" : $"Atualizar {chosen.Count} aplicativos?",
-                action!.Changes + (common
-                    ? " Cada instalador roda pela sua conta comum, como se você mesmo o abrisse; se ele precisar de administrador, o Windows pergunta."
-                    : asAdmin ? " Desta vez cada instalador roda como administrador."
-                    : App.IsAdmin ? " Cada instalador roda como administrador: o TuneBox abriu com outra conta, e o caminho pela sua conta comum não funciona nesse caso." : "") + "\n" + list,
+                action!.Changes + (App.IsAdmin
+                    ? " Os instaladores rodam como administrador, sem novos pedidos do Windows. Se algum não aceitar, ele roda pela sua conta comum e o TuneBox avisa."
+                    : " O TuneBox está sem administrador: o Windows pode pedir permissão para cada instalador.") + "\n" + list,
                 ActionCatalog.Label(action.Risk) + ". Feche antes os aplicativos marcados, para não perder trabalho aberto. Atualizar corrige falhas e brechas; não é promessa de PC mais rápido.",
                 action.Undo, "Atualizar"))
             return;
@@ -162,7 +144,8 @@ public sealed partial class UpdatesView : UserControl
         {
             for (int i = 0; i < chosen.Count && !_job.StopRequested; i++)
             {
-                var app = (AppUpgrade)chosen[i].Tag;
+                CheckBox box = chosen[i];
+                var app = (AppUpgrade)box.Tag;
                 // A porcentagem é a dos aplicativos já terminados: é um número de verdade.
                 _job.Report($"Atualizando {app.Name} ({i + 1} de {chosen.Count})... Não feche o TuneBox.",
                     i * 100 / chosen.Count);
@@ -170,10 +153,11 @@ public sealed partial class UpdatesView : UserControl
                 string result;
                 try
                 {
-                    int code = common ? await Winget.UpgradeUnelevatedAsync(app) : await Winget.UpgradeAsync(app);
-                    result = Winget.DescribeExit(code);
+                    (int code, bool common) = await Winget.UpgradeAsync(app, App.IsAdmin && App.SameAccount,
+                        () => _job.Report($"{app.Name} não aceita administrador: rodando pela sua conta comum...", i * 100 / chosen.Count));
+                    result = Winget.DescribeExit(code) + (common ? " Rodou pela sua conta comum: o instalador não aceita administrador." : "");
                     if (code != 0) allOk = false;
-                    if (code == 0) AppsList.Children.Remove(chosen[i]); // atualizado: sai da lista
+                    if (code == 0) AppsList.Children.Remove(AppsList.Children.OfType<Row>().First(r => r.Box == box)); // atualizado: sai da lista
                     History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.UpgradeApps,
                         (code == 0 ? "Atualizou: " : "Tentou atualizar: ") + app.Name,
                         $"{app.Current} → {app.Available}. {result}"));
@@ -186,9 +170,6 @@ public sealed partial class UpdatesView : UserControl
                 lines.Add($"{app.Name}: {result}");
             }
             if (_job.StopRequested) lines.Add("Parado a pedido. Os aplicativos restantes não foram tocados.");
-            // Falhou pela conta comum: o mesmo instalador pode funcionar como administrador.
-            _offerAdmin = common && !allOk;
-            if (_offerAdmin) lines.Add("Os que não atualizaram continuam na lista. Se quiser, marque-os e use \"Tentar de novo como administrador\".");
         }
         finally
         {
@@ -210,7 +191,7 @@ public sealed partial class UpdatesView : UserControl
     private void RenderButtons()
     {
         bool busy = _searching || _job.Running;
-        List<CheckBox> boxes = AppsList.Children.OfType<CheckBox>().ToList();
+        List<CheckBox> boxes = Boxes;
 
         AppsBusy.IsActive = busy;
         AppsSearch.IsEnabled = !busy;
@@ -219,8 +200,6 @@ public sealed partial class UpdatesView : UserControl
         AppsAll.Visibility = AppsUpgrade.Visibility;
         AppsAll.IsEnabled = !busy;
         AppsAll.Content = boxes.Count > 0 && boxes.All(c => c.IsChecked == true) ? "Desmarcar todos" : "Marcar todos";
-        AppsRetry.Visibility = _offerAdmin && boxes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        AppsRetry.IsEnabled = !busy;
         AppsStop.Visibility = _job.Running ? Visibility.Visible : Visibility.Collapsed;
         AppsStop.IsEnabled = !_job.StopRequested; // depois de pedido, não há mais o que clicar
         foreach (CheckBox box in boxes) box.IsEnabled = !busy;

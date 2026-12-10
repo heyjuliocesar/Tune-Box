@@ -15,8 +15,11 @@ public sealed record TaskInfo(string Path, string Name, string Command, bool Ena
 // O que o histórico guarda para desfazer: qual tarefa e como ela estava antes.
 public sealed record TaskUndo(string Path, bool Enabled);
 
-// Lê as tarefas agendadas e liga ou desliga as que o usuário pode alterar. Tudo como usuário
-// comum: o TuneBox não pede administrador para mexer em tarefa.
+// Lê as tarefas agendadas dos programas instalados e liga ou desliga. São dois caminhos (2.1):
+//   - a tarefa que a própria conta já pode mudar: direto, com o registro no Histórico da conta;
+//   - a que só administrador muda (Brave, Google, NVIDIA...): pela ação de administrador do
+//     catálogo, com o registro só no Histórico protegido.
+// As do Windows (pasta "\Microsoft\") ficam sempre de fora.
 public static class ScheduledTasks
 {
     private const string WindowsFolder = @"\Microsoft\";
@@ -87,6 +90,68 @@ public static class ScheduledTasks
     // O Desfazer só mexe numa tarefa que a própria conta já poderia ligar e desligar.
     public static bool MayUndo(TaskUndo undo, IEnumerable<TaskInfo> tasks) =>
         tasks.Any(t => t.CanChange && string.Equals(t.Path, undo.Path, StringComparison.OrdinalIgnoreCase));
+
+    // ---------- Tarefas que só administrador muda (2.1) ----------
+
+    public const string AdminActionId = "tarefas.alternar-admin";
+
+    // Com qual ação mudar a tarefa (e, com isso, em qual Histórico ela fica).
+    public static string ToggleActionId(TaskInfo task) => task.CanChange ? ActionCatalog.TaskToggle : AdminActionId;
+
+    // Qual tarefa mudar e como deixá-la. A tela grava aqui e logo chama RunAdmin(AdminActionId); a
+    // ação lê uma vez e esvazia. São só dados: RunElevated confere tudo de novo.
+    public static TaskUndo? Pending { get; set; }
+
+    // "read" e "set" são as chamadas de verdade; o teste passa falsas, para não mexer no PC.
+    public static int RunElevated(Func<IReadOnlyList<TaskInfo>> read, Action<string, bool> set)
+    {
+        TaskUndo? wanted = Pending;
+        Pending = null;
+        // O endereço tem de ser IGUAL ao de uma tarefa lida agora. A leitura nunca devolve as do
+        // Windows, então nem um endereço disfarçado ("\x\..\Microsoft\...") chega a elas.
+        TaskInfo task = read().FirstOrDefault(t => string.Equals(t.Path, wanted?.Path, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidDataException("Esta tarefa não existe mais ou é do próprio Windows. O TuneBox não mexeu em nada.");
+        set(task.Path, wanted!.Enabled);
+        return AdminCode.Done;
+    }
+
+    internal static CatalogAction CatalogAction() => new(AdminActionId, "Ligar ou desligar uma tarefa de outro programa",
+        "Escolhe se o Windows continua abrindo sozinho um programa nas horas marcadas por ele.",
+        "Muda só o interruptor da tarefa no Agendador de Tarefas do Windows. A tarefa não é apagada e o programa continua instalado. Pede administrador.",
+        Risk.Caution, Evidence.Plausible, RequiresAdmin: true, Reversible: true,
+        "Mude o interruptor de volta nesta tela ou use Desfazer no Histórico.",
+        () => RunElevated(Read, SetEnabled));
+
+    // Os fabricantes mais comuns: o pedaço que aparece no nome ou no programa da tarefa, como
+    // escrever na frase e se a frase é no plural.
+    private static readonly (string Mark, string Who, bool Many)[] Makers =
+    [
+        ("brave", "O Brave", false), ("google", "Os programas do Google (como o Chrome)", true),
+        ("edge", "O Edge", false), ("nvidia", "Os programas da NVIDIA", true), ("onedrive", "O OneDrive", false),
+        ("adobe", "Os programas da Adobe", true), ("mozilla", "O Firefox", false), ("firefox", "O Firefox", false),
+        ("opera", "O Opera", false), ("dropbox", "O Dropbox", false),
+    ];
+
+    // O nome sem o código que alguns programas põem no fim ("..._{B2FE1952-...}", "...-S-1-5-21-...").
+    // Só para a tela: quem identifica a tarefa é sempre o endereço completo (Path).
+    public static string ShortName(string name) =>
+        System.Text.RegularExpressions.Regex.Replace(name, @"(?<=.)(_?\{[0-9A-Fa-f-]{36}\}|-S-1-5-21[0-9-]+)$", "");
+
+    // O que para de funcionar com a tarefa desligada. É um palpite pelo nome e pelo programa dela:
+    // o Windows não diz para que uma tarefa serve.
+    public static string WhatStops(TaskInfo task)
+    {
+        string text = task.Name + " " + task.Command;
+        bool Has(params string[] marks) => marks.Any(m => text.Contains(m, StringComparison.OrdinalIgnoreCase));
+
+        (_, string? who, bool many) = Makers.FirstOrDefault(m => Has(m.Mark));
+        who ??= ShortName(task.Name);
+        string stops = who + (many ? " deixam de " : " deixa de ");
+        if (Has("crash", "telemetry", "tmrep")) return stops + "enviar relatórios ao fabricante.";
+        if (Has("update")) return stops + (many ? "se atualizar sozinhos" : "se atualizar sozinho")
+            + ". Sem atualização, falhas de segurança ficam abertas até você atualizar à mão.";
+        return stops + (many ? "rodar sozinhos" : "rodar sozinho") + " nas horas marcadas. O que essa tarefa fazia para de acontecer.";
+    }
 
     public static string RiskNote(bool enabling) => enabling
         ? "Seguro. A tarefa volta a rodar nas horas marcadas, como antes."

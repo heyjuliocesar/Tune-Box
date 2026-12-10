@@ -18,7 +18,8 @@ public sealed record TweakValue(string SubKey, string Name, RegistryValueKind Ki
 // Um ajuste de liga/desliga. Os valores vieram das referências (ver THIRD-PARTY.md); o código é nosso.
 //   RestartsExplorer: só vale depois de reiniciar o Explorador (a barra e a área de trabalho).
 //   SignOut: só vale depois de sair da conta e entrar de novo.
-public sealed record Tweak(string Id, string Name, string What, Hive Hive, IReadOnlyList<TweakValue> Values,
+//   Glyph e Hint (2.1): o ícone e a frase curta da linha; What, completo, aparece na confirmação.
+public sealed record Tweak(string Id, string Glyph, string Name, string Hint, string What, Hive Hive, IReadOnlyList<TweakValue> Values,
     Evidence Evidence = Evidence.Plausible, bool RestartsExplorer = false, bool SignOut = false);
 
 public static class Tweaks
@@ -34,31 +35,31 @@ public static class Tweaks
 
     public static IReadOnlyList<Tweak> Appearance { get; } =
     [
-        new("barra-esquerda", "Barra de tarefas à esquerda",
+        new("barra-esquerda", "\uE8E4", "Ícones à esquerda", "Como era no Windows 10",
             "Põe o botão Iniciar e os ícones da barra de tarefas no canto esquerdo, como no Windows 10. Só muda a aparência.",
             Hive.User, [new(Advanced, "TaskbarAl", DWord, 0, null)]),
-        new("sem-visao-tarefas", "Esconder o botão Visão de Tarefas",
+        new("sem-visao-tarefas", "\uE7C4", "Esconder a Visão de Tarefas", "Win+Tab continua funcionando",
             "Tira da barra de tarefas o botão que mostra as janelas abertas e as áreas de trabalho. Win+Tab continua funcionando.",
             Hive.User, [new(Advanced, "ShowTaskViewButton", DWord, 0, null)]),
-        new("sem-busca", "Esconder a busca da barra de tarefas",
+        new("sem-busca", "\uE721", "Esconder a busca", "No menu Iniciar, é só digitar",
             "Tira a caixa ou o ícone de busca da barra de tarefas. A busca continua no menu Iniciar: é só começar a digitar.",
             Hive.User, [new(@"Software\Microsoft\Windows\CurrentVersion\Search", "SearchboxTaskbarMode", DWord, 0, null)]),
-        new("menu-classico", "Menu do botão direito completo",
+        new("menu-classico", "\uE700", "Menu completo no botão direito", "Vale ao reiniciar o Explorador",
             "Volta o menu do botão direito do Windows 10, com todas as opções de uma vez, sem precisar clicar em \"Mostrar mais opções\".",
             Hive.User,
             [new(@"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32", "", Text, "", null,
                 KeyToRemove: @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}")],
             RestartsExplorer: true),
-        new("segundos-relogio", "Segundos no relógio",
+        new("segundos-relogio", "\uE823", "Segundos no relógio", "Mostra também os segundos",
             "Mostra os segundos no relógio da barra de tarefas.",
             Hive.User, [new(Advanced, "ShowSecondsInSystemClock", DWord, 1, null)]),
-        new("finalizar-tarefa", "\"Finalizar tarefa\" no botão direito da barra",
+        new("finalizar-tarefa", "\uE711", "Fechar programa travado", "\"Finalizar tarefa\" no botão direito",
             "Põe a opção \"Finalizar tarefa\" no menu do botão direito de cada programa na barra de tarefas, para fechar um programa travado sem abrir o Gerenciador de Tarefas.",
             Hive.User, [new(Advanced + @"\TaskbarDeveloperSettings", "TaskbarEndTask", DWord, 1, null)]),
-        new("menus-sem-atraso", "Menus sem espera",
+        new("menus-sem-atraso", "\uE8C4", "Menus sem espera", "Vale ao sair da conta e voltar",
             "Os submenus abrem na hora em que o ponteiro passa por cima, sem a espera de 0,4 segundo do Windows. Muda a sensação de uso, não a velocidade do PC.",
             Hive.User, [new(@"Control Panel\Desktop", "MenuShowDelay", Text, "0", "400")], SignOut: true),
-        new("mouse-sem-aceleracao", "Mouse sem aceleração",
+        new("mouse-sem-aceleracao", "\uE962", "Mouse sem aceleração", "Vale ao sair da conta e voltar",
             "O ponteiro anda sempre a mesma distância para o mesmo movimento da mão, rápido ou devagar. Quem joga costuma preferir assim.",
             Hive.User,
             [
@@ -66,7 +67,7 @@ public static class Tweaks
                 new(@"Control Panel\Mouse", "MouseThreshold1", Text, "0", "6"),
                 new(@"Control Panel\Mouse", "MouseThreshold2", Text, "0", "10"),
             ], SignOut: true),
-        new("tela-azul-detalhada", "Tela azul detalhada",
+        new("tela-azul-detalhada", "\uE7BA", "Tela azul detalhada", "Mostra o erro. Vale para o PC todo",
             "Se o Windows travar com a tela azul, ela mostra o código e os detalhes do erro no lugar da carinha triste. Ajuda a pesquisar a causa.",
             Hive.Machine,
             [
@@ -75,17 +76,25 @@ public static class Tweaks
             ]),
     ];
 
+    // Os cartões da tela Aparência e uso, na ordem da tela.
+    public static IReadOnlyList<CardGroup> AppearanceGroups { get; } =
+    [
+        new("Barra de tarefas", ["barra-esquerda", "sem-visao-tarefas", "sem-busca", "segundos-relogio", "finalizar-tarefa"]),
+        new("Menus e mouse", ["menu-classico", "menus-sem-atraso", "mouse-sem-aceleracao"]),
+        new("Se o Windows travar", ["tela-azul-detalhada"]),
+    ];
+
     // Na tela Privacidade, o interruptor mostra o recurso: ligado = como o Windows vem (ajuste NÃO aplicado).
     public static IReadOnlyList<Tweak> PrivacyExtra { get; } =
     [
-        new("dicas-tela-bloqueio", "Dicas e curiosidades na tela de bloqueio",
+        new("dicas-tela-bloqueio", "\uE72E", "Dicas na tela de bloqueio", "Textos e propaganda sobre a imagem",
             "Os textos, dicas e propagandas que o Windows põe por cima da imagem da tela de bloqueio.",
             Hive.User,
             [
                 new(Cdm, "RotatingLockScreenOverlayEnabled", DWord, 0, null),
                 new(Cdm, "SubscribedContent-338387Enabled", DWord, 0, null),
             ]),
-        new("apps-sugeridos", "Instalar aplicativos sugeridos",
+        new("apps-sugeridos", "\uE896", "Instalar aplicativos sugeridos", "O Windows baixa apps e jogos sozinho",
             "O Windows instala sozinho, na sua conta, aplicativos e jogos sugeridos pela Microsoft e pelo fabricante do PC.",
             Hive.User,
             [
@@ -93,15 +102,15 @@ public static class Tweaks
                 new(Cdm, "PreInstalledAppsEnabled", DWord, 0, null),
                 new(Cdm, "OemPreInstalledAppsEnabled", DWord, 0, null),
             ]),
-        new("localizacao", "Localização para os aplicativos",
+        new("localizacao", "\uE81D", "Localização", "Os aplicativos sabem onde o PC está",
             "Deixa os aplicativos da sua conta saberem onde o PC está. Desligado, mapas e clima pedem a cidade.",
             Hive.User,
             [new(@"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location", "Value", Text, "Deny", "Allow")]),
-        new("recall", "Recall (capturas de tela da IA)",
+        new("recall", "\uE722", "Recall (capturas da IA)", "Só em PCs Copilot+. Vale para o PC todo",
             "O Recall guarda capturas da tela para a IA do Windows achar o que você viu. Só existe em PCs Copilot+; nos outros o ajuste não muda nada.",
             Hive.Machine, [new(@"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", DWord, 1, null)],
             Evidence.NoProvenGain),
-        new("otimizacao-entrega", "Enviar atualizações para outros PCs",
+        new("otimizacao-entrega", "\uE898", "Enviar atualizações a outros PCs", "Usa a sua internet. Vale para o PC todo",
             "A Otimização de Entrega manda pedaços das atualizações do Windows que o seu PC já baixou para outros PCs. Desligado, o PC continua baixando as atualizações normalmente.",
             Hive.Machine, [new(@"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", DWord, 0, null)]),
     ];

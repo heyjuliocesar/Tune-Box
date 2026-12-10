@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TuneBox.Core;
 
@@ -21,8 +22,8 @@ public sealed partial class CleanupView : UserControl
     private readonly List<Item> _items = [];
     private CancellationTokenSource? _cancel; // não é null enquanto uma limpeza está rodando
     private readonly Job _job = new();        // a ficha da limpeza, só para o painel de progresso
-    private readonly ContentControl _hibernation = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-    private readonly TextBlock _hibernationState = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly RowList _hibernation = new();
+    private readonly TextBlock _hibernationState = Ui.State(inCard: true);
 
     public CleanupView()
     {
@@ -38,14 +39,11 @@ public sealed partial class CleanupView : UserControl
             _items.Add(CreateItem(action!));
         }
 
-        // A busca fica acima dos itens e o painel de progresso, acima do texto de situação.
+        // O painel de progresso fica acima do texto de situação.
         StackPanel page = Root; // o painel de fora da tela, nomeado no XAML
-        page.Children.Insert(page.Children.IndexOf(Items), Ui.SearchBox("Procurar item", query => Ui.Filter(Items, query)));
         page.Children.Insert(page.Children.IndexOf(State), new JobPanel(_job));
         // 2.0: a hibernação fica à parte da lista: não é apagar sobras, é desligar um recurso (e tem volta).
-        page.Children.Add(Ui.Heading("Hibernação"));
-        page.Children.Add(_hibernation);
-        page.Children.Add(_hibernationState);
+        page.Children.Add(new Card("Hibernação", _hibernation, _hibernationState));
         RenderHibernation();
 
         Loaded += (_, _) => MeasureItems();
@@ -55,27 +53,16 @@ public sealed partial class CleanupView : UserControl
 
     private Item CreateItem(CatalogAction action)
     {
-        var size = new TextBlock { Style = (Style)Application.Current.Resources["TuneBoxHintStyle"] };
-        var texts = new StackPanel { Spacing = 2 };
-        texts.Children.Add(new TextBlock
-        {
-            Text = action.Name,
-            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
-        });
-        texts.Children.Add(new TextBlock
-        {
-            Text = action.What,
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-        });
-        texts.Children.Add(size);
-
         var box = new CheckBox
         {
-            Content = texts,
             // Já vem marcado só o que é seguro e não pede administrador.
             IsChecked = action.Risk == Risk.Safe && !action.RequiresAdmin,
         };
-        Items.Children.Add(Ui.Searchable(box, action.Name + " " + action.What));
+        var row = new Row(Glyph(action.Id), action.Name, action.What, box);
+        // O tamanho fica embaixo da explicação, com a letra inteira branca: é o que mais importa.
+        var size = new TextBlock { FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        row.Texts.Children.Add(size);
+        Items.Children.Add(row);
 
         return new Item
         {
@@ -85,6 +72,18 @@ public sealed partial class CleanupView : UserControl
             Size = size,
         };
     }
+
+    private static string Glyph(string id) => id switch
+    {
+        Cleanup.UserTemp => "\uE8B7",                 // pasta
+        Cleanup.CrashDumps => "\uE7BA",               // aviso
+        Cleanup.ShaderCache => "\uE7FC",              // controle de jogo
+        Cleanup.Thumbnails => "\uEB9F",               // fotos
+        ActionCatalog.CleanRecycleBin => "\uE74D",    // lixeira
+        Cleanup.ErrorReports => "\uE9F9",             // relatório
+        Cleanup.WindowsTemp => "\uE8B7",
+        _ => "\uE895",                                // atualização
+    };
 
     // Mede cada item sem apagar nada. É a mesma varredura da limpeza, com delete = false.
     private async void MeasureItems()
@@ -211,7 +210,8 @@ public sealed partial class CleanupView : UserControl
     {
         bool? on = Hibernation.IsEnabled(Microsoft.Win32.Registry.LocalMachine);
         long size = Hibernation.FileSize();
-        var button = new Button { Content = on == false ? "Ligar a hibernação" : "Desligar a hibernação", IsEnabled = on is not null };
+        var button = new Button { Content = on == false ? "Ligar" : "Desligar", IsEnabled = on is not null };
+        AutomationProperties.SetName(button, on == false ? "Ligar a hibernação" : "Desligar a hibernação");
         button.Click += async (_, _) =>
         {
             button.IsEnabled = false;
@@ -227,7 +227,8 @@ public sealed partial class CleanupView : UserControl
             false => "Desligada: o arquivo hiberfil.sys não ocupa espaço. Dá para ligar de novo.",
             null => "O Windows não informou se a hibernação está ligada.",
         };
-        _hibernation.Content = Ui.ActionRow("Arquivo de hibernação", detail, button, wrap: true);
+        _hibernation.Children.Clear();
+        _hibernation.Children.Add(new Row("\uE708", "Arquivo de hibernação", detail, button));
     }
 
     private void CancelButton_Click(object sender, RoutedEventArgs e) => _cancel?.Cancel();

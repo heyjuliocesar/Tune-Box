@@ -10,7 +10,7 @@ namespace TuneBox.App.Tools;
 // conferir cada linha, guardar uma cópia e o texto de antes no histórico.
 internal sealed class HostsView : UserControl
 {
-    private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _state = Ui.State(inCard: true);
     private readonly TextBox _text = new()
     {
         AcceptsReturn = true,
@@ -19,37 +19,23 @@ internal sealed class HostsView : UserControl
         MinHeight = 260,
         MaxHeight = 420,
         IsSpellCheckEnabled = false,
+        CornerRadius = new CornerRadius(12),
+        Margin = new Thickness(22, 4, 22, 4),
     };
     private string _original = "";
 
     public HostsView()
     {
         AutomationProperties.SetName(_text, "Conteúdo do arquivo hosts");
-        AutomationProperties.SetLiveSetting(_state, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         ScrollViewer.SetHorizontalScrollBarVisibility(_text, ScrollBarVisibility.Auto);
 
-        var save = new Button { Content = "Gravar" };
-        AutomationProperties.SetName(save, "Gravar o arquivo hosts");
-        save.Click += (_, _) => Save();
-        var reload = new Button { Content = "Descartar o que mudei" };
-        reload.Click += (_, _) => Load();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        buttons.Children.Add(save);
-        buttons.Children.Add(reload);
-
-        var page = new StackPanel { Spacing = 14 };
-        page.Children.Add(new TextBlock
-        {
-            Text = "Cada linha é um endereço e um ou mais nomes de site (exemplo: 0.0.0.0 site.com bloqueia site.com). " +
-                   "Linhas que começam com # são comentários. Uma linha errada pode deixar um site sem abrir." +
-                   (App.IsAdmin ? "" : " Gravar pede o TuneBox aberto como administrador."),
-            TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-        });
-        page.Children.Add(_text);
-        page.Children.Add(buttons);
-        page.Children.Add(_state);
-        Content = page;
+        Content = Ui.Page(
+            Ui.Intro("Cada linha é um endereço e um ou mais sites. Exemplo: 0.0.0.0 site.com bloqueia site.com. " +
+                "Linhas com # são comentários. Uma linha errada pode deixar um site sem abrir." +
+                (App.IsAdmin ? "" : " Gravar pede o TuneBox aberto como administrador.")),
+            new Card("Conteúdo do arquivo", _text,
+                Ui.Bar(Ui.Button("Gravar", Save, "Gravar o arquivo hosts"), Ui.Button("Descartar o que mudei", Load)),
+                _state));
         Loaded += (_, _) => Load();
     }
 

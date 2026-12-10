@@ -1,6 +1,5 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using TuneBox.Core;
 
@@ -29,7 +28,7 @@ public sealed partial class RepairView : UserControl
 
         // O painel de progresso fica logo abaixo das ferramentas.
         StackPanel page = Root; // o painel de fora da tela, nomeado no XAML
-        page.Children.Insert(page.Children.IndexOf(Tools) + 1, new JobPanel(_job));
+        page.Children.Insert(page.Children.IndexOf(ToolsCard) + 1, new JobPanel(_job));
 
         _progress = DispatcherQueue.CreateTimer();
         _progress.Interval = TimeSpan.FromSeconds(2);
@@ -50,31 +49,10 @@ public sealed partial class RepairView : UserControl
 
     private FrameworkElement CreateRow(RepairTool tool, CatalogAction action)
     {
-        var texts = new StackPanel { Spacing = 2 };
-        texts.Children.Add(new TextBlock
-        {
-            Text = action.Name,
-            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
-            TextWrapping = TextWrapping.Wrap,
-        });
-        texts.Children.Add(new TextBlock
-        {
-            Text = action.What,
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-        });
-
-        var button = new Button { Content = "Rodar", VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(button, "Rodar: " + action.Name);
-        button.Click += (_, _) => Run(tool, action);
+        Button button = Ui.Button("Rodar", () => Run(tool, action), "Rodar: " + action.Name);
         _buttons.Add(button);
-
-        var row = new Grid { ColumnSpacing = 16 };
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(button, 1);
-        row.Children.Add(texts);
-        row.Children.Add(button);
-        return row;
+        return new Row(tool.ActionId == Repair.Chkdsk ? "\uEDA2" : tool.ActionId == Repair.Sfc ? "\uE9D5" : "\uE90F",
+            action.Name, action.What, button);
     }
 
     private async void Run(RepairTool tool, CatalogAction action)
@@ -110,7 +88,7 @@ public sealed partial class RepairView : UserControl
         if (_job.Running)
         {
             Report.Text = "";
-            ReportTitle.Visibility = Visibility.Collapsed;
+            ReportCard.Visibility = Visibility.Collapsed;
             _progress.Start();
         }
         else
@@ -148,6 +126,6 @@ public sealed partial class RepairView : UserControl
             ? Repair.ReportLines(Repair.ReadLog(log.Tool, log.Path))
             : [];
         Report.Text = string.Join("\n", lines.TakeLast(40));
-        ReportTitle.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ReportCard.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 }

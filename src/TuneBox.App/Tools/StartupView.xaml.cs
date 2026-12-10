@@ -21,7 +21,7 @@ public sealed partial class StartupView : UserControl
         // A caixa de busca entra logo acima do texto de situação.
         _search = Ui.SearchBox("Procurar programa", ApplySearch);
         StackPanel page = Root; // o painel de fora da tela, nomeado no XAML
-        page.Children.Insert(page.Children.IndexOf(State), _search);
+        page.Children.Insert(page.Children.IndexOf(State), Ui.Bar(_search));
         Loaded += (_, _) => Load();
     }
 
@@ -52,9 +52,9 @@ public sealed partial class StartupView : UserControl
         ApplySearch(_search.Text);
 
         if (UserList.Children.Count == 0)
-            UserList.Children.Add(Hint("Nenhum programa seu abre junto com o Windows."));
+            UserList.Children.Add(Ui.Note("Nenhum programa seu abre junto com o Windows."));
         if (MachineList.Children.Count == 0)
-            MachineList.Children.Add(Hint("Nenhum."));
+            MachineList.Children.Add(Ui.Note("Nenhum."));
     }
 
     private void ApplySearch(string query)
@@ -62,9 +62,6 @@ public sealed partial class StartupView : UserControl
         Ui.Filter(UserList, query);
         Ui.Filter(MachineList, query);
     }
-
-    private static TextBlock Hint(string text) =>
-        new() { Text = text, Style = (Style)Application.Current.Resources["TuneBoxHintStyle"] };
 
     // O nome mostrado: entradas da pasta Inicializar são atalhos, então tiramos o ".lnk" do fim.
     private static string DisplayName(StartupEntry entry) =>
@@ -80,19 +77,14 @@ public sealed partial class StartupView : UserControl
         var toggle = new ToggleSwitch
         {
             IsOn = entry.Enabled,
-            OnContent = "Ligado",
-            OffContent = "Desligado",
             IsEnabled = entry.CanChange,
-            MinWidth = 0,
-            VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(toggle, $"Abrir {name} junto com o Windows");
         if (entry.CanChange)
             toggle.Toggled += (_, _) => OnToggled(toggle, entry, name);
 
         // O comando (um caminho de arquivo) fica atrás de "ver detalhes".
-        Grid row = Ui.ActionRow(name, entry.Command, toggle, details: true);
-        return Ui.Searchable(row, name + " " + entry.Command);
+        return Ui.Searchable(Ui.PathRow("\uE7E8", name, entry.Command, toggle), name + " " + entry.Command);
     }
 
     private async void OnToggled(ToggleSwitch toggle, StartupEntry entry, string name)

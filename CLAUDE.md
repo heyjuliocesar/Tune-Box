@@ -26,6 +26,7 @@ powershell -ExecutionPolicy Bypass -File scripts\conferir-atualizacoes.ps1 -Past
 powershell -ExecutionPolicy Bypass -File scripts\conferir-abrir-telas.ps1 -Pasta C:\fotos   # abrir cada uma das 19 telas e dizer se o app continuou vivo (-Exe para testar uma cópia)
 powershell -ExecutionPolicy Bypass -File scripts\conferir-setas.ps1    # setas com o ponteiro parado sobre a fileira e o mouse escolhendo uma área (mexe no ponteiro e devolve; -Exe para uma cópia)
 powershell -ExecutionPolicy Bypass -File scripts\testar-na-vm.ps1 -Teste dns   # testar DE VERDADE, como administrador, na máquina virtual TuneBox-Teste do Hyper-V (volta ao snapshot "limpo" antes; ver docs/maquina-virtual.md)
+powershell -ExecutionPolicy Bypass -File scripts\gerar-instalador.ps1  # montar dist\TuneBox-Setup.exe (Inno Setup portátil em C:\Users\julio\TuneBox-VM\inno; não publica)
 powershell -ExecutionPolicy Bypass -File scripts\gerar-icone.ps1       # redesenhar o logo e gravar src\TuneBox.App\Assets\TuneBox.ico
 ```
 

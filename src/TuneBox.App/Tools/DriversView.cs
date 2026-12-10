@@ -21,67 +21,38 @@ internal sealed class DriversView : UserControl
     private readonly Button _find = new() { Content = "Procurar drivers novos" };
     private readonly Button _install = new()
     {
-        Style = (Style)Application.Current.Resources["AccentButtonStyle"],
+        Style = (Style)Application.Current.Resources["TuneBoxMainButtonStyle"],
         Visibility = Visibility.Collapsed,
     };
     private readonly ProgressRing _busy = new() { IsActive = false, Width = 20, Height = 20 };
-    private readonly TextBlock _updateState = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel _updates = new() { Spacing = 14 };
+    private readonly TextBlock _updateState = Ui.State(inCard: true);
+    private readonly RowList _updates = new();
 
-    private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _backupState = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel _list = new() { Spacing = 14 };
+    private readonly TextBlock _state = Ui.State(inCard: true);
+    private readonly TextBlock _backupState = Ui.State(inCard: true);
+    private readonly StackPanel _list = new(); // por tipo: um título e as linhas dele
     private readonly TextBox _search;
 
     public DriversView()
     {
-        // O leitor de tela anuncia quando os textos de estado mudam.
-        foreach (TextBlock text in new[] { _state, _updateState })
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(text,
-                Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-
-        Ui.HideWhenEmpty(_updateState);
-        _search = Ui.SearchBox("Procurar driver", query => Ui.Filter(_list, query));
+        _search = Ui.SearchBox("Procurar driver", Search);
         _find.Click += Find_Click;
         _install.Click += Install_Click;
 
-        var open = new Button { Content = "Abrir o Windows Update" };
-        open.Click += async (_, _) => await Windows.System.Launcher.LaunchUriAsync(Drivers.WindowsUpdate);
+        var open = Ui.Button("Abrir o Windows Update", async () => await Windows.System.Launcher.LaunchUriAsync(Drivers.WindowsUpdate));
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        buttons.Children.Add(_find);
-        buttons.Children.Add(_install);
-        buttons.Children.Add(open);
-        buttons.Children.Add(_busy);
-
-        var page = new StackPanel { Spacing = 18 };
-        page.Children.Add(new TextBlock
-        {
-            Style = (Style)Application.Current.Resources["TuneBoxHintStyle"],
-            Text = "Driver é o programa que faz o Windows conversar com um aparelho, como a placa de vídeo. " +
-                   "O TuneBox procura e instala drivers só pelo Windows Update, da Microsoft: não abre site e não " +
-                   "usa repositório de terceiros. A busca usa a internet, e só quando você clica em Procurar. " +
-                   "O fabricante pode ter no site dele uma versão mais nova que a do Windows Update; essa o TuneBox não vê.",
-        });
-        page.Children.Add(Ui.Heading("Versões novas pelo Windows Update"));
-        page.Children.Add(buttons);
-        page.Children.Add(_updateState);
-        page.Children.Add(new JobPanel(_job));
-        page.Children.Add(_updates);
         // 2.0: cópia de segurança dos drivers de terceiros.
-        var backup = new Button { Content = "Escolher a pasta e copiar" };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(backup, "Copiar os drivers");
-        backup.Click += async (_, _) => { backup.IsEnabled = false; await BackupAsync(); backup.IsEnabled = true; };
-        page.Children.Add(Ui.Heading("Cópia de segurança"));
-        page.Children.Add(Ui.ActionRow("Copiar os drivers",
-            "Guarda os drivers que não vieram com o Windows numa pasta (um pendrive, por exemplo), para reinstalar depois de formatar.",
-            backup, wrap: true));
-        page.Children.Add(_backupState);
-        page.Children.Add(Ui.Heading("Instalados neste PC"));
-        page.Children.Add(_state);
-        page.Children.Add(_search);
-        page.Children.Add(_list);
-        Content = page;
+        Button backup = null!;
+        backup = Ui.Button("Copiar", async () => { backup.IsEnabled = false; await BackupAsync(); backup.IsEnabled = true; }, "Copiar os drivers");
+
+        Content = Ui.Page(
+            Ui.Intro("Driver é o programa que faz o Windows conversar com um aparelho, como a placa de vídeo. " +
+                "O TuneBox usa só o Windows Update, da Microsoft; o site do fabricante pode ter versão mais nova."),
+            new JobPanel(_job),
+            new Card("Versões novas", Ui.Bar(_find, _install, open, _busy), _updateState, Ui.Page(_updates)),
+            new Card("Cópia de segurança", Ui.Page(new RowList { Children = { new Row("\uE8C8", "Copiar os drivers",
+                "Guarda numa pasta os que não vieram com o Windows, para reinstalar depois de formatar.", backup) } }), _backupState),
+            new Card("Instalados neste PC", _state, Ui.Bar(_search), _list));
 
         Loaded += (_, _) =>
         {
@@ -195,21 +166,30 @@ internal sealed class DriversView : UserControl
             ? "1 driver de outro fabricante (os da Microsoft não aparecem)."
             : $"{drivers.Count} drivers de outros fabricantes (os da Microsoft não aparecem).";
 
-        // A lista já vem ordenada por tipo: um título a cada vez que o tipo muda.
-        string? kind = null;
-        foreach (DriverInfo driver in drivers)
+        // Uma parte por tipo de aparelho.
+        foreach (IGrouping<string, DriverInfo> group in drivers.GroupBy(d => Drivers.Kind(d.ClassCode)))
         {
-            if (Drivers.Kind(driver.ClassCode) != kind)
+            var rows = new RowList();
+            foreach (DriverInfo driver in group)
             {
-                kind = Drivers.Kind(driver.ClassCode);
-                TextBlock heading = Ui.Heading(kind);
-                heading.Margin = new Thickness(0, 8, 0, 0);
-                _list.Children.Add(heading);
+                string date = driver.Date is { } d ? d.ToString("dd/MM/yyyy") : "data não informada";
+                rows.Children.Add(Ui.Searchable(new Row("\uE772", driver.Device,
+                    $"{driver.Provider} · versão {driver.Version} · {date}"), driver.Device + " " + driver.Provider));
             }
-            string date = driver.Date is { } d ? d.ToString("dd/MM/yyyy") : "data não informada";
-            _list.Children.Add(Ui.Searchable(Ui.StatusRow(Ui.Info, driver.Device,
-                $"{driver.Provider} · versão {driver.Version} · {date}"), driver.Device + " " + driver.Provider));
+            var heading = Ui.Note(group.Key);
+            heading.Margin = new Thickness(22, 14, 22, 2);
+            var part = new StackPanel();
+            part.Children.Add(heading);
+            part.Children.Add(rows);
+            _list.Children.Add(part);
         }
+    }
+
+    // A busca esconde as linhas que não combinam e o tipo que ficou sem nenhuma.
+    private void Search(string query)
+    {
+        foreach (StackPanel part in _list.Children.Cast<StackPanel>())
+            part.Visibility = Ui.Filter((RowList)part.Children[1], query) > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // Confirma, exporta para a pasta fixa (administrador), copia para a pasta escolhida e confere.

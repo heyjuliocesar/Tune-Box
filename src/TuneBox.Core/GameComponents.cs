@@ -17,12 +17,6 @@ public static class GameComponents
         new("DirectX (bibliotecas antigas)", "Microsoft.DirectX", "Partes do DirectX 9 a 11 que jogos mais velhos procuram e o Windows 11 não traz."),
     ];
 
-    // Os componentes instalam para o PC inteiro e o instalador pede administrador. Pela conta
-    // comum, com o app já como administrador, o Windows abria um segundo pedido e a instalação
-    // ficava parada até alguém clicar (achado na VM, 10/12/2026). Por isso "asAdmin: true".
-    public static bool ViaCommonAccount(bool isAdmin, bool sameAccount) =>
-        Winget.ViaCommonAccount(isAdmin, asAdmin: true, sameAccount);
-
     public static string[] InstallArguments(string id) => Winget.IsValidId(id)
         ? ["install", "--id", id, "--exact", "--source", "winget", "--silent",
            "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"]
