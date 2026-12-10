@@ -93,7 +93,7 @@ internal sealed class UninstallView : UserControl
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
         {
-            _state.Text = "Não foi possível consultar o winget: " + ex.Message;
+            _state.Text = "Não foi possível consultar o winget: " + Failure.Explain(ex);
         }
         finally
         {
@@ -130,7 +130,7 @@ internal sealed class UninstallView : UserControl
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
         {
-            result = "não foi possível (" + ex.Message + ")";
+            result = "não foi possível (" + Failure.Explain(ex) + ")";
         }
         // Roda mesmo que o usuário tenha saído da tela: o resultado fica guardado na ficha.
         _job.End($"{app.Name}: {result}", ok);

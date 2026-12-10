@@ -102,7 +102,7 @@ public sealed partial class UpdatesView : UserControl
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
         {
-            AppsState.Text = "Não foi possível consultar o winget: " + ex.Message;
+            AppsState.Text = "Não foi possível consultar o winget: " + Failure.Explain(ex);
         }
         finally
         {
@@ -180,7 +180,7 @@ public sealed partial class UpdatesView : UserControl
                 }
                 catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
                 {
-                    result = "não foi possível (" + ex.Message + ")";
+                    result = "não foi possível (" + Failure.Explain(ex) + ")";
                     allOk = false;
                 }
                 lines.Add($"{app.Name}: {result}");
@@ -258,7 +258,7 @@ public sealed partial class UpdatesView : UserControl
         catch (Exception ex) when (ex is COMException or InvalidOperationException or UnauthorizedAccessException
                                        or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
-            WindowsState.Text = "Não foi possível consultar o Windows Update: " + ex.Message;
+            WindowsState.Text = "Não foi possível consultar o Windows Update: " + Failure.Explain(ex);
         }
         finally
         {

@@ -202,7 +202,7 @@ public sealed partial class CleanupView : UserControl
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            return ("não foi possível limpar (" + e.Message + ")", default);
+            return ("não foi possível limpar (" + Failure.Explain(e) + ")", default);
         }
     }
 

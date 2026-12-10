@@ -135,7 +135,7 @@ public sealed partial class HistoryView : UserControl
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or SecurityException)
         {
-            State.Text = "Não foi possível desfazer: " + e.Message;
+            State.Text = "Não foi possível desfazer: " + Failure.Explain(e);
         }
         Load();
     }
@@ -160,7 +160,7 @@ public sealed partial class HistoryView : UserControl
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or SecurityException)
         {
-            State.Text = "Não foi possível desfazer: " + e.Message;
+            State.Text = "Não foi possível desfazer: " + Failure.Explain(e);
         }
         Load();
     }
@@ -194,7 +194,7 @@ public sealed partial class HistoryView : UserControl
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException or SecurityException)
         {
-            State.Text = "Não foi possível desfazer: " + e.Message;
+            State.Text = "Não foi possível desfazer: " + Failure.Explain(e);
         }
         Load();
     }
@@ -238,7 +238,7 @@ public sealed partial class HistoryView : UserControl
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            State.Text = "Não foi possível desfazer: " + e.Message;
+            State.Text = "Não foi possível desfazer: " + Failure.Explain(e);
         }
         Load();
     }
@@ -265,7 +265,7 @@ public sealed partial class HistoryView : UserControl
                                       or System.Runtime.InteropServices.COMException
                                       or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
-            State.Text = "Não foi possível desfazer: " + e.Message;
+            State.Text = "Não foi possível desfazer: " + Failure.Explain(e);
         }
         Load();
     }

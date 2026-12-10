@@ -214,13 +214,8 @@ public static class ActionCatalog
     public static AdminResult Try(Func<int> run)
     {
         try { return new(run(), null); }
-        // Erro vindo do próprio Windows (Win32Exception): o código dele vai junto, porque a
-        // frase sozinha às vezes não basta para achar a causa.
-        catch (System.ComponentModel.Win32Exception e)
-        {
-            return new(AdminCode.Failed, $"{e.Message.Trim()} (código {e.NativeErrorCode} do Windows)");
-        }
-        catch (Exception e) { return new(AdminCode.Failed, e.Message.Trim()); }
+        // A explicação em português (Failure); o código do Windows vai junto quando houver.
+        catch (Exception e) { return new(AdminCode.Failed, Failure.Explain(e)); }
     }
 
     public static string Label(Risk risk) => risk switch

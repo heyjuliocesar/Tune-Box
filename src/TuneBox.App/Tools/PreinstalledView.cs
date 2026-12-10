@@ -75,7 +75,7 @@ internal sealed class PreinstalledView : UserControl
         }
         catch (Exception e) when (e is COMException or UnauthorizedAccessException or InvalidOperationException)
         {
-            _state.Text = "Não foi possível ler os aplicativos: " + e.Message;
+            _state.Text = "Não foi possível ler os aplicativos: " + Failure.Explain(e);
         }
         Render();
     }
@@ -108,7 +108,7 @@ internal sealed class PreinstalledView : UserControl
         }
         catch (Exception e) when (e is COMException or UnauthorizedAccessException or IOException or InvalidOperationException)
         {
-            result = "não foi possível (" + e.Message + ")";
+            result = "não foi possível (" + Failure.Explain(e) + ")";
         }
         // Roda mesmo que o usuário tenha saído da tela: o resultado fica guardado na ficha.
         _job.End($"{app.Title}: {result}", ok);

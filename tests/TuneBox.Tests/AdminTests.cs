@@ -74,7 +74,8 @@ public class AdminTests
         AdminResult r = ActionCatalog.Try(() => throw new FileNotFoundException("Faltou a biblioteca X."));
 
         Assert.Equal(AdminCode.Failed, r.Code);
-        Assert.Equal("Faltou a biblioteca X.", r.Error);
+        // Desde o QA da 2.0 na VM: o motivo volta explicado em português, não o texto do Windows.
+        Assert.Equal("Um arquivo ou pasta que a ação usa não existe mais.", r.Error);
     }
 
     [Fact]

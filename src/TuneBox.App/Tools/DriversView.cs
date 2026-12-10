@@ -135,7 +135,7 @@ internal sealed class DriversView : UserControl
         catch (Exception ex) when (ex is COMException or InvalidOperationException or UnauthorizedAccessException
                                        or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
-            _updateState.Text = "Não foi possível consultar o Windows Update: " + ex.Message;
+            _updateState.Text = "Não foi possível consultar o Windows Update: " + Failure.Explain(ex);
         }
         finally
         {
@@ -239,7 +239,7 @@ internal sealed class DriversView : UserControl
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            result = "Não foi possível copiar para " + target + ": " + e.Message;
+            result = "Não foi possível copiar para " + target + ": " + Failure.Explain(e);
         }
         _backupState.Text = result;
     }

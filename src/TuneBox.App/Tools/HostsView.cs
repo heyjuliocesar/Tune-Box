@@ -63,7 +63,7 @@ internal sealed class HostsView : UserControl
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _state.Text = "Não foi possível ler o arquivo hosts: " + e.Message;
+            _state.Text = "Não foi possível ler o arquivo hosts: " + Failure.Explain(e);
         }
     }
 
