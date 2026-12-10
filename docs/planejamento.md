@@ -193,7 +193,8 @@ aprova um desenho curto antes de cada versão.
 | 1.8 Medir FPS | Pronto (516 testes no total) | PresentMon 2.6.1 baixado do GitHub da Intel, SHA-256 igual ao publicado e assinatura válida; a tela FPS abre e, sem administrador, explica por que não mede; a leitura do CSV e o resumo têm testes | Retirada na 1.10, sem uma medição de verdade |
 | 1.9 Temperaturas e benchmark | Pronto (526 testes no total) | Desempenho mostra a GTX 1650 SUPER a 46 °C pelo nvidia-smi; o processador (Ryzen 5 3600) aparece como "o Windows não informa": não há zona térmica e o sensor exigiria instalar um driver; guardar e comparar medições têm testes | Retirada na 1.10, sem ter sido testada como administrador |
 | 1.10 Foco | Pronto (493 testes no total; eram 526) | Saíram as telas FPS e Desempenho, o PresentMon e as leituras de temperatura, memória e processador ao vivo; as 14 telas abrem numa cópia sem administrador | Pelo Júlio, como administrador: limpezas de administrador (relatórios de erro, cache do Windows Update), a cópia `.reg` do registro feita pelo app e instalar um driver |
-| 2.0 Bloco A das lacunas | Pronto (561 testes no total; eram 493) | Áreas novas Aparência e uso e Rede e reparos (6 áreas, 19 telas); cinco ajustes novos na Privacidade; hibernação na Limpeza; cópia dos drivers; componentes de jogos nas Atualizações. Numa cópia sem administrador: as 19 telas abrem; Aparência e DNS mostram o estado real deste PC; as confirmações de aparência, privacidade, DNS, reparos, hosts, hibernação, drivers e componentes abrem e, canceladas, não mudam nada | Tudo o que pede administrador nunca rodou de verdade: os ajustes de máquina (Widgets, tela azul, Recall, Otimização de Entrega), trocar o DNS e desfazer, reparar a rede, redefinir o Windows Update, reparar o winget, gravar o hosts e desfazer, desligar e ligar a hibernação, exportar os drivers e instalar um componente de jogos. Também falta ver um ajuste da conta mudar de verdade (barra à esquerda, menu clássico com "Reiniciar o Explorador") |
+| 2.0 Bloco A das lacunas | Pronto (561 testes no total; eram 493) | Áreas novas Aparência e uso e Rede e reparos (6 áreas, 19 telas); cinco ajustes novos na Privacidade; hibernação na Limpeza; cópia dos drivers; componentes de jogos nas Atualizações. Numa cópia sem administrador: as 19 telas abrem; Aparência e DNS mostram o estado real deste PC; as confirmações de aparência, privacidade, DNS, reparos, hosts, hibernação, drivers e componentes abrem e, canceladas, não mudam nada | Feito no QA da VM (linha abaixo) |
+| 2.0 QA na máquina virtual | Pronto (582 testes no total; eram 561) | Na VM do Hyper-V, como administrador (`docs/qa-2.0-vm.md`): tudo da 2.0 e o que faltava da 1.x rodou de verdade e passou. Corrigidos: app publicado fechava ao abrir (faltava o `.pri`); componentes de jogos parados num segundo pedido de administrador; "Reparar a rede" dava falha num Windows limpo. Decisões do Júlio: "Esconder os Widgets" saiu (o Windows proíbe gravar a regra até para administrador) e virou um botão que abre as Configurações da barra; o Histórico marca como "Não aconteceu", sem Desfazer, toda mudança que falha; nenhuma falha mostra texto cru do Windows; "Reparar o winget" que falha pede para esperar e tentar de novo | Hibernação (a VM não tem); a transparência mudar na hora (a foto da VM não mostra); instalar um driver de verdade |
 
 Desenho de cada entrega em `docs/superpowers/specs/`. Até a 1.4 nenhuma ação que altera o sistema
 tinha sido executada no PC do Júlio. Na 1.5 a regra mudou (ele testa no próprio PC; o que não tem
@@ -203,11 +204,10 @@ volta é avisado antes) e ele rodou perfis, sfc e o exame do disco.
 
 1. ~~Medir com o PC parado.~~ Feito em 07/12/2026 (`docs/medicoes-1.0.md`): as três metas
    medidas estão cumpridas.
-2. Criar a máquina virtual do Windows 11 no Hyper-V e, nela, executar de verdade: cada limpeza;
-   ligar, desligar e desfazer um programa da inicialização; atualizar um aplicativo; aplicar e
-   desfazer cada perfil; criar o ponto de restauração; rodar DISM, sfc e chkdsk; recusar o
-   pedido de administrador em cada caso.
-3. Conferir na máquina virtual duas hipóteses da tela Perfis: se a transparência muda na hora,
-   sem reiniciar o Explorer, e se o valor `AutoGameModeEnabled` é mesmo o do Modo de Jogo.
+2. ~~Criar a máquina virtual e executar de verdade limpezas, inicialização, perfis, ponto de
+   restauração, DISM, sfc, chkdsk e recusar o pedido de administrador.~~ Feito em 10/12/2026
+   (`docs/qa-2.0-vm.md`). Atualizar um aplicativo pelo winget ficou provado pelos componentes de jogos.
+3. Hipóteses da tela Perfis: `AutoGameModeEnabled` **é** o Modo de Jogo (provado na VM em
+   10/12/2026). Falta ver a transparência mudar na hora, num PC de verdade.
 4. O Júlio usar o app por uma semana.
 5. Só então publicar a release (`.zip` com SHA-256), com a confirmação do Júlio.

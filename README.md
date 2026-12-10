@@ -33,7 +33,7 @@ agora; abrir mostra as ferramentas da área.
 | Limpeza | Tarefas agendadas | Liga e desliga as tarefas que não são do Windows e que a sua conta pode alterar | Sim, com Desfazer |
 | Perfis | Perfis | Animações, os 12 efeitos visuais do Windows, transparência, plano de energia e Modo de Jogo de uma vez: quatro perfis prontos e um personalizado | Sim, com Desfazer |
 | Perfis | Privacidade | Onze interruptores: anúncios, sugestões, busca na web, botão do Copilot, dicas da tela de bloqueio, apps sugeridos, localização, Recall e Otimização de Entrega (os dois últimos pedem administrador) | Sim, com Desfazer |
-| Aparência e uso | Aparência e uso | Barra de tarefas à esquerda, esconder Visão de Tarefas, Widgets e busca, menu de contexto clássico, segundos no relógio, "Finalizar tarefa" na barra, tela azul detalhada, menus sem atraso e mouse sem aceleração. Só mudam aparência e uso: não deixam o PC mais rápido | Sim, com Desfazer |
+| Aparência e uso | Aparência e uso | Barra de tarefas à esquerda, esconder Visão de Tarefas e busca, menu de contexto clássico, segundos no relógio, "Finalizar tarefa" na barra, tela azul detalhada, menus sem atraso e mouse sem aceleração. Só mudam aparência e uso: não deixam o PC mais rápido. Para os Widgets, um botão abre as Configurações da barra de tarefas (o Windows não deixa programa nenhum esconder) | Sim, com Desfazer |
 | Manutenção | Atualizações | Atualiza aplicativos pelo winget, um a um ou com "Marcar todos", instala componentes de jogos (Visual C++, .NET 8, DirectX) e as atualizações do Windows (menos drivers, opcionais e prévias) | Só depois de você confirmar |
 | Manutenção | Drivers | Procura drivers novos só no Windows Update e instala, com ponto de restauração antes; também lista os instalados e copia os drivers de terceiros para uma pasta (pelo `pnputil` do Windows). Não abre site nem usa repositório de terceiros | Só depois de você confirmar |
 | Manutenção | Reparo | Roda DISM, sfc e o exame do disco e guarda o relatório | Sim |
@@ -41,7 +41,7 @@ agora; abrir mostra as ferramentas da área.
 | Rede e reparos | Reparos | Repara a rede (Winsock, TCP/IP, DNS; pede reinício), redefine o Windows Update e repara o winget | Sim |
 | Rede e reparos | Arquivo hosts | Mostra e edita o arquivo hosts, conferindo cada linha e guardando uma cópia antes | Sim, com Desfazer |
 | Rede e reparos | Atalhos do Windows | Abre telas do Windows: aplicativos, segurança, Windows Update, som, rede, impressoras, data e hora, energia, armazenamento e Gerenciador de Dispositivos | Não |
-| (canto) | Histórico | Tudo o que o TuneBox já alterou, com Desfazer onde há volta | — |
+| (canto) | Histórico | Tudo o que o TuneBox já alterou, com Desfazer onde há volta. Uma mudança que falhou aparece como "Não aconteceu", sem Desfazer | — |
 | (canto) | Configurações | Papel de parede e movimento do próprio TuneBox | Não |
 
 Na lista de cada área, a ferramenta que pode alterar o PC tem um triângulo pequeno no canto do ícone.

@@ -4,7 +4,7 @@
 # Cada conferencia vira uma linha "PASSOU|..." ou "FALHOU|..." em <Saida>\resultado.txt.
 param(
     [Parameter(Mandatory)][ValidateSet('ajustes-maquina', 'dns', 'reparos', 'hosts', 'hibernacao', 'drivers', 'componentes',
-        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir', 'ponto')][string]$Teste,
+        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir', 'ponto', 'widgets', 'falha-historico')][string]$Teste,
     [Parameter(Mandatory)][string]$Saida
 )
 $ErrorActionPreference = 'Stop'
@@ -130,12 +130,8 @@ try {
             $ai = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'; $do = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'
             Nota "antes: widgets=$(Reg $dsh AllowNewsAndInterests) tela-azul=$(Reg $cc DisplayParameters)/$(Reg $cc DisableEmoticon) recall=$(Reg $ai DisableAIDataAnalysis) entrega=$(Reg $do DODownloadMode)"
             Tela aparencia
-            Alternar 'Esconder os Widgets'; Confirmar 'widgets-confirmacao'
-            Ok ((Reg $dsh AllowNewsAndInterests) -eq 0) 'Esconder os Widgets: AllowNewsAndInterests = 0'
             Alternar 'Tela azul detalhada'; Confirmar
             Ok ((Reg $cc DisplayParameters) -eq 1 -and (Reg $cc DisableEmoticon) -eq 1) 'Tela azul detalhada: DisplayParameters = 1 e DisableEmoticon = 1'
-            Alternar 'Esconder os Widgets'; Confirmar
-            Ok ($null -eq (Reg $dsh AllowNewsAndInterests)) 'Desligar Esconder os Widgets: o valor sai'
             Foto 'aparencia-depois'
             Tela privacidade
             Alternar 'Recall*'; Confirmar 'recall-confirmacao'
@@ -415,6 +411,49 @@ try {
             }
             $pontos = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue)
             Nota "pontos de restauracao no Windows: $($pontos.Count) $(($pontos | ForEach-Object Description) -join '; ')"
+        }
+
+        'widgets' {
+            # Decisao do QA: "Esconder os Widgets" saiu; o botao so abre as Configuracoes da barra.
+            $dsh = 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'
+            Tela aparencia; Foto 'tela'
+            Ok (-not (Achar $Toggle 'Esconder os Widgets')) 'nao existe mais o interruptor "Esconder os Widgets"'
+            Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
+            Acionar 'Abrir: Widgets na barra de tarefas'
+            $abriu = Esperar { $null -ne (Get-Process SystemSettings -ErrorAction SilentlyContinue) } 20
+            Start-Sleep -Seconds 4
+            Foto-Tela 'configuracoes-barra'
+            Ok $abriu 'o botao abre as Configuracoes do Windows (barra de tarefas), sem confirmacao'
+            Ok (-not (Test-Path $dsh)) 'o TuneBox nao mexeu no registro (nao existe a chave Dsh)'
+            Ok (-not (Historico-Tem 'Widgets')) 'nada foi para o Historico'
+            Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
+        }
+
+        'falha-historico' {
+            # Provoca uma falha de verdade: tranca (so na VM) a chave do Recall contra os
+            # administradores. O Historico tem de dizer "Nao aconteceu" e nao oferecer Desfazer.
+            $ai = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'
+            New-Item $ai -Force | Out-Null
+            $acl = Get-Acl $ai
+            $admins = New-Object System.Security.Principal.SecurityIdentifier 'S-1-5-32-544'
+            $acl.AddAccessRule((New-Object System.Security.AccessControl.RegistryAccessRule $admins, 'SetValue', 'Deny'))
+            Set-Acl $ai $acl
+            Tela privacidade
+            Alternar 'Recall*'; Confirmar 'confirmacao'
+            Start-Sleep -Seconds 3
+            Foto 'depois'
+            $msg = Texto '*N*o foi poss*vel alterar*'
+            Ok ($msg -and $msg -notmatch 'Attempted|unauthorized') "mensagem em portugues: $msg"
+            Ok ($null -eq (Reg $ai DisableAIDataAnalysis)) 'o valor nao foi gravado (a falha e de verdade)'
+            Ok (Ligado 'Recall*') 'o interruptor voltou (Recall ligado, como estava)'
+            Ok (Historico-Tem 'recall') 'o valor anterior foi gravado no Historico antes de tentar'
+            Abrir
+            Acionar 'Hist*rico do que o TuneBox alterou'
+            Start-Sleep -Seconds 2
+            Foto 'historico'
+            $linha = Texto 'N*o aconteceu: *Recall*'
+            Ok ([bool]$linha) "o Historico mostra: $linha"
+            Ok (-not (Achar $Invoke 'Desfazer: *Recall*')) 'sem Desfazer para o que nao mudou'
         }
 
         'ponto' {
