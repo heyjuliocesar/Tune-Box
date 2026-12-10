@@ -1,0 +1,387 @@
+# Roda DENTRO da maquina virtual (pela fila, como administrador, na area de trabalho). Abre o
+# TuneBox, CONFIRMA as acoes de verdade e confere o Windows antes e depois. Nunca rode no PC de
+# verdade: este script altera o sistema. Quem chama e o scripts\testar-na-vm.ps1.
+# Cada conferencia vira uma linha "PASSOU|..." ou "FALHOU|..." em <Saida>\resultado.txt.
+param(
+    [Parameter(Mandatory)][ValidateSet('ajustes-maquina', 'dns', 'reparos', 'hosts', 'hibernacao', 'drivers', 'componentes',
+        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir')][string]$Teste,
+    [Parameter(Mandatory)][string]$Saida
+)
+$ErrorActionPreference = 'Stop'
+if ($env:COMPUTERNAME -notlike 'TBTESTE*') { throw 'Este script so roda na maquina virtual de testes.' }
+. "$PSScriptRoot\win32.ps1"
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$exe = 'C:\TuneBox\app\TuneBox.App.exe'
+New-Item -ItemType Directory -Force $Saida | Out-Null
+$resultado = Join-Path $Saida 'resultado.txt'
+Set-Content $resultado "teste: $Teste ($(Get-Date -Format 'dd/MM/yyyy HH:mm'))"
+$script:falhas = 0
+$UIA = [System.Windows.Automation.AutomationElement]
+$Invoke = [System.Windows.Automation.InvokePattern]::Pattern
+$Toggle = [System.Windows.Automation.TogglePattern]::Pattern
+$Valor = [System.Windows.Automation.ValuePattern]::Pattern
+
+function Ok([bool]$cond, [string]$texto) {
+    $linha = $(if ($cond) { 'PASSOU' } else { $script:falhas++; 'FALHOU' }) + "|$texto"
+    Add-Content $resultado $linha; $linha
+}
+function Nota([string]$texto) { Add-Content $resultado "NOTA|$texto"; "NOTA|$texto" }
+function Reg($k, $n) { (Get-ItemProperty $k -Name $n -ErrorAction SilentlyContinue).$n }
+function Esperar([scriptblock]$cond, [int]$s = 30) {
+    $fim = (Get-Date).AddSeconds($s)
+    while ((Get-Date) -lt $fim) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 500 }
+    return $false
+}
+
+# ---------- a janela do TuneBox ----------
+function Abrir {
+    Get-Process TuneBox.App -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Milliseconds 500
+    $script:p = Start-Process $exe -PassThru
+    if (-not (Esperar { $script:p.Refresh(); $script:p.MainWindowHandle -ne 0 } 40)) { throw 'O TuneBox nao abriu.' }
+    $script:h = $script:p.MainWindowHandle
+    Start-Sleep -Seconds 3
+    [Win32]::Focus($script:h) | Out-Null
+}
+function Fechar { Get-Process TuneBox.App -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 800 }
+function Tecla([byte]$vk, [int]$ms = 700) {
+    if ([Win32]::GetForegroundWindow() -ne $script:h) { [Win32]::Focus($script:h) | Out-Null; Start-Sleep -Milliseconds 300 }
+    [Win32]::Key($vk); Start-Sleep -Milliseconds $ms
+}
+# Setas ate a area e, na lista dela, ate a ferramenta (-1 = a area abre direto).
+function Ir([int]$direita, [int]$baixo) {
+    for ($i = 0; $i -lt $direita; $i++) { Tecla ([Win32]::VK_RIGHT) 400 }
+    Tecla ([Win32]::VK_RETURN) 1500
+    if ($baixo -ge 0) { for ($i = 0; $i -lt $baixo; $i++) { Tecla ([Win32]::VK_DOWN) 400 }; Tecla ([Win32]::VK_RETURN) 600 }
+    Start-Sleep -Seconds 2
+}
+$Telas = @{ processos = @(0, 1); limpeza = @(1, 0); inicializacao = @(1, 1); perfis = @(2, 0); privacidade = @(2, 1)
+    aparencia = @(3, -1); atualizacoes = @(4, 0); drivers = @(4, 1); reparo = @(4, 2)
+    dns = @(5, 0); reparos = @(5, 1); hosts = @(5, 2) }
+function Tela([string]$nome) { Abrir; Ir $Telas[$nome][0] $Telas[$nome][1] }
+
+function Todos { $UIA::FromHandle($script:h).FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) }
+function Achar($padrao, [string]$nome) {
+    foreach ($e in Todos) {
+        $x = $null
+        if ($e.Current.Name -like $nome -and $e.Current.IsEnabled -and $e.TryGetCurrentPattern($padrao, [ref]$x)) { return , @($e, $x) }
+    }
+    $null
+}
+function Texto([string]$padrao) { foreach ($e in Todos) { if ($e.Current.Name -like $padrao) { return $e.Current.Name } }; $null }
+function Esperar-Texto([string]$padrao, [int]$s = 60) { Esperar { $null -ne (Texto $padrao) } $s }
+function Acionar([string]$nome) {
+    $c = Achar $Invoke $nome
+    if (-not $c) { throw "Nao achei o botao '$nome'." }
+    $c[1].Invoke(); Start-Sleep -Milliseconds 800
+}
+function Alternar([string]$nome) {
+    $c = Achar $Toggle $nome
+    if (-not $c) { throw "Nao achei o interruptor '$nome'." }
+    $c[1].Toggle(); Start-Sleep -Milliseconds 800
+}
+function Ligado([string]$nome) { $c = Achar $Toggle $nome; $c -and $c[1].Current.ToggleState -eq 'On' }
+
+# Na janela de confirmacao, aperta o botao que NAO e o Cancelar. Fotografa antes.
+function Confirmar([string]$foto) {
+    if (-not (Esperar { $null -ne (Achar $Invoke 'Cancelar') } 20)) { throw 'A confirmacao nao apareceu.' }
+    Start-Sleep -Milliseconds 600
+    if ($foto) { Foto $foto }
+    $cancelar = (Achar $Invoke 'Cancelar')[0]
+    $pai = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($cancelar)
+    foreach ($b in $pai.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+        $x = $null
+        if ($b.Current.Name -ne 'Cancelar' -and $b.TryGetCurrentPattern($Invoke, [ref]$x)) { "confirmou: $($b.Current.Name)"; $x.Invoke(); Start-Sleep -Seconds 2; return }
+    }
+    throw 'Nao achei o botao de confirmar.'
+}
+function Foto([string]$nome) { [Win32]::Snapshot($script:h, (Join-Path $Saida "$nome.png")) }
+# A tela inteira (barra de tarefas, outras janelas).
+function Foto-Tela([string]$nome) {
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+    $bmp.Save((Join-Path $Saida "$nome.png")); $g.Dispose(); $bmp.Dispose()
+}
+Add-Type -AssemblyName System.Windows.Forms
+
+# Desfaz pelo Historico a entrada mais recente cujo titulo combina com o padrao.
+function Desfazer([string]$titulo) {
+    Abrir
+    Acionar 'Hist*rico do que o TuneBox alterou'
+    Start-Sleep -Seconds 2
+    Acionar "Desfazer: $titulo"
+    Confirmar
+    Start-Sleep -Seconds 3
+}
+$historico = Join-Path $env:LOCALAPPDATA 'TuneBox\history.jsonl'
+function Historico-Tem([string]$padrao) { (Test-Path $historico) -and [bool](Select-String -Path $historico -Pattern $padrao -SimpleMatch -Quiet) }
+
+# ---------- os testes ----------
+try {
+    switch ($Teste) {
+        'abrir' {
+            Abrir; Foto 'home'
+            Ok ((Texto 'TuneBox*') -notlike '*sem administrador*') 'o app abre como administrador na VM'
+        }
+
+        'ajustes-maquina' {
+            $dsh = 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'; $cc = 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl'
+            $ai = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'; $do = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'
+            Nota "antes: widgets=$(Reg $dsh AllowNewsAndInterests) tela-azul=$(Reg $cc DisplayParameters)/$(Reg $cc DisableEmoticon) recall=$(Reg $ai DisableAIDataAnalysis) entrega=$(Reg $do DODownloadMode)"
+            Tela aparencia
+            Alternar 'Esconder os Widgets'; Confirmar 'widgets-confirmacao'
+            Ok ((Reg $dsh AllowNewsAndInterests) -eq 0) 'Esconder os Widgets: AllowNewsAndInterests = 0'
+            Alternar 'Tela azul detalhada'; Confirmar
+            Ok ((Reg $cc DisplayParameters) -eq 1 -and (Reg $cc DisableEmoticon) -eq 1) 'Tela azul detalhada: DisplayParameters = 1 e DisableEmoticon = 1'
+            Alternar 'Esconder os Widgets'; Confirmar
+            Ok ($null -eq (Reg $dsh AllowNewsAndInterests)) 'Desligar Esconder os Widgets: o valor sai'
+            Foto 'aparencia-depois'
+            Tela privacidade
+            Alternar 'Recall*'; Confirmar 'recall-confirmacao'
+            Ok ((Reg $ai DisableAIDataAnalysis) -eq 1) 'Recall desligado: DisableAIDataAnalysis = 1'
+            Alternar 'Enviar atualiza*es para outros PCs'; Confirmar
+            Ok ((Reg $do DODownloadMode) -eq 0) 'Otimizacao de Entrega desligada: DODownloadMode = 0'
+            Foto 'privacidade-depois'
+            Desfazer '*Tela azul*'
+            Ok ($null -eq (Reg $cc DisplayParameters) -and $null -eq (Reg $cc DisableEmoticon)) 'Desfazer a tela azul pelo Historico: os dois valores saem'
+            Desfazer '*Recall*'
+            Ok ($null -eq (Reg $ai DisableAIDataAnalysis)) 'Desfazer o Recall pelo Historico: o valor sai'
+            Foto 'historico'
+            $copias = @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'TuneBox\registro') -Filter '*.reg' -ErrorAction SilentlyContinue)
+            Ok ($copias.Count -ge 4) "copias .reg do registro gravadas: $($copias.Count)"
+            if ($copias) { Copy-Item $copias[0].FullName (Join-Path $Saida 'exemplo.reg') }
+        }
+
+        'dns' {
+            $placa = Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object -First 1
+            $antes = (Get-DnsClientServerAddress -InterfaceIndex $placa.ifIndex -AddressFamily IPv4).ServerAddresses -join ','
+            Nota "placa $($placa.Name), DNS antes: $antes"
+            Tela dns; Foto 'tela'
+            Acionar 'Usar Cloudflare'; Confirmar 'confirmacao'
+            Esperar-Texto '*feito*' 60 | Out-Null
+            $depois = (Get-DnsClientServerAddress -InterfaceIndex $placa.ifIndex -AddressFamily IPv4).ServerAddresses -join ','
+            Ok ($depois -eq '1.1.1.1,1.0.0.1') "Usar Cloudflare: DNS = $depois"
+            Ok ([bool](Resolve-DnsName microsoft.com -ErrorAction SilentlyContinue)) 'a internet continua resolvendo nomes'
+            Foto 'depois'
+            Acionar 'Limpar o cache'; Confirmar
+            Ok (Esperar-Texto 'Limpar o cache de DNS: feito.' 30) 'Limpar o cache de DNS: feito'
+            Desfazer '*DNS Cloudflare*'
+            $volta = (Get-DnsClientServerAddress -InterfaceIndex $placa.ifIndex -AddressFamily IPv4).ServerAddresses -join ','
+            $reg = Reg "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$($placa.InterfaceGuid)" NameServer
+            Ok ([string]::IsNullOrEmpty($reg)) "Desfazer pelo Historico: o DNS fixo sai (NameServer='$reg'; em uso: $volta)"
+        }
+
+        'reparos' {
+            Tela reparos
+            Acionar 'Reparar a rede'; Confirmar 'rede-confirmacao'
+            Ok (Esperar-Texto 'Reparar a rede: feito.' 120) 'Reparar a rede: feito'
+            Ok ([bool](Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\WinSock2\Parameters' -ErrorAction SilentlyContinue)) 'o Winsock continua no registro'
+            Acionar 'Redefinir o Windows Update'; Confirmar 'update-confirmacao'
+            Ok (Esperar-Texto 'Redefinir o Windows Update: feito.' 300) 'Redefinir o Windows Update: feito'
+            Ok (Test-Path "$env:SystemRoot\SoftwareDistribution\Download.bak") 'a pasta Download virou Download.bak'
+            Ok (Test-Path "$env:SystemRoot\SoftwareDistribution\Download") 'o Windows Update recriou a pasta Download (ou ela foi refeita)'
+            Ok ((Get-Service bits).Status -eq 'Running' -and (Get-Service cryptsvc).Status -eq 'Running') 'BITS e Criptografia voltaram a rodar'
+            Acionar 'Reparar o winget'; Confirmar 'winget-confirmacao'
+            $ok = Esperar-Texto 'Reparar o winget: *' 600
+            Ok ((Texto 'Reparar o winget: *') -like '*feito.') "Reparar o winget: $(Texto 'Reparar o winget: *')"
+            Foto 'depois'
+            $wg = "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
+            Ok ((Test-Path $wg) -and (& $wg --version) -match '^v') "o winget responde depois: $(& $wg --version 2>&1)"
+        }
+
+        'hosts' {
+            $arq = "$env:SystemRoot\System32\drivers\etc\hosts"
+            $antes = Get-Content $arq -Raw
+            Tela hosts
+            $caixa = Achar $Valor 'Conte*do do arquivo hosts'
+            $caixa[1].SetValue($caixa[1].Current.Value + "`r0.0.0.0 exemplo-tunebox.test")
+            Acionar 'Gravar o arquivo hosts'; Confirmar 'confirmacao'
+            Start-Sleep -Seconds 2
+            Ok ((Get-Content $arq -Raw) -match '0\.0\.0\.0 exemplo-tunebox\.test') 'a linha nova foi gravada no hosts'
+            Ok ((Get-Content $arq -Raw) -match "`r`n") 'o arquivo continua com quebras de linha do Windows'
+            $copias = @(Get-ChildItem "$env:LOCALAPPDATA\TuneBox\hosts" -ErrorAction SilentlyContinue)
+            Ok ($copias.Count -ge 1 -and (Get-Content $copias[0].FullName -Raw) -eq $antes) 'a copia de antes ficou em %LocalAppData%\TuneBox\hosts, igual ao original'
+            Ok ((Resolve-DnsName exemplo-tunebox.test -ErrorAction SilentlyContinue).IPAddress -contains '0.0.0.0') 'o Windows usa a linha nova (exemplo-tunebox.test -> 0.0.0.0)'
+            Foto 'depois'
+            Desfazer '*hosts*'
+            Ok ((Get-Content $arq -Raw) -eq $antes) 'Desfazer pelo Historico: o hosts voltou igual ao de antes'
+        }
+
+        'hibernacao' {
+            $pw = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power'
+            $f = "$env:SystemDrive\hiberfil.sys"
+            function Estado { "ligada=$(Reg $pw HibernateEnabled) arquivo=$(if (Test-Path $f -PathType Leaf) { [math]::Round((Get-Item $f -Force).Length / 1GB, 2) } else { 'nao' }) GB" }
+            Nota "antes: $(Estado)"
+            if ((Reg $pw HibernateEnabled) -ne 1) { powercfg /hibernate on; Nota "liguei antes pelo powercfg: $(Estado)" }
+            Tela limpeza; Foto 'tela'
+            Acionar 'Desligar a hiberna*o'; Confirmar 'desligar-confirmacao'
+            Start-Sleep -Seconds 3
+            Ok ((Reg $pw HibernateEnabled) -eq 0 -and -not (Test-Path $f)) "Desligar: $(Estado)"
+            Tela limpeza
+            Acionar 'Ligar a hiberna*o'; Confirmar
+            Start-Sleep -Seconds 3
+            Ok ((Reg $pw HibernateEnabled) -eq 1 -and (Test-Path $f)) "Ligar: $(Estado)"
+            Desfazer '*hiberna*'
+            Ok ((Reg $pw HibernateEnabled) -eq 0) "Desfazer o Ligar pelo Historico desliga de novo: $(Estado)"
+        }
+
+        'drivers' {
+            New-Item -ItemType Directory -Force C:\Backup | Out-Null
+            Tela drivers
+            Acionar 'Copiar os drivers'; Confirmar 'confirmacao'
+            # A janela de escolher pasta do Windows.
+            $picker = $null
+            $ok = Esperar {
+                $script:picker = $UIA::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
+                    Where-Object { $_.Current.ClassName -eq '#32770' } | Select-Object -First 1
+                $null -ne $script:picker } 180
+            Foto-Tela 'janela-de-pasta'
+            Ok $ok 'a janela de escolher pasta abre com o app como administrador'
+            if ($ok) {
+                $campo = $script:picker.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+                    Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit } | Select-Object -Last 1
+                $x = $null; $campo.TryGetCurrentPattern($Valor, [ref]$x) | Out-Null; $x.SetValue('C:\Backup')
+                $botao = $script:picker.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+                    Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $_.Current.Name -like 'Selecionar*' } | Select-Object -First 1
+                $y = $null; $botao.TryGetCurrentPattern($Invoke, [ref]$y) | Out-Null; $y.Invoke()
+                $fim = Esperar-Texto '*Pasta: C:\Backup*' 300
+                Foto 'depois'
+                $pasta = Get-ChildItem C:\Backup -Directory | Select-Object -First 1
+                $infs = @(Get-ChildItem $pasta.FullName -Recurse -Filter *.inf -ErrorAction SilentlyContinue)
+                $oem = @(Get-ChildItem "$env:SystemRoot\INF\oem*.inf").Count
+                Ok ($fim -and $infs.Count -ge 1) "a copia ficou em $($pasta.FullName): $($infs.Count) .inf (oem*.inf instalados: $oem). Tela: $(Texto '*Pasta: C:\Backup*')"
+            }
+        }
+
+        'componentes' {
+            $vc = { Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+                    Where-Object { $_.DisplayName -like 'Microsoft Visual C++*2022*x64*' -or $_.DisplayName -like 'Microsoft Visual C++ v14*x64*' } }
+            Nota "antes: $(@(& $vc).DisplayName -join '; ')"
+            Tela atualizacoes
+            Alternar 'Visual C++ 2015 a 2022 (64 bits)'
+            Acionar 'Instalar os marcados'; Confirmar 'confirmacao'
+            Esperar { -not (Texto 'Instalando *') -and (Texto 'Visual C++ 2015 a 2022 (64 bits): *') } 900 | Out-Null
+            $msg = Texto 'Visual C++ 2015 a 2022 (64 bits): *'
+            Foto 'depois'
+            Ok ($msg -like '*Instalado.*' -or $msg -like '*J* estava instalado*') "resultado na tela: $msg"
+            Ok ([bool](& $vc)) "Visual C++ x64 no Windows: $(@(& $vc).DisplayName -join '; ')"
+            Ok (Historico-Tem 'Visual C++') 'a instalacao foi para o Historico'
+        }
+
+        'aparencia-conta' {
+            $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+            $menu = 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}'
+            Foto-Tela 'antes'
+            Tela aparencia
+            Alternar 'Barra de tarefas * esquerda'; Confirmar 'barra-confirmacao'
+            Ok ((Reg $adv TaskbarAl) -eq 0) 'Barra a esquerda: TaskbarAl = 0'
+            Alternar 'Menu do bot*o direito completo'; Confirmar
+            Ok (Test-Path "$menu\InprocServer32") 'Menu completo: a chave do menu classico existe'
+            $explorer = (Get-Process explorer | Sort-Object StartTime | Select-Object -First 1).StartTime
+            Acionar 'Reiniciar o Explorador'; Confirmar
+            Ok (Esperar { $e = Get-Process explorer -ErrorAction SilentlyContinue; $e -and ($e | Sort-Object StartTime | Select-Object -Last 1).StartTime -gt $explorer } 30) 'Reiniciar o Explorador: o Explorador voltou com hora nova'
+            Start-Sleep -Seconds 8
+            Fechar
+            Foto-Tela 'barra-a-esquerda'
+            # O menu do botao direito da area de trabalho, para ver se e o classico.
+            [Win32]::MovePointer(500, 300); Start-Sleep -Milliseconds 300
+            [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep -Seconds 2
+            Foto-Tela 'menu-botao-direito'
+            [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+            Desfazer '*Barra de tarefas*'
+            Ok ($null -eq (Reg $adv TaskbarAl)) 'Desfazer pelo Historico: TaskbarAl sai (barra volta ao centro)'
+            Fechar; Start-Sleep -Seconds 3
+            Foto-Tela 'barra-de-volta'
+        }
+
+        'limpeza' {
+            # Lixo de teste em cada lugar que da para encher sem administrador ou com ele.
+            $velho = (Get-Date).AddDays(-3)
+            $lugares = @("$env:TEMP\tb-lixo", "$env:SystemRoot\Temp\tb-lixo", "$env:ProgramData\Microsoft\Windows\WER\ReportArchive\tb-lixo",
+                "$env:SystemRoot\SoftwareDistribution\Download\tb-lixo")
+            foreach ($l in $lugares) {
+                New-Item -ItemType Directory -Force $l | Out-Null
+                $a = Join-Path $l 'lixo.bin'; [IO.File]::WriteAllBytes($a, (New-Object byte[] 1048576))
+                (Get-Item $a).LastWriteTime = $velho; (Get-Item $l).LastWriteTime = $velho
+            }
+            Tela limpeza
+            Start-Sleep -Seconds 8
+            Foto 'medido'
+            Acionar 'Limpar o que est* marcado'; Confirmar 'confirmacao'
+            Esperar { (Texto '*Limpeza conclu*') -or (Texto '*liberad*') } 300 | Out-Null
+            Start-Sleep -Seconds 3
+            Foto 'depois'
+            foreach ($l in $lugares) { Ok (-not (Test-Path (Join-Path $l 'lixo.bin'))) "apagou o lixo de teste em $l" }
+            Ok (Historico-Tem 'limpeza') 'a limpeza foi para o Historico'
+        }
+
+        'inicializacao' {
+            # Um programa de teste na inicializacao da conta.
+            Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'TuneBoxTeste' "$env:SystemRoot\System32\notepad.exe"
+            $sa = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+            Tela inicializacao; Foto 'tela'
+            Alternar 'Abrir TuneBoxTeste junto com o Windows'; Confirmar 'confirmacao'
+            $v = Reg $sa 'TuneBoxTeste'
+            Ok ($v -and $v[0] -eq 3) "Desligar: StartupApproved\Run\TuneBoxTeste comeca com 03 ($(($v | ForEach-Object { $_.ToString('X2') }) -join ''))"
+            Alternar 'Abrir TuneBoxTeste junto com o Windows'; Confirmar
+            $v = Reg $sa 'TuneBoxTeste'
+            Ok ($null -eq $v -or $v[0] -eq 2) 'Ligar de novo: volta a 02 (ou o valor sai)'
+            Desfazer '*TuneBoxTeste*'
+            $v = Reg $sa 'TuneBoxTeste'
+            Ok ($v -and $v[0] -eq 3) 'Desfazer o Ligar pelo Historico: desligado de novo'
+        }
+
+        'perfis' {
+            $pz = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'; $gb = 'HKCU:\Software\Microsoft\GameBar'
+            function Estado { "transparencia=$(Reg $pz EnableTransparency) modojogo=$(Reg $gb AutoGameModeEnabled) animacao=$(Reg 'HKCU:\Control Panel\Desktop\WindowMetrics' MinAnimate) energia=$((powercfg /getactivescheme) -replace '.*\(|\).*')" }
+            Nota "antes: $(Estado)"
+            Tela perfis
+            $opcoes = @(Todos | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::RadioButton } | ForEach-Object { $_.Current.Name })
+            foreach ($nome in $opcoes) {
+                if ($nome -like 'Personalizado*') { continue }
+                Tela perfis
+                $o = Achar ([System.Windows.Automation.SelectionItemPattern]::Pattern) $nome; $o[1].Select(); Start-Sleep -Seconds 1
+                if (-not (Achar $Invoke 'Aplicar este perfil')) { Nota "$($nome.Split('.')[0]): ja aplicado, nada a mudar"; continue }
+                Foto-Tela ('antes-' + $nome.Split('.')[0])
+                Acionar 'Aplicar este perfil'; Confirmar
+                Start-Sleep -Seconds 3
+                Foto-Tela ('depois-' + $nome.Split('.')[0])
+                Ok (-not (Achar $Invoke 'Aplicar este perfil')) "$($nome.Split('.')[0]): aplicado ($(Estado))"
+            }
+            # Hipotese 2: AutoGameModeEnabled e o interruptor Modo de Jogo das Configuracoes.
+            $gm = Reg $gb AutoGameModeEnabled
+            Start-Process 'ms-settings:gaming-gamemode'; Start-Sleep -Seconds 6
+            $cfg = $UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, 'Configurações')))
+            $sw = if ($cfg) { $cfg.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $_.Current.AutomationId -like '*Toggle*' -or $_.Current.Name -like 'Modo de Jogo' } | Select-Object -First 1 }
+            $x = $null; $estadoCfg = if ($sw -and $sw.TryGetCurrentPattern($Toggle, [ref]$x)) { $x.Current.ToggleState } else { 'nao li' }
+            Foto-Tela 'configuracoes-modo-de-jogo'
+            Nota "AutoGameModeEnabled=$gm; interruptor das Configuracoes: $estadoCfg"
+            Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
+            Desfazer '*perfil*'
+            Nota "depois de desfazer o ultimo: $(Estado)"
+        }
+
+        'reparo' {
+            Tela reparo; Foto 'tela'
+            foreach ($nome in (Todos | Where-Object { $_.Current.Name -like 'Rodar: *' } | ForEach-Object { $_.Current.Name })) {
+                Tela reparo
+                $antes = Get-Date
+                Acionar $nome; Confirmar ($nome -replace '[^\w]', '_')
+                $fim = Esperar { (Achar $Invoke $nome) -and -not (Texto '*Rodando*') } 3600
+                Start-Sleep -Seconds 2
+                Foto (($nome -replace '[^\w]', '_') + '-fim')
+                $min = [math]::Round(((Get-Date) - $antes).TotalMinutes, 1)
+                Ok $fim "$nome terminou em $min min. Tela: $((Todos | Where-Object { $_.Current.Name -like '*conclu*' -or $_.Current.Name -like '*erro*' -or $_.Current.Name -like '*Ponto de restaura*' } | Select-Object -First 3 | ForEach-Object { $_.Current.Name }) -join ' / ')"
+            }
+            $pontos = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue)
+            Nota "pontos de restauracao no Windows: $($pontos.Count) $(($pontos | ForEach-Object Description) -join '; ')"
+        }
+    }
+}
+catch {
+    Ok $false "erro: $($_.Exception.Message) (linha $($_.InvocationInfo.ScriptLineNumber))"
+    if ($script:h) { Foto 'erro' }
+}
+finally { Fechar }
+exit $script:falhas
