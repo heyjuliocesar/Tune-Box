@@ -31,15 +31,43 @@ public static class DriverBackup
     public static int InstalledPackages() =>
         InstalledPackages(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "INF"));
 
-    public static void CopyTree(string from, string to)
+    // Segurança (R2-4): a cópia para a pasta escolhida NÃO roda como administrador. O destino
+    // ("TuneBox drivers <data>") tem nome previsível; como administrador, uma junção plantada ali
+    // pela conta comum faria o app gravar os arquivos dos drivers dentro de C:\Windows. Pela conta
+    // comum, o Windows recusa. A cópia é um script do PowerShell aberto pela área de trabalho
+    // (como o winget "pela conta comum"); ele grava 0 (deu certo) ou 1 em "exitFile".
+    // -EncodedCommand leva o script em base64: nenhum caractere do nome da pasta é interpretado
+    // pela linha de comando.
+    public static string[] CopyArguments(string staging, string target, string exitFile)
     {
-        foreach (string dir in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
-            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, dir)));
-        Directory.CreateDirectory(to);
-        foreach (string file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
-            File.Copy(file, Path.Combine(to, Path.GetRelativePath(from, file)), overwrite: true);
+        string script = "$ErrorActionPreference = 'Stop'\n" +
+            "try {\n" +
+            $"  New-Item -ItemType Directory -Force -Path {Quote(target)} | Out-Null\n" +
+            $"  Get-ChildItem -LiteralPath {Quote(staging)} | Copy-Item -Destination {Quote(target)} -Recurse -Force\n" +
+            "  $code = 0\n" +
+            "} catch { $code = 1 }\n" +
+            $"Set-Content -LiteralPath {Quote(exitFile)} -Value $code -Encoding Ascii\n";
+        return ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand",
+            Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script))];
     }
 
+    // Texto entre aspas simples do PowerShell: a aspa vira duas. O PowerShell também trata as
+    // aspas "curvas" como aspa simples, então elas também dobram.
+    private static string Quote(string s)
+    {
+        foreach (char q in "'\u2018\u2019\u201A\u201B") s = s.Replace(q.ToString(), new string(q, 2));
+        return "'" + s + "'";
+    }
+
+    // Copia a exportação para "target" pela conta comum. Devolve true se o script terminou bem.
+    public static async Task<bool> CopyAsUserAsync(string target)
+    {
+        string exitFile = Path.Combine(Path.GetTempPath(), $"tunebox-copia-{Guid.NewGuid():N}.txt");
+        string powershell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        int code = await Winget.RunFromDesktopAsync(powershell,
+            string.Join(' ', CopyArguments(StagingFolder, target, exitFile)), exitFile, TimeSpan.FromMinutes(30));
+        return code == 0;
+    }
     // A conferência: a cópia tem um pacote para cada driver de terceiros instalado?
     public static (bool Ok, string Text) Verdict(int copied, int installed, long bytes) =>
         installed == 0 ? (true, "Este PC não tem drivers de terceiros: não há o que copiar.")

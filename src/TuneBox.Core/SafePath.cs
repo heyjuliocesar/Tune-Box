@@ -46,19 +46,54 @@ public static partial class SafePath
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception) { return false; }
     }
 
+    // Só para os testes: roda entre conferir a pasta e abrir o arquivo (onde um atacante tentaria a troca).
+    internal static Action<string>? AfterFolderCheck;
+
     // Grava texto num arquivo só se o caminho real for exatamente o pedido. Se passar por uma
     // junção ou atalho, recusa com IOException e não escreve nada.
+    // Segurança (R2-6): a pasta fica ABERTA, sem permitir apagar nem renomear, da conferência até
+    // o fim da gravação. Enquanto isso o Windows não deixa trocar a pasta (nem as de cima dela)
+    // por uma junção, então o arquivo não é criado do outro lado.
     public static void WriteText(string path, string text, Encoding encoding, bool append)
     {
         string full = Path.GetFullPath(path);
         string folder = Path.GetDirectoryName(full)!;
         Directory.CreateDirectory(folder);
-        if (RealFolder(folder) is null) throw Redirected();
+        using SafeFileHandle hold = HoldFolder(folder) ?? throw Redirected();
+        AfterFolderCheck?.Invoke(folder);
         using var stream = new FileStream(full, append ? FileMode.Append : FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read);
         if (!string.Equals(Final(stream.SafeFileHandle), Long(full), StringComparison.OrdinalIgnoreCase)) throw Redirected();
         if (!append) stream.SetLength(0);
         if (stream.Length == 0) stream.Write(encoding.GetPreamble());
         stream.Write(encoding.GetBytes(text));
+    }
+
+    // Abre a pasta (sem seguir se ela for um atalho) sem dividir o direito de apagar: ninguém a
+    // renomeia nem a apaga enquanto o "handle" estiver aberto. null se ela for um atalho ou se o
+    // caminho real for outro.
+    private static SafeFileHandle? HoldFolder(string folder)
+    {
+        // Só "ler atributos" não entra na regra de compartilhamento do Windows: é preciso um direito
+        // de dados (listar a pasta) para o "não deixar apagar" valer.
+        const uint FILE_SHARE_READ_WRITE = 0x3, FILE_LIST_DIRECTORY = 0x1;
+        string expected = Long(Path.TrimEndingDirectorySeparator(folder));
+        SafeFileHandle h = CreateFileW(expected, FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES, FILE_SHARE_READ_WRITE, 0, OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, 0);
+        if (h.IsInvalid) { h.Dispose(); return null; }
+        bool ok;
+        try
+        {
+            ok = GetFileInformationByHandle(h, out BY_HANDLE_FILE_INFORMATION info)
+                && (info.dwFileAttributes & (uint)FileAttributes.ReparsePoint) == 0
+                && string.Equals(Final(h), expected, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Win32Exception) { ok = false; }
+        if (!ok)
+        {
+            h.Dispose();
+            return null;
+        }
+        return h;
     }
 
     private static IOException Redirected() =>

@@ -29,7 +29,26 @@ public partial class App : Application
         // Desde a 1.5 o TuneBox roda como administrador. Se abriu sem, ele se reabre pedindo e
         // esta cópia termina aqui, antes de montar qualquer tela. A regra mora no Core (Elevation).
         string[] args = Environment.GetCommandLineArgs().Skip(1).ToArray(); // o [0] é o próprio .exe
-        if (Elevation.Decide(args, IsAdmin) == Launch.Relaunch && RelaunchAsAdmin(args))
+
+        // Segurança (R2-1): com uma variável que muda o .NET, o app não vira administrador. Antes de
+        // pedir, olha o próprio ambiente e o registro da conta (de onde o Windows monta o ambiente
+        // do processo administrador; achado na VM). Se já abriu como administrador (pelo
+        // "Executar como administrador"), a variável já foi lida pelo .NET: avisa e fecha.
+        Launch launch = Elevation.Decide(args, IsAdmin);
+        IReadOnlyList<string> suspicious = IsAdmin ? SafeEnvironment.Suspicious(SafeEnvironment.Current())
+            : launch == Launch.Relaunch ? SafeEnvironment.SuspiciousForElevation() : [];
+        if (suspicious.Count > 0)
+        {
+            MessageBoxW(0, "O TuneBox fechou sem fazer nada.\n\nA sua conta tem esta variável de ambiente, " +
+                "que pode fazer o .NET de um programa administrador carregar um programa de fora:\n\n" + string.Join("\n", suspicious) +
+                "\n\nSe não foi você que a criou, um programa da sua conta pode estar tentando virar administrador: rode o antivírus. " +
+                "Para apagar: Configurações > Sistema > Sobre > Configurações avançadas do sistema > Variáveis de ambiente. " +
+                "Abra o TuneBox com o duplo clique normal, sem \"Executar como administrador\".",
+                "TuneBox: variável de ambiente suspeita", 0x10); // 0x10 = ícone de erro
+            Environment.Exit(1);
+        }
+
+        if (launch == Launch.Relaunch && RelaunchAsAdmin(args))
             Environment.Exit(0);
 
         // Uma janela só. Um Mutex com nome é um cadeado que o Windows inteiro enxerga: quem chega
@@ -63,6 +82,8 @@ public partial class App : Application
     private static extern bool ShowWindow(nint window, int command);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(nint window);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int MessageBoxW(nint owner, string text, string caption, uint type);
 
     // Abre outra cópia do app como administrador. Devolve false se o usuário respondeu "Não" ao
     // pedido do Windows: aí esta cópia continua, sem administrador.
@@ -74,6 +95,9 @@ public partial class App : Application
             Verb = "runas",         // "runas" = executar como administrador (abre o pedido do Windows)
         };
         foreach (string arg in args) startInfo.ArgumentList.Add(arg);
+        // Segurança (R2-1): a cópia administrador herda o ambiente desta. Antes de pedir, sai tudo o
+        // que muda o .NET e o PATH volta ao do PC inteiro.
+        SafeEnvironment.CleanForElevation();
         try
         {
             Process.Start(startInfo)?.Dispose();

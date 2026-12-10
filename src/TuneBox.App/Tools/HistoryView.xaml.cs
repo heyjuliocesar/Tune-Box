@@ -276,6 +276,10 @@ public sealed partial class HistoryView : UserControl
                 "A tarefa voltou ao estado anterior.", undoes: entry.Id));
             State.Text = "Desfeito.";
         }
+        catch (InvalidOperationException e) // a recusa acima (achado na VM: sem isto o app fechava)
+        {
+            State.Text = "Não foi possível desfazer: " + e.Message;
+        }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException
                                       or System.Runtime.InteropServices.COMException
                                       or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)

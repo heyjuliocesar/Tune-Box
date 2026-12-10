@@ -49,7 +49,12 @@ public sealed class DriverBackupTests : IDisposable
         string origem = Exportacao("a.inf", "b.inf", "c.inf");
         string destino = Path.Combine(_pasta, "escolhida", "TuneBox drivers");
 
-        DriverBackup.CopyTree(origem, destino);
+        // A cópia é um script do PowerShell (pela conta comum no app; aqui, pela conta dos testes).
+        string fim = Path.Combine(_pasta, "fim.txt");
+        using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            DriverBackup.CopyArguments(origem, destino, fim)) { CreateNoWindow = true, UseShellExecute = false })!)
+            p.WaitForExit(60_000);
 
         Assert.Equal(DriverBackup.Count(origem), DriverBackup.Count(destino));
     }

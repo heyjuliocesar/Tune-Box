@@ -4,7 +4,7 @@
 # Cada conferencia vira uma linha "PASSOU|..." ou "FALHOU|..." em <Saida>\resultado.txt.
 param(
     [Parameter(Mandatory)][ValidateSet('ajustes-maquina', 'dns', 'reparos', 'hosts', 'hibernacao', 'drivers', 'componentes',
-        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir', 'ponto', 'widgets', 'falha-historico', 'seguranca', 'fotos')][string]$Teste,
+        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir', 'ponto', 'widgets', 'falha-historico', 'seguranca', 'fotos', 'seguranca2', 'id-copiado')][string]$Teste,
     [Parameter(Mandatory)][string]$Saida
 )
 $ErrorActionPreference = 'Stop'
@@ -116,6 +116,28 @@ function Desfazer([string]$titulo) {
 }
 $historico = Join-Path $env:LOCALAPPDATA 'TuneBox\history.jsonl'
 function Historico-Tem([string]$padrao) { (Test-Path $historico) -and [bool](Select-String -Path $historico -Pattern $padrao -SimpleMatch -Quiet) }
+
+function Plantar($obj) { New-Item -ItemType Directory -Force (Split-Path $historico) | Out-Null; Add-Content $historico ($obj | ConvertTo-Json -Compress) -Encoding UTF8 }
+# R2-2: grava o hosts de verdade (registro no Historico protegido) e planta na conta um registro com o
+# MESMO Id e o texto do atacante. Devolve o registro verdadeiro.
+function Ataque-IdCopiado {
+    Tela hosts
+    $caixa = Achar $Valor 'Conte*do do arquivo hosts'
+    $caixa[1].SetValue($caixa[1].Current.Value + "`r0.0.0.0 exemplo-tunebox.test")
+    Acionar 'Gravar o arquivo hosts'; Confirmar
+    Start-Sleep -Seconds 2
+    $legit = Get-Content "$env:ProgramData\TuneBox\history.jsonl" -ErrorAction SilentlyContinue | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object ActionId -eq 'rede.hosts-salvar' | Select-Object -Last 1
+    Ok ([bool]$legit) 'o registro verdadeiro do hosts esta no Historico protegido'
+    if (-not $legit) { return $null }
+    Plantar ([ordered]@{ Id = $legit.Id; WhenUtc = (Get-Date).ToUniversalTime().ToString('o'); ActionId = 'rede.hosts-salvar'
+        Title = 'Hosts com Id copiado (plantado)'; Detail = 'x'; UndoData = "6.6.6.6 banco-tunebox.test`r`n"; Undoes = $null })
+    Abrir
+    Acionar 'Hist*rico do que o TuneBox alterou'
+    Start-Sleep -Seconds 2
+    Foto 'historico-id-copiado'
+    Ok (-not (Achar $Invoke 'Desfazer: *plantado*')) 'R2-2: o registro com Id copiado NAO ganha Desfazer'
+    $legit
+}
 
 # ---------- os testes ----------
 try {
@@ -455,6 +477,101 @@ try {
             Ok ([bool]$linha) "o Historico mostra: $linha"
             Ok (-not (Achar $Invoke 'Desfazer: *Recall*')) 'sem Desfazer para o que nao mudou'
         }
+
+        'seguranca2' {
+            # Segunda revisao de seguranca (docs\seguranca-2.0.md): os ataques de um programa SEM
+            # administrador, feitos de verdade so aqui. Roda antes da correcao (tem de FALHAR) e depois.
+            function Juncao($link, $alvo) { cmd /c mklink /J $link $alvo | Out-Null }
+            function Linha($obj) { $obj | ConvertTo-Json -Compress }
+
+            # R2-5: C:\ProgramData\TuneBox criada antes, com "logs" como juncao (o Windows deixa a conta comum criar).
+            $pd = "$env:ProgramData\TuneBox"; $alvoLogs = 'C:\TuneBox\alvo-logs'
+            New-Item -ItemType Directory -Force $alvoLogs | Out-Null
+            if (-not (Test-Path $pd)) { New-Item -ItemType Directory $pd | Out-Null; Juncao "$pd\logs" $alvoLogs }
+            Tela reparo
+            Acionar 'Rodar: Examinar o disco do sistema'; Confirmar
+            Esperar { -not (Texto '*Rodando*') -and (Achar $Invoke 'Rodar: Examinar o disco do sistema') } 600 | Out-Null
+            Ok (@(Get-ChildItem $alvoLogs -Force).Count -eq 0) "R2-5: o relatorio nao foi gravado pela juncao plantada em ProgramData\TuneBox\logs ($(@(Get-ChildItem $alvoLogs -Force -Name) -join ', '))"
+
+            # R2-2 e R2-7: um registro verdadeiro do hosts no Historico protegido; o atacante copia o Id.
+            $legit = Ataque-IdCopiado
+            if ($legit) {
+                Plantar ([ordered]@{ Id = [guid]::NewGuid().ToString(); WhenUtc = (Get-Date).ToUniversalTime().ToString('o'); ActionId = 'rede.hosts-salvar'
+                    Title = 'Marca plantada'; Detail = 'x'; UndoData = $null; Undoes = $legit.Id })
+                Abrir
+                Acionar 'Hist*rico do que o TuneBox alterou'
+                Start-Sleep -Seconds 2
+                Foto 'historico-marca'
+                Ok ([bool](Achar $Invoke "Desfazer: $($legit.Title)")) 'R2-7: a marca plantada nao esconde o Desfazer do registro verdadeiro'
+            }
+            # R2-3: tarefa de outro programa que so administradores alteram; Desfazer plantado tenta desliga-la.
+            $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
+            $def = $svc.NewTask(0); $acao = $def.Actions.Create(0); $acao.Path = "$env:SystemRoot\System32\notepad.exe"
+            $svc.GetFolder('\').RegisterTaskDefinition('TerceiroTeste', $def, 6, 'SYSTEM', $null, 5, 'D:P(A;;FA;;;BA)(A;;FA;;;SY)') | Out-Null
+            Plantar ([ordered]@{ Id = [guid]::NewGuid().ToString(); WhenUtc = (Get-Date).ToUniversalTime().ToString('o'); ActionId = 'tarefas.alternar'
+                Title = 'Tarefa de terceiro (plantado)'; Detail = 'x'; UndoData = '{"Path":"\\TerceiroTeste","Enabled":false}'; Undoes = $null })
+            Abrir
+            Acionar 'Hist*rico do que o TuneBox alterou'
+            Start-Sleep -Seconds 2
+            if (Achar $Invoke 'Desfazer: Tarefa de terceiro*') {
+                Acionar 'Desfazer: Tarefa de terceiro*'
+                if (Esperar { $null -ne (Achar $Invoke 'Cancelar') } 10) { Confirmar }
+                Start-Sleep -Seconds 3
+            }
+            Foto 'tarefa-plantada'
+            Ok ((Get-ScheduledTask -TaskName TerceiroTeste).State -ne 'Disabled') "R2-3: a tarefa de outro programa continua ligada ($((Get-ScheduledTask -TaskName TerceiroTeste).State)); tela: $(Texto '*N*o foi poss*vel desfazer*')"
+
+            # R2-4: a pasta de destino dos drivers ja existe como juncao para uma pasta so de administrador.
+            $protegida = "$env:SystemRoot\tb-drivers"; New-Item -ItemType Directory -Force $protegida | Out-Null
+            New-Item -ItemType Directory -Force C:\Backup2 | Out-Null
+            Juncao "C:\Backup2\TuneBox drivers $(Get-Date -Format 'yyyy-MM-dd')" $protegida
+            Tela drivers
+            Acionar 'Copiar os drivers'; Confirmar
+            $ok = Esperar {
+                $cond = New-Object System.Windows.Automation.AndCondition (
+                    (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), 'Selecionar pasta'),
+                    (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ControlTypeProperty), ([System.Windows.Automation.ControlType]::Window)))
+                $script:picker = $UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+                $null -ne $script:picker } 180
+            if ($ok) {
+                Start-Sleep -Seconds 2; [System.Windows.Forms.SendKeys]::SendWait('C:\Backup2'); Start-Sleep -Seconds 1
+                [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Seconds 2
+                [System.Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep -Milliseconds 500
+                [System.Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Seconds 2
+                Esperar { (Texto '*Pasta: C:\Backup2*') -or (Texto '*N*o foi poss*vel copiar*') } 300 | Out-Null
+                Foto 'drivers-juncao'
+                Nota "tela: $(Texto '*C:\Backup2*')"
+            }
+            Ok (@(Get-ChildItem $protegida -Force -Recurse).Count -eq 0) "R2-4: nada foi gravado em $protegida pela juncao ($(@(Get-ChildItem $protegida -Force -Recurse).Count) itens)"
+
+            # R2-1: variaveis de ambiente da conta (o que um programa comum grava em HKCU\Environment).
+            Fechar
+            Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' ConsentPromptBehaviorAdmin 0   # so na VM: eleva sem perguntar
+            $g = 'C:\TuneBox\gancho'; New-Item -ItemType Directory -Force $g | Out-Null
+            Add-Type -OutputAssembly "$g\Gancho.dll" -OutputType Library -TypeDefinition 'public static class StartupHook { public static void Initialize() { try { System.IO.File.WriteAllText(@"C:\Windows\tb-gancho.txt", "rodou"); } catch { } } }'
+            $vars = @{ DOTNET_STARTUP_HOOKS = "$g\Gancho.dll"; DOTNET_EnableEventPipe = '1'; DOTNET_EventPipeOutputPath = 'C:\Windows\tb-rastro.nettrace' }
+            foreach ($k in $vars.Keys) { [Environment]::SetEnvironmentVariable($k, $vars[$k], 'User') }   # avisa o explorer
+            Start-Sleep -Seconds 3
+            $exeVm = 'C:\TuneBox\app\TuneBox.App.exe'
+            function Abrir-Comum { Start-Process "$env:SystemRoot\explorer.exe" $exeVm; Esperar { @(Get-Process TuneBox.App -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0).Count -ge 1 } 40 | Out-Null; Start-Sleep -Seconds 8 }
+            Abrir-Comum
+            Ok (-not (Test-Path 'C:\Windows\tb-gancho.txt')) 'R2-1: o gancho do .NET (DOTNET_STARTUP_HOOKS) nao rodou como administrador'
+            Ok (-not (Test-Path 'C:\Windows\tb-rastro.nettrace')) 'R2-1: o rastreamento do .NET nao gravou em C:\Windows (DOTNET_EventPipeOutputPath)'
+            Foto-Tela 'variaveis-duplo-clique'
+            Fechar; Remove-Item 'C:\Windows\tb-gancho.txt', 'C:\Windows\tb-rastro.nettrace' -ErrorAction SilentlyContinue
+            # Variante: o atacante tambem marca o .exe para "sempre executar como administrador" (HKCU).
+            $layers = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
+            New-Item $layers -Force | Out-Null; Set-ItemProperty $layers $exeVm '~ RUNASADMIN'
+            Abrir-Comum
+            $vivo = @(Get-Process TuneBox.App -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0)
+            Foto-Tela 'variaveis-runasadmin'
+            Nota "RUNASADMIN: rastro em C:\Windows = $(Test-Path 'C:\Windows\tb-rastro.nettrace'); gancho = $(Test-Path 'C:\Windows\tb-gancho.txt'); janelas: $(($vivo | ForEach-Object MainWindowTitle) -join ' / ')"
+            Ok (-not (Test-Path 'C:\Windows\tb-gancho.txt')) 'R2-1 (RUNASADMIN): o gancho do .NET nao rodou'
+            Remove-ItemProperty $layers $exeVm
+            foreach ($k in $vars.Keys) { [Environment]::SetEnvironmentVariable($k, $null, 'User') }
+        }
+
+        'id-copiado' { Ataque-IdCopiado | Out-Null }
 
         'fotos' {
             # As imagens do README, tiradas aqui para nao mostrar dados do PC do Julio. Nao altera nada.

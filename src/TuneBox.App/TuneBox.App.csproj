@@ -24,6 +24,9 @@
     <!-- Faz o "dotnet publish" levar o TuneBox.App.pri (as telas compiladas). Sem ele, a pasta
          publicada abria e fechava na hora num Windows limpo (achado na VM de testes, 10/12/2026). -->
     <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- Segurança (R2-1): o .NET ignora a variável DOTNET_STARTUP_HOOKS, que faria o app
+         administrador carregar uma DLL escolhida por qualquer programa da conta. -->
+    <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
 
   <ItemGroup>

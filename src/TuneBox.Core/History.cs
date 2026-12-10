@@ -60,17 +60,26 @@ public static class History
     // está em "trusted". Serve para um arquivo plantado pela conta comum antes de a pasta ser
     // trancada: trancar a pasta não muda a permissão dele. Renomear é permitido ao administrador
     // pela permissão da pasta, mesmo que o arquivo negue.
+    // Segurança (R2-5): vale também para subpastas (uma "logs" da conta comum, onde o app grava os
+    // relatórios) e para todo atalho de pasta, de qualquer dono.
     public static void SetAsideForeignFiles(string folder, IEnumerable<SecurityIdentifier> trusted)
     {
         var ok = trusted.ToHashSet();
-        foreach (string file in Directory.GetFiles(folder))
+        foreach (FileSystemInfo item in new DirectoryInfo(folder).EnumerateFileSystemInfos().ToList())
         {
-            if (file.Contains(".nao-confiavel-", StringComparison.Ordinal)) continue;
-            IdentityReference? owner;
-            try { owner = new FileInfo(file).GetAccessControl().GetOwner(typeof(SecurityIdentifier)); }
-            catch (Exception e) when (e is UnauthorizedAccessException or IOException) { owner = null; }
+            if (item.Name.Contains(".nao-confiavel-", StringComparison.Ordinal)) continue;
+            bool link = item.Attributes.HasFlag(FileAttributes.ReparsePoint);
+            IdentityReference? owner = null;
+            try
+            {
+                if (!link)
+                    owner = item is DirectoryInfo d ? d.GetAccessControl().GetOwner(typeof(SecurityIdentifier))
+                        : ((FileInfo)item).GetAccessControl().GetOwner(typeof(SecurityIdentifier));
+            }
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException) { }
             if (owner is SecurityIdentifier sid && ok.Contains(sid)) continue;
-            File.Move(file, $"{file}.nao-confiavel-{DateTime.Now:yyyyMMddHHmmss}");
+            string aside = $"{item.FullName}.nao-confiavel-{DateTime.Now:yyyyMMddHHmmss}";
+            if (item is DirectoryInfo dir) dir.MoveTo(aside); else File.Move(item.FullName, aside);
         }
     }
 
@@ -93,11 +102,17 @@ public static class History
     // uma mudança que falhou aparece como "Não aconteceu" e sem o valor anterior (sem Desfazer);
     // a linha que avisa a falha não aparece sozinha.
     // Arquivo ausente ou linha estragada não derruba a leitura: é só pulado.
+    // Segurança (R2-2 e R2-7): os arquivos vêm do menos para o mais confiável (o da conta, depois o
+    // protegido). Um Id que aparece em mais de um arquivo vale só no último (o atacante não copia o
+    // Id de um registro protegido para dar a ele o texto que quiser), e uma marca ("desfez", "não
+    // aconteceu") só vale para registro do mesmo arquivo.
     public static IReadOnlyList<HistoryEntry> Read(params string[] paths)
     {
-        var entries = new List<HistoryEntry>();
+        var files = new List<List<HistoryEntry>>();
         foreach (string path in paths)
         {
+            var list = new List<HistoryEntry>();
+            files.Add(list);
             string[] lines;
             try { lines = File.ReadAllLines(path); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
@@ -107,11 +122,19 @@ public static class History
                 try
                 {
                     if (JsonSerializer.Deserialize<HistoryEntry>(line) is { } entry)
-                        entries.Add(entry);
+                        list.Add(entry);
                 }
                 catch (JsonException) { }
             }
         }
+        // De que arquivo é cada Id (o último ganha).
+        var owner = new Dictionary<Guid, int>();
+        for (int i = 0; i < files.Count; i++)
+            foreach (HistoryEntry e in files[i]) owner[e.Id] = i;
+        bool SameFile(Guid? target, int file) => target is not { } id || !owner.TryGetValue(id, out int f) || f == file;
+        var entries = files.SelectMany((list, i) => list.Where(e => owner[e.Id] == i && SameFile(e.Undoes, i) && SameFile(e.Failed, i)))
+            .ToList();
+
         var failed = entries.Where(e => e.Failed is not null).Select(e => e.Failed!.Value).ToHashSet();
         return entries.Where(e => e.Failed is null)
             .Select(e => failed.Contains(e.Id) ? e with { Title = "Não aconteceu: " + e.Title, UndoData = null } : e)

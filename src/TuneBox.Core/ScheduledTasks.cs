@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
@@ -51,15 +51,19 @@ public static class ScheduledTasks
         return false; // ninguém me deu permissão de gravar
     }
 
-    // A conta que está usando o PC e os grupos dela. Num processo sem administrador, o grupo
-    // Administradores não entra aqui (o Windows o marca como "só para negar").
+    // A conta que está usando o PC e os grupos dela, como se o app rodasse SEM administrador.
+    // Segurança (R2-3): no app administrador o grupo Administradores vem ligado; com ele, quase
+    // toda tarefa de outro programa parecia "da sua conta" (e o Desfazer pelo Histórico mexeria nela).
     public static IReadOnlyList<SecurityIdentifier> MyIdentities()
     {
         using WindowsIdentity me = WindowsIdentity.GetCurrent();
-        var identities = new List<SecurityIdentifier> { me.User! };
-        if (me.Groups is not null)
-            identities.AddRange(me.Groups.OfType<SecurityIdentifier>());
-        return identities;
+        return UserIdentities(me.User!, me.Groups?.OfType<SecurityIdentifier>() ?? []);
+    }
+
+    public static IReadOnlyList<SecurityIdentifier> UserIdentities(SecurityIdentifier user, IEnumerable<SecurityIdentifier> groups)
+    {
+        var admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+        return [user, .. groups.Where(g => g != admins)];
     }
 
     // "Fotografa" a tarefa antes de mexer: é o que o histórico guarda para desfazer.

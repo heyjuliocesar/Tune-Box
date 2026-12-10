@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Biblioteca com a lógica do TuneBox. Não tem tela: é usada pelo App, pelo Helper e pelos testes. -->
   <PropertyGroup>
@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="TuneBox.Tests" />
     <PackageReference Include="System.Management" Version="11.0.0" />
   </ItemGroup>
 

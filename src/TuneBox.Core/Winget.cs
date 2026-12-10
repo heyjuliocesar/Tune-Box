@@ -275,10 +275,26 @@ public static partial class Winget
     public static async Task<int> RunUnelevatedAsync(string[] arguments, TimeSpan timeout)
     {
         string exitFile = Path.Combine(Path.GetTempPath(), $"tunebox-winget-{Guid.NewGuid():N}.txt");
-        string command = UnelevatedCommand(arguments, exitFile);
         try
         {
-            await Task.Run(() => StartFromDesktop(Path.Combine(Environment.SystemDirectory, "cmd.exe"), command));
+            return await RunFromDesktopAsync(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                UnelevatedCommand(arguments, exitFile), exitFile, timeout);
+        }
+        catch (IOException e) when (e.Message == DesktopTimeout)
+        {
+            throw new IOException("O winget não respondeu a tempo pela conta comum.");
+        }
+    }
+
+    private const string DesktopTimeout = "O programa aberto pela conta comum não respondeu a tempo.";
+
+    // Abre "file" pela área de trabalho (conta comum) e espera ele gravar o código de saída em
+    // "exitFile". Usado pelo winget e pela cópia dos drivers.
+    internal static async Task<int> RunFromDesktopAsync(string file, string arguments, string exitFile, TimeSpan timeout)
+    {
+        try
+        {
+            await Task.Run(() => StartFromDesktop(file, arguments));
 
             // A área de trabalho não avisa quando o programa termina: espera o arquivo aparecer.
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -292,7 +308,7 @@ public static partial class Winget
                 }
                 catch (IOException) { } // o cmd ainda está escrevendo: tenta de novo na próxima volta
             }
-            throw new IOException("O winget não respondeu a tempo pela conta comum.");
+            throw new IOException(DesktopTimeout);
         }
         finally
         {

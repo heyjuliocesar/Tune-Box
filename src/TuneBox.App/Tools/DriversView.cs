@@ -230,11 +230,13 @@ internal sealed class DriversView : UserControl
         _backupState.Text = "Copiando para " + target + "...";
         try
         {
+            // Segurança (R2-4): a cópia roda pela conta comum, não como administrador.
+            bool copiedOk = await DriverBackup.CopyAsUserAsync(target);
             result = await Task.Run(() =>
             {
-                DriverBackup.CopyTree(DriverBackup.StagingFolder, target);
                 (int copied, long bytes) = DriverBackup.Count(target);
-                return DriverBackup.Verdict(copied, DriverBackup.InstalledPackages(), bytes).Text + " Pasta: " + target + ".";
+                return (copiedOk ? "" : "A cópia não terminou: a sua conta não conseguiu gravar em toda a pasta. ")
+                    + DriverBackup.Verdict(copied, DriverBackup.InstalledPackages(), bytes).Text + " Pasta: " + target + ".";
             });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
