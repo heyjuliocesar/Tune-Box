@@ -21,6 +21,9 @@
     <WindowsPackageType>None</WindowsPackageType>
     <!-- Leva as DLLs do Windows App SDK junto com o app, para o usuário não precisar instalar nada à parte. -->
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- Faz o "dotnet publish" levar o TuneBox.App.pri (as telas compiladas). Sem ele, a pasta
+         publicada abria e fechava na hora num Windows limpo (achado na VM de testes, 10/12/2026). -->
+    <EnableMsixTooling>true</EnableMsixTooling>
   </PropertyGroup>
 
   <ItemGroup>
