@@ -1,104 +1,76 @@
 # TuneBox
 
-App de manutenção para Windows 11, de código aberto, com um menu em estilo de console.
-Mostra a situação do PC, limpa o que sobra, atualiza aplicativos, troca perfis de desempenho e
-chama as ferramentas de conserto do próprio Windows. Antes de qualquer alteração, diz o que vai
-fazer, qual é o risco e como desfazer.
+**Uma vida extra para o seu PC com Windows 11.** O TuneBox junta num lugar só a limpeza, os
+ajustes e os consertos do Windows, com um menu que parece o de um videogame. É grátis, de código
+aberto e em português.
 
-*English summary at the end.*
-
-O que mudou em cada versão: [CHANGELOG.md](CHANGELOG.md). Como avisar sobre uma falha de
-segurança e o que o app faz como administrador: [SECURITY.md](SECURITY.md).
+Antes de mudar qualquer coisa, ele diz **o que vai acontecer**, **qual é o risco** e **como
+desfazer**. Quem decide é você.
 
 ![A tela inicial do TuneBox](docs/img/launcher.png)
 
-## Situação
+## O que ele faz
 
-Versão **2.0.0 em teste pelo autor**. O código está completo e os testes automáticos passam.
-Parte do que altera o sistema já rodou de verdade no PC do autor (perfis, sfc, exame do disco);
-instalar atualizações e drivers, desinstalar e limpar ainda não. Ainda não há release para baixar. O andamento fica em [docs/planejamento.md](docs/planejamento.md), seção 13.
+| Área | Para quê |
+|---|---|
+| 📊 **Meu PC** | Ver os programas abertos, a saúde dos discos, o que ocupa espaço e se o antivírus está ligado |
+| 🧹 **Limpeza** | Apagar arquivos que sobraram, desinstalar programas e escolher o que abre sozinho |
+| 🎮 **Perfis** | Trocar animações, energia e Modo de Jogo de uma vez, e cuidar da privacidade |
+| 🖌️ **Aparência e uso** | Mudar a barra de tarefas, os menus e o mouse |
+| 🔧 **Manutenção** | Atualizar aplicativos, drivers e o Windows, e rodar os consertos da Microsoft |
+| 🌐 **Rede e reparos** | Trocar o DNS e consertar a internet ou o Windows Update |
 
-## O que faz
+Tudo o que o TuneBox muda fica no **Histórico**. O que tem volta mostra o botão **Desfazer**.
 
-A tela inicial tem seis áreas. Parar numa delas mostra para que serve, o risco e a situação de
-agora; abrir mostra as ferramentas da área.
+![A lista da área Rede e reparos, com as ferramentas em cartões](docs/img/lista-da-area.png)
 
-| Área | Ferramenta | O que faz | Altera o PC? |
-|---|---|---|---|
-| Meu PC | Processos | Os programas abertos (cada um com os processos que abriu), com memória e processador; a lista se atualiza sozinha e tem o botão Encerrar nos da sua conta | Sim |
-| Meu PC | Disco | Cada disco e o que o Windows diz da saúde dele | Não |
-| Meu PC | Espaço | Quais pastas ocupam mais espaço, da maior para a menor | Não |
-| Meu PC | Segurança | Se o antivírus e o firewall estão ligados | Não |
-| Limpeza | Limpeza | Apaga temporários, sobras de erros, cache do DirectX, miniaturas, a lixeira, relatórios de erro do Windows e o cache do Windows Update; desliga e liga a hibernação (mostra o tamanho do `hiberfil.sys` antes) | Sim; a hibernação com Desfazer |
-| Limpeza | Inicialização | Liga e desliga o que abre junto com o Windows | Sim, com Desfazer |
-| Limpeza | Desinstalar | Lista os aplicativos que o winget conhece e desinstala um por vez | Sim |
-| Limpeza | Apps pré-instalados | Remove da sua conta apps que vieram com o Windows, de uma lista fechada (nunca Edge, Store ou peças do sistema) | Sim |
-| Limpeza | Tarefas agendadas | Liga e desliga as tarefas que não são do Windows e que a sua conta pode alterar | Sim, com Desfazer |
-| Perfis | Perfis | Animações, os 12 efeitos visuais do Windows, transparência, plano de energia e Modo de Jogo de uma vez: quatro perfis prontos e um personalizado | Sim, com Desfazer |
-| Perfis | Privacidade | Onze interruptores: anúncios, sugestões, busca na web, botão do Copilot, dicas da tela de bloqueio, apps sugeridos, localização, Recall e Otimização de Entrega (os dois últimos pedem administrador) | Sim, com Desfazer |
-| Aparência e uso | Aparência e uso | Barra de tarefas à esquerda, esconder Visão de Tarefas e busca, menu de contexto clássico, segundos no relógio, "Finalizar tarefa" na barra, tela azul detalhada, menus sem atraso e mouse sem aceleração. Só mudam aparência e uso: não deixam o PC mais rápido. Para os Widgets, um botão abre as Configurações da barra de tarefas (o Windows não deixa programa nenhum esconder) | Sim, com Desfazer |
-| Manutenção | Atualizações | Atualiza aplicativos pelo winget, um a um ou com "Marcar todos", instala componentes de jogos (Visual C++, .NET 8, DirectX) e as atualizações do Windows (menos drivers, opcionais e prévias) | Só depois de você confirmar |
-| Manutenção | Drivers | Procura drivers novos só no Windows Update e instala, com ponto de restauração antes; também lista os instalados e copia os drivers de terceiros para uma pasta (pelo `pnputil` do Windows). Não abre site nem usa repositório de terceiros | Só depois de você confirmar |
-| Manutenção | Reparo | Roda DISM, sfc e o exame do disco e guarda o relatório | Sim |
-| Rede e reparos | DNS | Mostra o DNS de cada placa e troca por Cloudflare, Google, Quad9, AdGuard ou o automático; limpa o cache de DNS | Sim, com Desfazer |
-| Rede e reparos | Reparos | Repara a rede (Winsock, TCP/IP, DNS; pede reinício), redefine o Windows Update e repara o winget | Sim |
-| Rede e reparos | Arquivo hosts | Mostra e edita o arquivo hosts, conferindo cada linha e guardando uma cópia antes | Sim, com Desfazer |
-| Rede e reparos | Atalhos do Windows | Abre telas do Windows: aplicativos, segurança, Windows Update, som, rede, impressoras, data e hora, energia, armazenamento e Gerenciador de Dispositivos | Não |
-| (canto) | Histórico | Tudo o que o TuneBox já alterou, com Desfazer onde há volta. Uma mudança que falhou aparece como "Não aconteceu", sem Desfazer | — |
-| (canto) | Configurações | Papel de parede e movimento do próprio TuneBox | Não |
+![A tela Aparência e uso, com os interruptores](docs/img/aparencia-e-uso.png)
 
-Na lista de cada área, a ferramenta que pode alterar o PC tem um triângulo pequeno no canto do ícone.
+![A confirmação: o que vai acontecer, o risco e como desfazer](docs/img/confirmacao.png)
 
-![A lista de ferramentas da área Rede e reparos](docs/img/lista-da-area.png)
+## Como instalar
 
-![A tela Aparência e uso](docs/img/aparencia-e-uso.png)
+> A versão para baixar **ainda não foi publicada**: o autor está testando a 2.1. Quando sair, ela
+> vai aparecer na página [Releases](https://github.com/heyjuliocesar/Tune-Box/releases).
 
-![A tela Limpeza, com o tamanho de cada item](docs/img/limpeza.png)
+1. Baixe o arquivo **TuneBox-Setup.exe** na página Releases.
+2. Abra o arquivo, aceite o pedido do Windows e clique em **Instalar**.
+3. Abra o **TuneBox** pelo atalho na área de trabalho.
 
-Oito papéis de parede animados. Os três da 1.1 (Palco de luz, que é o padrão, Esferas e Aurora)
-mudam de cor conforme a área em foco e se deslocam um pouco com o mouse; os cinco da 1.0
-(Hiperespaço, Partículas, Retrô neon, Fase em pixel, Painel de jogo) continuam à escolha. Todos
-ficam parados quando a janela perde o foco, quando as animações do Windows estão desligadas ou
-quando se escolhe "Movimento reduzido" nas Configurações, e somem na bateria e no alto contraste.
+Para tirar, use *Configurações > Aplicativos > Aplicativos instalados*, como qualquer programa.
+O Histórico e as suas preferências ficam guardados, caso você volte.
 
-![O papel de parede Esferas na cor da área Perfis](docs/img/fundo-esferas.png)
+### "O Windows protegeu o seu PC"
 
-![Confirmação antes de apagar arquivos: o que acontece, o risco e como desfazer](docs/img/confirmacao.png)
+É provável que esse aviso azul, do SmartScreen, apareça ao abrir o instalador. Ele surge porque o
+TuneBox é novo e não tem assinatura digital paga, e não porque o Windows achou um vírus.
 
-## O que o TuneBox não faz
+Só continue se você baixou o arquivo da página Releases deste projeto: clique em **Mais
+informações** e depois em **Executar assim mesmo**. Na dúvida, não execute.
 
+### Por que ele pede administrador?
+
+Limpar o Windows, trocar o DNS ou instalar atualizações exige essa permissão. O pedido aparece
+uma vez, quando o TuneBox abre. Se você recusar, ele abre mesmo assim, só com o que não precisa dela.
+
+## O que ele não faz
+
+- Não promete deixar o PC ou os jogos mais rápidos.
 - Não desliga antivírus, firewall nem outra proteção do Windows.
-- Não promete ganho de desempenho sem medir antes e depois.
-- Não "limpa o registro", não mexe em serviços em massa e não remove partes do Windows.
-- Não mede FPS nem monitora o PC ao vivo: as telas FPS, de temperaturas e Desempenho (1.8 e 1.9)
-  saíram na 1.10. O foco é limpeza, processos, melhorias do PC, drivers e reparo.
-- Não envia nenhum dado para fora do PC. Só usa a internet quando você clica em "Procurar" nas
-  telas Atualizações e Drivers.
+- Não "limpa o registro" nem remove partes do Windows.
+- Não envia nenhum dado seu. Só usa a internet quando você pede para procurar, atualizar ou
+  instalar alguma coisa.
 
-## Como a segurança funciona
+## Achou um problema?
 
-- Desde a 1.5 o app **pede administrador ao abrir** (decisão do autor): o Windows mostra o pedido
-  uma vez, e não a cada ação. Se você recusar, ele abre mesmo assim, sem as ações que exigem
-  administrador. Se a conta de administrador usada for outra, o app avisa.
-- O que roda como administrador é apenas o **nome de uma ação de uma lista fixa** (o catálogo).
-  Comandos, caminhos de arquivo e chaves de registro são recusados. Os testes em `AdminTests`
-  provam a recusa.
-- Toda alteração passa por uma confirmação (o que acontece, risco, como desfazer) e vai para o
-  histórico. O que tem volta grava o valor anterior **antes** de mudar.
-- Desde a 1.7, antes de mudar o registro (Perfis, Privacidade, Inicialização e os Desfazer deles),
-  o app grava uma cópia das chaves que vai tocar em `%LocalAppData%\TuneBox\registro`, no formato
-  `.reg` do Editor do Registro. Dois cliques no arquivo devolvem os valores.
-- As ferramentas do Windows são chamadas pelo caminho completo dentro da pasta do sistema. O
-  winget é o de dentro de `C:\Program Files\WindowsApps`, nunca o atalho da pasta da conta.
-- O Desfazer que roda como administrador (hosts, DNS, hibernação, ajustes do PC inteiro) só vale
-  para o que está no Histórico protegido, em `C:\ProgramData\TuneBox`, que só administradores
-  alteram. A limpeza e as gravações nas pastas da conta conferem o caminho real e não seguem
-  atalhos de pasta. A revisão completa está em [docs/seguranca-2.0.md](docs/seguranca-2.0.md).
+Abra uma [issue](https://github.com/heyjuliocesar/Tune-Box/issues) contando o que aconteceu. Se for
+uma falha de segurança, **não** abra uma issue: veja [SECURITY.md](SECURITY.md).
 
-Limite conhecido: o app é portátil, então a pasta dele pode ser alterada por qualquer programa
-do usuário, que passaria a rodar como administrador na próxima abertura. **Extraia o TuneBox em
-`C:\Program Files\TuneBox`** (só administradores gravam lá), e não em Downloads ou na Área de
-Trabalho. Assinar o executável e ter um instalador fica para depois.
+---
+
+# Parte técnica
+
+Daqui para baixo é para quem programa ou quer conferir como o TuneBox funciona por dentro.
 
 ## Compilar e rodar
 
@@ -106,29 +78,46 @@ Precisa do Windows 11 e do [SDK do .NET 10](https://dotnet.microsoft.com/downloa
 
 ```powershell
 dotnet build -c Release
-```
-
-```powershell
 dotnet test
-```
-
-```powershell
 dotnet run --project src/TuneBox.App -c Release
 ```
 
+`scripts\gerar-instalador.ps1` monta o `dist\TuneBox-Setup.exe` (precisa do
+[Inno Setup 6](https://jrsoftware.org/isinfo.php)).
+
 ## Organização
 
-- `src/TuneBox.App`: a tela (WinUI 3).
+- `src/TuneBox.App`: a tela (C#, WinUI 3).
 - `src/TuneBox.Core`: o catálogo de ações e as leituras do sistema, sem tela.
 - `tests/TuneBox.Tests`: os testes (xUnit).
-- `scripts`: medição e conferência das telas (pelo teclado, ou sem tomar o foco de quem usa o PC).
-- `docs`: o plano, as medições do protótipo e o desenho de cada entrega.
+- `instalador`: a receita do instalador.
+- `scripts`: medição, conferência das telas e os testes na máquina virtual.
+- `docs`: o plano, as medições e as revisões de segurança (documentos de trabalho do autor).
+
+## Como a segurança funciona
+
+- O que roda como administrador é só o **nome de uma ação de uma lista fixa** (o catálogo).
+  Comandos, caminhos e chaves de registro vindos de fora são recusados; `AdminTests` prova a recusa.
+- O que tem volta grava o valor anterior **antes** de mudar. Mudanças no registro também deixam
+  uma cópia `.reg` em `%LocalAppData%\TuneBox\registro`.
+- O Desfazer que roda como administrador (hosts, DNS, hibernação, ajustes do PC inteiro e tarefas
+  de outros programas) só vale para o Histórico em `C:\ProgramData\TuneBox`, que só
+  administradores alteram.
+- As ferramentas do Windows são chamadas pelo caminho completo, e o winget só da pasta protegida
+  do Windows.
+- O instalador põe o app em `C:\Program Files\TuneBox`, onde programas comuns não gravam. Se você
+  compilar e copiar à mão, use essa mesma pasta.
+
+O que o app faz como administrador está em [SECURITY.md](SECURITY.md); as revisões, com o que
+ficou aberto, em [docs/seguranca-2.0.md](docs/seguranca-2.0.md) e
+[docs/seguranca-2.1.md](docs/seguranca-2.1.md). O que mudou em cada versão:
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Licença
 
-[GPL-3.0](LICENSE). Os componentes de terceiros e a referência de desenho estão em
-[THIRD-PARTY.md](THIRD-PARTY.md). O TuneBox não tem vínculo com a Microsoft nem com fabricantes
-de consoles.
+[GPL-3.0](LICENSE). Componentes de terceiros e a referência de desenho:
+[THIRD-PARTY.md](THIRD-PARTY.md). O TuneBox não tem vínculo com a Microsoft nem com fabricantes de
+consoles.
 
 ---
 
@@ -144,27 +133,11 @@ Every change is previewed first (what happens, risk, how to undo) and written to
 reversible changes store the previous value before applying, and registry changes also leave a
 `.reg` backup. Since 1.5 the app asks for administrator rights at start; administrator actions
 accept only an action identifier from a fixed catalog, never commands, paths or registry keys.
-Version 2.0 adds two areas (Appearance and use: taskbar and Explorer tweaks; Network and repair:
-DNS, network/Windows Update/winget repair, hosts editor, Windows shortcuts), five more privacy
-switches, turning hibernation off and on, a third-party driver backup and game components
-(Visual C++, .NET, DirectX) through winget.
-Version 1.10 removes the FPS, temperature and live performance screens added in 1.8 and 1.9: the
-app focuses on cleanup, processes, PC tweaks, drivers and repair.
 
-Version 1.1 groups the tools into four areas on a new home screen, with animated wallpapers
-tinted by the focused area.
+Version 2.1 redesigns every screen with cards and plain-language rows, lets you turn scheduled
+tasks of third-party programs on and off (with a protected Undo), updates apps with a single
+Windows permission prompt, and adds an installer. Full history in [CHANGELOG.md](CHANGELOG.md)
+(Portuguese).
 
-Version 1.2 adds a read-only driver list, a read-only disk space view and a custom profile.
-
-Version 1.3 adds a process list with End, app uninstall through winget, scheduled-task switches
-and Windows Update installation through the elevated helper.
-
-Version 1.4 adds per-account privacy switches and removal of preinstalled apps from a fixed list.
-
-Version 1.5 asks for administrator once at start, covers the 12 Windows visual effects in
-profiles, adds driver search and install through Windows Update only (restore point first),
-select-all for app updates, search boxes in long lists and one progress panel for every task.
-
-Status: 1.5.0 in testing by the author. Code and automated tests are complete; some
-system-changing actions have run for real, others have not, and there is no release yet. The interface is in
-Brazilian Portuguese.
+Status: 2.1.0, in testing by the author; no release published yet. The interface is in Brazilian
+Portuguese.

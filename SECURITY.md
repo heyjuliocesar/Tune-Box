@@ -17,6 +17,7 @@ O app pede administrador ao abrir (o Windows mostra o pedido uma vez). Com ele, 
 - roda ferramentas do próprio Windows: `netsh`, `ipconfig`, `DISM`, `sfc`, `pnputil`, `powercfg`;
 - apaga temporários do Windows, relatórios de erro e o cache do Windows Update;
 - instala atualizações do Windows e drivers do Windows Update, e aplicativos pelo `winget`;
+- liga e desliga tarefas agendadas de outros programas (nunca as do Windows);
 - liga e desliga a hibernação e cria pontos de restauração.
 
 As regras que protegem isso:
@@ -39,5 +40,13 @@ As regras que protegem isso:
 As duas revisões de segurança da 2.0, com o que foi corrigido e o que ficou aberto, estão em
 [docs/seguranca-2.0.md](docs/seguranca-2.0.md).
 
-**Limite conhecido:** o app é portátil. Extraia em `C:\Program Files\TuneBox`, e não numa pasta
-que qualquer programa da sua conta altera (Downloads, Área de Trabalho).
+As da 2.1 (tarefas de outros programas, winget e instalador) estão em
+[docs/seguranca-2.1.md](docs/seguranca-2.1.md).
+
+**Onde instalar:** o instalador põe o app em `C:\Program Files\TuneBox`, onde só administradores
+gravam. Se você compilar e copiar à mão, use essa mesma pasta, e não uma que qualquer programa da
+sua conta altera (Downloads, Área de Trabalho).
+
+**Limites conhecidos:** o executável e o instalador não são assinados; com
+"Executar como administrador", o .NET lê as variáveis de ambiente antes de o app conferi-las. Abra
+com o duplo clique.

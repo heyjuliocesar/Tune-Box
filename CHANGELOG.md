@@ -3,6 +3,26 @@
 O que mudou em cada versão, do mais novo para o mais antigo. Ainda não há release para baixar:
 as versões abaixo existem só no código.
 
+## 2.1 (10/12/2026)
+
+- **Telas novas**: as listas e os ajustes ficam em cartões por assunto, com um ícone por item, uma
+  linha entre eles e o Ligado/Desligado ao lado do nome. Na tela cheia, tudo fica no centro. O item
+  escolhido cresce e ganha o contorno, como na tela inicial, que não mudou.
+- Textos mais curtos e nomes mais simples. Dentro de uma tela, o papel de parede fica um pouco mais
+  escuro, para o texto continuar legível.
+- **Logo novo**: os blocos da tela inicial, com um play no do meio.
+- **Tarefas agendadas**: liga e desliga também as tarefas de outros programas (Brave, Google,
+  NVIDIA...). A confirmação diz o que para de funcionar e o Histórico desfaz. As do próprio Windows
+  continuam travadas.
+- **Atualizações com um só pedido do Windows**: os instaladores rodam com a permissão que o
+  TuneBox já tem. Só o que recusa administrador (o Spotify, por exemplo) roda pela conta comum, e a
+  tela avisa. O botão "Tentar de novo como administrador" saiu: não faz mais falta.
+- **Instalador** `TuneBox-Setup.exe`: instala em `C:\Program Files\TuneBox`, com atalhos e
+  desinstalador. Ainda não publicado.
+- Ao começar e ao terminar uma tarefa demorada, a tela rola até o resultado.
+- README refeito. Medições em [docs/medicoes-2.1.md](docs/medicoes-2.1.md); segurança em
+  [docs/seguranca-2.1.md](docs/seguranca-2.1.md).
+
 ## 2.0 (09 e 10/12/2026)
 
 - Área nova **Aparência e uso**: barra à esquerda, menu de contexto clássico, segundos no relógio,

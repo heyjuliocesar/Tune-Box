@@ -9,6 +9,7 @@ As licenças abaixo foram lidas nos próprios pacotes, em 07/12/2026.
 |---|---|---|---|
 | .NET (runtime) | 10 | MIT | Roda o app; vai junto porque o app é "self-contained" |
 | System.Management | 11.0.0 | MIT | Ler a saúde dos discos e criar o ponto de restauração (WMI) |
+| Inno Setup | 6.7.3 | Inno Setup License (permite uso e distribuição do instalador gerado) | Só no `TuneBox-Setup.exe`: instalar e desinstalar |
 | Windows App SDK (WinUI 3) | 2.7.0 | Termos de Licença de Software da Microsoft (o arquivo `license.txt` do pacote) | A tela |
 
 ## Usados só para desenvolver e testar
@@ -35,8 +36,8 @@ Jarrett Harris, na Comunidade do Figma
 Só as ideias foram aproveitadas: fileira de ícones no alto, o item em foco cresce, o fundo muda
 com ele, a explicação aparece quando se para no item e as configurações são uma lista simples.
 Nenhum ícone, imagem, fonte, som, capa ou marca veio de lá nem da Sony: tudo no TuneBox é
-desenhado pelo projeto (código, formas próprias e a fonte de ícones do Windows). O logo do
-coração foi desenhado pelo projeto (`scripts/gerar-icone.ps1`).
+desenhado pelo projeto (código, formas próprias e a fonte de ícones do Windows). O logo (os
+blocos da tela inicial com um play) foi desenhado pelo projeto (`scripts/gerar-icone.ps1`).
 
 ## Código de outros projetos
 
