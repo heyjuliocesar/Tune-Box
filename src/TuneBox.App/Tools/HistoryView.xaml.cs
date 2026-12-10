@@ -10,6 +10,12 @@ namespace TuneBox.App.Tools;
 // Tela "Histórico": o que o TuneBox já alterou, com o botão Desfazer onde há volta.
 public sealed partial class HistoryView : UserControl
 {
+    // Os registros do Histórico protegido (C:\ProgramData\TuneBox), lidos a cada Load.
+    private IReadOnlySet<Guid> _machineIds = new HashSet<Guid>();
+
+    // Onde gravar o "Desfez": junto do original (o protegido, para as ações de administrador).
+    private string UndoPath(HistoryEntry entry) => _machineIds.Contains(entry.Id) ? History.MachinePath : History.UserPath;
+
     public HistoryView()
     {
         InitializeComponent();
@@ -19,7 +25,12 @@ public sealed partial class HistoryView : UserControl
     private void Load()
     {
         // Junta o histórico do usuário com o das ações de administrador.
+        // Antes de confiar no Histórico protegido, tranca a pasta (e põe de lado arquivo plantado).
+        if (App.IsAdmin)
+            try { History.ProtectFolder(Path.GetDirectoryName(History.MachinePath)!); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         IReadOnlyList<HistoryEntry> all = History.Read(History.UserPath, History.MachinePath);
+        _machineIds = History.Read(History.MachinePath).Select(e => e.Id).ToHashSet();
 
         List.Children.Clear();
         if (all.Count == 0)
@@ -43,6 +54,8 @@ public sealed partial class HistoryView : UserControl
                 or ActionCatalog.PrivacyToggle or Tweaks.ToggleActionId or Hosts.SaveActionId
                     or Hibernation.DisableId or Hibernation.EnableId
                 || entry.UndoData is not null && !undone && entry.ActionId.StartsWith("rede.dns-", StringComparison.Ordinal);
+        // Revisão de segurança: Desfazer que roda como administrador só para registro do Histórico protegido.
+        canUndo &= History.TrustedForUndo(entry, _machineIds);
 
         var texts = new StackPanel { Spacing = 2 };
         texts.Children.Add(new TextBlock
@@ -128,7 +141,7 @@ public sealed partial class HistoryView : UserControl
             if (profile) Tuning.Apply(Registry.CurrentUser, now, before);
             else StartupApps.Restore(Places.Startup, entry.UndoData!);
             // O registro "desfez" aponta para o original (Undoes), que passa a aparecer como desfeito.
-            History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
+            History.Append(UndoPath(entry), HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
                 profile ? "Os ajustes voltaram ao que eram antes." : "O interruptor voltou ao valor anterior.",
                 undoes: entry.Id));
             State.Text = "Desfeito.";
@@ -154,7 +167,7 @@ public sealed partial class HistoryView : UserControl
 
             RegistryBackup.Save(Registry.CurrentUser, Privacy.Keys, "desfazer"); // 1.7: cópia das chaves em %LocalAppData%\TuneBox\registro antes de mexer.
             Privacy.Restore(Registry.CurrentUser, entry.UndoData!);
-            History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
+            History.Append(UndoPath(entry), HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
                 "O ajuste voltou ao valor anterior.", undoes: entry.Id));
             State.Text = "Desfeito.";
         }
@@ -188,7 +201,7 @@ public sealed partial class HistoryView : UserControl
                 AdminResult r = await App.RunAdminAsync(Tweaks.UndoActionId);
                 if (r.Code != AdminCode.Done) throw new IOException(r.Error ?? "a ação de administrador não terminou.");
             }
-            History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
+            History.Append(UndoPath(entry), HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
                 "O ajuste voltou ao valor anterior.", undoes: entry.Id));
             State.Text = "Desfeito.";
         }
@@ -231,7 +244,7 @@ public sealed partial class HistoryView : UserControl
             AdminResult r = await App.RunAdminAsync(hibernation ?? (hosts ? Hosts.SaveActionId : Network.DnsUndoId));
             if (r.Code != AdminCode.Done)
                 throw new IOException(hosts ? (r.Error ?? "") + " A cópia do arquivo antigo está em " + Hosts.BackupFolder + "." : r.Error ?? "");
-            History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
+            History.Append(UndoPath(entry), HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
                 hosts ? "O arquivo hosts voltou ao texto anterior." : hibernation is not null ? "A hibernação voltou ao que era." : "O DNS voltou ao anterior.",
                 undoes: entry.Id));
             State.Text = "Desfeito.";
@@ -249,6 +262,8 @@ public sealed partial class HistoryView : UserControl
         try
         {
             TaskUndo before = ScheduledTasks.ParseUndo(entry.UndoData!);
+            if (!ScheduledTasks.MayUndo(before, await Task.Run(ScheduledTasks.Read)))
+                throw new InvalidOperationException("Esta tarefa não pode ser mudada pela sua conta; o TuneBox não a altera pelo Histórico.");
             if (!await Ui.ConfirmAsync(XamlRoot, "Desfazer esta alteração?",
                     $"\"{entry.Title}\" será desfeito: a tarefa volta a ficar {(before.Enabled ? "ligada" : "desligada")}.",
                     ScheduledTasks.RiskNote(enabling: before.Enabled),
@@ -257,7 +272,7 @@ public sealed partial class HistoryView : UserControl
                 return;
 
             await Task.Run(() => ScheduledTasks.SetEnabled(before.Path, before.Enabled));
-            History.Append(History.UserPath, HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
+            History.Append(UndoPath(entry), HistoryEntry.New(entry.ActionId, "Desfez: " + entry.Title,
                 "A tarefa voltou ao estado anterior.", undoes: entry.Id));
             State.Text = "Desfeito.";
         }

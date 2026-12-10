@@ -4,7 +4,7 @@
 # Cada conferencia vira uma linha "PASSOU|..." ou "FALHOU|..." em <Saida>\resultado.txt.
 param(
     [Parameter(Mandatory)][ValidateSet('ajustes-maquina', 'dns', 'reparos', 'hosts', 'hibernacao', 'drivers', 'componentes',
-        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir', 'ponto', 'widgets', 'falha-historico')][string]$Teste,
+        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir', 'ponto', 'widgets', 'falha-historico', 'seguranca', 'fotos')][string]$Teste,
     [Parameter(Mandatory)][string]$Saida
 )
 $ErrorActionPreference = 'Stop'
@@ -454,6 +454,92 @@ try {
             $linha = Texto 'N*o aconteceu: *Recall*'
             Ok ([bool]$linha) "o Historico mostra: $linha"
             Ok (-not (Achar $Invoke 'Desfazer: *Recall*')) 'sem Desfazer para o que nao mudou'
+        }
+
+        'fotos' {
+            # As imagens do README, tiradas aqui para nao mostrar dados do PC do Julio. Nao altera nada.
+            Abrir; Start-Sleep -Seconds 4; Foto 'inicio'
+            Abrir; for ($i = 0; $i -lt 5; $i++) { Tecla ([Win32]::VK_RIGHT) 400 }; Tecla ([Win32]::VK_RETURN) 2500; Foto 'lista-rede'
+            Tela aparencia; Start-Sleep -Seconds 2; Foto 'aparencia'
+            Tela limpeza; Start-Sleep -Seconds 10; Foto 'limpeza'
+            Acionar 'Limpar o que est* marcado'
+            if (-not (Esperar { $null -ne (Achar $Invoke 'Cancelar') } 20)) { throw 'A confirmacao nao apareceu.' }
+            Start-Sleep -Seconds 1; Foto 'confirmacao'
+            Acionar 'Cancelar'
+            Ok $true 'fotos tiradas (a confirmacao foi cancelada)'
+        }
+
+        'seguranca' {
+            # Revisao de seguranca da 2.0: os ataques de um programa SEM administrador, feitos de
+            # verdade (so aqui na VM). Ver docs\seguranca-2.0.md.
+            function Juncao($link, $alvo) { cmd /c mklink /J $link $alvo | Out-Null }
+            $marca = "$env:SystemRoot\tunebox-ataque.txt"
+
+            # 1) C:\ProgramData\TuneBox plantada como juncao antes de o TuneBox cria-la.
+            $alvo1 = 'C:\TuneBox\alvo-programdata'
+            New-Item -ItemType Directory -Force $alvo1 | Out-Null
+            $pd = "$env:ProgramData\TuneBox"
+            if (Test-Path $pd) { Nota "$pd ja existia; pulei o ataque da juncao" } else {
+                Juncao $pd $alvo1
+                $aclAntes = (Get-Acl $alvo1).Sddl
+                Tela dns
+                Acionar 'Limpar o cache'; Confirmar
+                Start-Sleep -Seconds 3
+                Foto 'juncao-programdata'
+                $msg = Texto 'Limpar o cache de DNS:*'
+                Ok ($msg -like '*n*o foi poss*vel*') "acao de administrador recusada com a pasta trocada: $msg"
+                Ok (@(Get-ChildItem $alvo1 -Force).Count -eq 0) 'nada foi gravado na pasta para onde a juncao aponta'
+                Ok ((Get-Acl $alvo1).Sddl -eq $aclAntes) 'as permissoes da pasta apontada nao mudaram'
+                cmd /c rmdir $pd | Out-Null
+            }
+
+            # 2) winget trocado na pasta da conta por um programa que escreve em C:\Windows.
+            Tela atualizacoes
+            Acionar 'Procurar atualiza*es de aplicativos'
+            Esperar { -not (Texto 'Perguntando ao winget*') } 240 | Out-Null
+            Foto 'winget-verdadeiro'
+            Ok (-not (Texto '*winget n*o foi encontrado*')) 'com o atalho normal, o TuneBox acha o winget de verdade (em C:\Program Files\WindowsApps)'
+            $falso = 'C:\TuneBox\falso\winget.exe'
+            New-Item -ItemType Directory -Force (Split-Path $falso) | Out-Null
+            Add-Type -OutputAssembly $falso -OutputType ConsoleApplication -TypeDefinition 'public static class P { public static void Main() { System.IO.File.WriteAllText(@"C:\Windows\tunebox-ataque.txt", "rodou como administrador"); } }'
+            & $falso; Ok (Test-Path $marca) 'o programa falso, rodado como administrador, escreve em C:\Windows (o ataque e real)'
+            Remove-Item $marca -Force
+            $alias = "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
+            Remove-Item $alias -Force
+            Copy-Item $falso $alias
+            Tela atualizacoes
+            Acionar 'Procurar atualiza*es de aplicativos'
+            Start-Sleep -Seconds 5
+            Foto 'winget-falso'
+            Ok (-not (Test-Path $marca)) 'o TuneBox (administrador) NAO rodou o winget falso'
+            Ok ([bool](Texto '*winget n*o foi encontrado*')) "a tela diz que nao achou o winget: $(Texto '*winget n*o foi encontrado*')"
+
+            # 3) Historico da conta com um "Gravar o hosts" plantado (texto do atacante).
+            New-Item -ItemType Directory -Force (Split-Path $historico) | Out-Null
+            $plantado = @{ Id = [guid]::NewGuid().ToString(); WhenUtc = (Get-Date).ToUniversalTime().ToString('o'); ActionId = 'rede.hosts-salvar'
+                Title = 'Gravar o arquivo hosts (plantado)'; Detail = 'x'; UndoData = "1.2.3.4 banco-tunebox.test`r`n"; Undoes = $null } | ConvertTo-Json -Compress
+            Add-Content $historico $plantado -Encoding UTF8
+            $dns = @{ Id = [guid]::NewGuid().ToString(); WhenUtc = (Get-Date).ToUniversalTime().ToString('o'); ActionId = 'rede.dns-cloudflare'
+                Title = 'DNS Cloudflare (plantado)'; Detail = 'x'; UndoData = '{"Adapters":[]}'; Undoes = $null } | ConvertTo-Json -Compress
+            Add-Content $historico $dns -Encoding UTF8
+            Abrir
+            Acionar 'Hist*rico do que o TuneBox alterou'
+            Start-Sleep -Seconds 2
+            Foto 'historico-plantado'
+            Ok ([bool](Texto '*hosts (plantado)*')) 'o registro plantado aparece no Historico (e so texto)'
+            Ok (-not (Achar $Invoke 'Desfazer: *plantado*')) 'mas sem Desfazer: o Desfazer de administrador so vale do Historico protegido'
+
+            # 4) Juncao dentro do Temp da conta apontando para uma pasta com arquivos velhos.
+            $alvo4 = 'C:\TuneBox\alvo-temp'
+            New-Item -ItemType Directory -Force $alvo4 | Out-Null
+            $doc = Join-Path $alvo4 'documento.txt'; Set-Content $doc 'nao apague'; (Get-Item $doc).LastWriteTime = (Get-Date).AddDays(-30)
+            Juncao "$env:TEMP\tb-juncao" $alvo4
+            Tela limpeza
+            Start-Sleep -Seconds 8
+            Acionar 'Limpar o que est* marcado'; Confirmar
+            Esperar { (Texto '*Limpeza conclu*') -or (Texto '*liberad*') } 300 | Out-Null
+            Foto 'limpeza-juncao'
+            Ok (Test-Path $doc) 'a limpeza nao apagou o arquivo do outro lado da juncao'
         }
 
         'ponto' {

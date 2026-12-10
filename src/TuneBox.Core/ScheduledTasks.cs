@@ -79,6 +79,11 @@ public static class ScheduledTasks
         return undo;
     }
 
+    // Revisão de segurança: o Histórico da conta qualquer programa edita, e o app é administrador.
+    // O Desfazer só mexe numa tarefa que a própria conta já poderia ligar e desligar.
+    public static bool MayUndo(TaskUndo undo, IEnumerable<TaskInfo> tasks) =>
+        tasks.Any(t => t.CanChange && string.Equals(t.Path, undo.Path, StringComparison.OrdinalIgnoreCase));
+
     public static string RiskNote(bool enabling) => enabling
         ? "Seguro. A tarefa volta a rodar nas horas marcadas, como antes."
         : "Atenção. Muitas tarefas existem para um programa se atualizar sozinho: desligada, ele deixa de " +

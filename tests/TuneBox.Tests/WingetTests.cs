@@ -181,8 +181,11 @@ public class WingetTests
     [Fact]
     public void O_caminho_do_winget_e_completo()
     {
-        Assert.True(Path.IsPathFullyQualified(Winget.ExePath));
-        Assert.EndsWith(@"Microsoft\WindowsApps\winget.exe", Winget.ExePath);
+        Assert.True(Path.IsPathFullyQualified(Winget.AliasPath));
+        Assert.EndsWith(@"Microsoft\WindowsApps\winget.exe", Winget.AliasPath);
+        // Revisão de segurança: o que roda é o destino do atalho, nunca o atalho da pasta da conta.
+        Assert.True(Winget.ExePath == "" || Path.IsPathFullyQualified(Winget.ExePath));
+        Assert.NotEqual(Winget.AliasPath, Winget.ExePath, StringComparer.OrdinalIgnoreCase);
     }
 
     [Theory]

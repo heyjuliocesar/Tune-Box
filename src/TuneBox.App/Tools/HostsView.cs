@@ -86,8 +86,8 @@ internal sealed class HostsView : UserControl
             beforeRun: () =>
             {
                 // A cópia do arquivo de antes, além do texto no histórico.
-                Directory.CreateDirectory(Hosts.BackupFolder);
-                File.WriteAllText(Path.Combine(Hosts.BackupFolder, $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_hosts.txt"), old);
+                SafePath.WriteText(Path.Combine(Hosts.BackupFolder, $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_hosts.txt"), old,
+                    new System.Text.UTF8Encoding(false), append: false);
                 Hosts.Pending = text;
             }) ?? "";
         Load();

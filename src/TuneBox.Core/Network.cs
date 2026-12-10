@@ -184,7 +184,8 @@ public static class Network
     // esperar e tentar de novo, no lugar da linha de comando.
     public static int RepairWinget(Action<IEnumerable<SystemCommand>> run)
     {
-        try { run(WingetRepairCommands); }
+        // Sem o winget achado (atalho quebrado), pula o "source reset" e só registra o Instalador de novo.
+        try { run(Winget.IsInstalled ? WingetRepairCommands : WingetRepairCommands.Skip(1)); }
         catch (InvalidOperationException)
         {
             throw new InvalidOperationException("O Windows não terminou o reparo agora. Espere alguns minutos e tente de novo: " +

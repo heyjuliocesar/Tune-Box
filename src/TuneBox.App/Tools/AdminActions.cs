@@ -30,12 +30,15 @@ internal static class AdminActions
         try
         {
             beforeRun?.Invoke();
+            History.ProtectFolder(Path.GetDirectoryName(History.MachinePath)!);
             AdminResult r = null!;
             bool ok;
             // Reversível: o valor de antes vai para o histórico ANTES de mudar; se falhar, o
             // Histórico marca como "não aconteceu" (sem Desfazer).
+            // Revisão de segurança: no Histórico protegido (C:\ProgramData\TuneBox), que a conta comum
+            // não edita; o Desfazer destas ações só vale de lá (History.TrustedForUndo).
             if (undoData is not null)
-                ok = await History.RecordThenRunAsync(History.UserPath, HistoryEntry.New(actionId, action.Name, action.Changes, undoData),
+                ok = await History.RecordThenRunAsync(History.MachinePath, HistoryEntry.New(actionId, action.Name, action.Changes, undoData),
                     async () => (r = await App.RunAdminAsync(actionId)).Code == AdminCode.Done);
             else
             {

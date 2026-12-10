@@ -46,10 +46,19 @@ public static class DriverBackup
         : copied >= installed ? (true, $"Os {installed} pacotes de driver foram copiados ({Format.Bytes(bytes)}).")
         : (false, $"Faltaram {installed - copied} de {installed} pacotes: o Windows não deixou exportar alguns. Os {copied} copiados estão na pasta.");
 
+    // Revisão de segurança: C:\ProgramData deixa a conta comum criar pastas. Antes de exportar, a
+    // pasta mãe (C:\ProgramData\TuneBox) é trancada (ProtectFolder recusa se ela for um atalho), e
+    // a exportação começa vazia: ninguém sem administrador troca os drivers antes da cópia.
+    public static void PrepareStaging(string staging)
+    {
+        History.ProtectFolder(Path.GetDirectoryName(staging)!);
+        if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); // só a exportação de agora
+        Directory.CreateDirectory(staging);
+    }
+
     private static int RunElevated()
     {
-        if (Directory.Exists(StagingFolder)) Directory.Delete(StagingFolder, recursive: true); // só a exportação de agora
-        Directory.CreateDirectory(StagingFolder);
+        PrepareStaging(StagingFolder);
         Network.Run([ExportCommand]);
         return AdminCode.Done;
     }

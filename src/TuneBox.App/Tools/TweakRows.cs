@@ -76,7 +76,15 @@ internal static class TweakRows
             RegistryBackup.Save(root, Tweaks.Keys(tweak), "ajuste-" + tweak.Id);
             // Se a mudança falhar, o Histórico marca como "não aconteceu" (sem Desfazer).
             AdminResult? r = null;
-            bool ok = await History.RecordThenRunAsync(History.UserPath, HistoryEntry.New(Tweaks.ToggleActionId,
+            // Ajuste do PC inteiro: no Histórico protegido, que a conta comum não edita (o Desfazer
+            // dele roda como administrador com o valor guardado).
+            string historyPath = History.UserPath;
+            if (tweak.Hive == Hive.Machine)
+            {
+                History.ProtectFolder(Path.GetDirectoryName(History.MachinePath)!);
+                historyPath = History.MachinePath;
+            }
+            bool ok = await History.RecordThenRunAsync(historyPath, HistoryEntry.New(Tweaks.ToggleActionId,
                 title.TrimEnd('?'), tweak.What, Tweaks.Snapshot(root, tweak)), async () =>
             {
                 if (tweak.Hive == Hive.User)

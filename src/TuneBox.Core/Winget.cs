@@ -21,13 +21,71 @@ public sealed record WingetList(IReadOnlyList<AppUpgrade> Apps, int ExitCode);
 // e interpretamos esse texto.
 public static partial class Winget
 {
-    // Caminho completo, como manda o plano: nunca "winget" solto, para o Windows não sair
-    // procurando um programa com esse nome em outras pastas.
-    public static string ExePath { get; } = Path.Combine(
+    // O atalho que o Windows põe na pasta da conta. Revisão de segurança: essa pasta é da conta
+    // comum; qualquer programa sem administrador troca o arquivo, e o TuneBox (administrador)
+    // rodaria o que estivesse lá. Por isso ele nunca é rodado direto.
+    public static string AliasPath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Microsoft", "WindowsApps", "winget.exe");
 
-    public static bool IsInstalled => File.Exists(ExePath);
+    // O winget de verdade: o destino do atalho, aceito só dentro de C:\Program Files\WindowsApps
+    // (onde só o Windows grava). Sem isso, "" e o app diz que o winget não está instalado.
+    public static string ExePath { get; } = Resolve();
+
+    public static bool IsInstalled => ExePath.Length > 0 && File.Exists(ExePath);
+
+    private static string Resolve()
+    {
+        string? target = ReadAppExecLink(AliasPath);
+        return target is not null && IsTrustedTarget(target, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles))
+            ? target : "";
+    }
+
+    // Só o winget.exe da pasta do Instalador de Aplicativos da Microsoft, dentro de WindowsApps.
+    public static bool IsTrustedTarget(string target, string programFiles)
+    {
+        string full = Path.GetFullPath(target);
+        string apps = Path.Combine(programFiles, "WindowsApps") + "\\";
+        if (!string.Equals(full, target, StringComparison.OrdinalIgnoreCase)
+            || !full.StartsWith(apps, StringComparison.OrdinalIgnoreCase)) return false;
+        string[] parts = full[apps.Length..].Split('\\');
+        return parts.Length == 2
+            && parts[0].StartsWith("Microsoft.DesktopAppInstaller_", StringComparison.OrdinalIgnoreCase)
+            && parts[0].EndsWith("__8wekyb3d8bbwe", StringComparison.OrdinalIgnoreCase)
+            && parts[1].Equals("winget.exe", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Os dados de um atalho de aplicativo (IO_REPARSE_TAG_APPEXECLINK), sem o cabeçalho: versão
+    // (4 bytes) e textos UTF-16 terminados em zero; o terceiro é o programa. null se não der.
+    public static string? AppExecLinkTarget(byte[] data)
+    {
+        if (data.Length < 6 || BitConverter.ToInt32(data, 0) != 3) return null;
+        string[] texts = Encoding.Unicode.GetString(data, 4, (data.Length - 4) & ~1).Split('\0');
+        return texts.Length >= 3 && texts[2].Length > 0 ? texts[2] : null;
+    }
+
+    private static string? ReadAppExecLink(string path)
+    {
+        const uint FILE_READ_ATTRIBUTES = 0x80, OPEN_EXISTING = 3, FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000,
+            FILE_FLAG_BACKUP_SEMANTICS = 0x02000000, FSCTL_GET_REPARSE_POINT = 0x000900A8, APPEXECLINK = 0x8000001B;
+        using Microsoft.Win32.SafeHandles.SafeFileHandle h = CreateFileW(path, FILE_READ_ATTRIBUTES, 7, 0, OPEN_EXISTING,
+            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, 0);
+        if (h.IsInvalid) return null;
+        var buffer = new byte[16 * 1024];
+        if (!DeviceIoControl(h, FSCTL_GET_REPARSE_POINT, 0, 0, buffer, buffer.Length, out int size, 0) || size < 8) return null;
+        // Cabeçalho: marca (4 bytes), tamanho dos dados (2) e 2 reservados.
+        if (BitConverter.ToUInt32(buffer, 0) != APPEXECLINK) return null;
+        int length = Math.Min(BitConverter.ToUInt16(buffer, 4), size - 8);
+        return AppExecLinkTarget(buffer[8..(8 + length)]);
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name, uint access, uint share, nint security,
+        uint creation, uint flags, nint template);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle h, uint code, nint inBuffer, int inSize,
+        byte[] outBuffer, int outSize, out int returned, nint overlapped);
 
     // Só a fonte "winget" (catálogo comunitário). A fonte da Microsoft Store exigiria aceitar um
     // contrato em nome do usuário. "--disable-interactivity" impede o winget de ficar esperando

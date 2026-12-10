@@ -1,5 +1,6 @@
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text;
 using System.Text.Json;
 
 namespace TuneBox.Core;
@@ -32,8 +33,45 @@ public static class History
 
     public static void Append(string path, HistoryEntry entry)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.AppendAllText(path, JsonSerializer.Serialize(entry) + "\n");
+        // Conferido: se a pasta for um atalho para outro lugar, recusa (o app roda como administrador).
+        SafePath.WriteText(path, JsonSerializer.Serialize(entry) + "\n", new UTF8Encoding(false), append: true);
+    }
+
+    // Revisão de segurança: o Desfazer destas ações roda como administrador com os dados do
+    // registro (o texto do hosts, o DNS, o valor de um ajuste do PC inteiro). O Histórico da conta
+    // (%LocalAppData%) qualquer programa comum edita; por isso elas gravam e desfazem só pelo
+    // Histórico protegido (C:\ProgramData\TuneBox, onde só administradores gravam).
+    public static bool UndoNeedsAdmin(HistoryEntry e) =>
+        e.ActionId is Hosts.SaveActionId or Hibernation.DisableId or Hibernation.EnableId
+        || e.ActionId.StartsWith("rede.dns-", StringComparison.Ordinal)
+        || e.ActionId == Tweaks.ToggleActionId && e.UndoData is { } data && IsMachineTweak(data);
+
+    private static bool IsMachineTweak(string undoData)
+    {
+        try { return Tweaks.FromUndo(undoData).Hive == Hive.Machine; }
+        catch (InvalidDataException) { return true; } // ilegível: trata como o caso mais restrito
+    }
+
+    // Pode oferecer Desfazer? As ações de administrador só se o registro veio do Histórico protegido.
+    public static bool TrustedForUndo(HistoryEntry e, IReadOnlySet<Guid> machineIds) =>
+        !UndoNeedsAdmin(e) || machineIds.Contains(e.Id);
+
+    // Põe de lado (renomeia para "nome.nao-confiavel-<hora>") os arquivos da pasta cujo dono não
+    // está em "trusted". Serve para um arquivo plantado pela conta comum antes de a pasta ser
+    // trancada: trancar a pasta não muda a permissão dele. Renomear é permitido ao administrador
+    // pela permissão da pasta, mesmo que o arquivo negue.
+    public static void SetAsideForeignFiles(string folder, IEnumerable<SecurityIdentifier> trusted)
+    {
+        var ok = trusted.ToHashSet();
+        foreach (string file in Directory.GetFiles(folder))
+        {
+            if (file.Contains(".nao-confiavel-", StringComparison.Ordinal)) continue;
+            IdentityReference? owner;
+            try { owner = new FileInfo(file).GetAccessControl().GetOwner(typeof(SecurityIdentifier)); }
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException) { owner = null; }
+            if (owner is SecurityIdentifier sid && ok.Contains(sid)) continue;
+            File.Move(file, $"{file}.nao-confiavel-{DateTime.Now:yyyyMMddHHmmss}");
+        }
     }
 
     // O caminho de toda mudança reversível: grava o registro com o valor anterior ANTES, roda a
@@ -112,5 +150,8 @@ public static class History
         if (Environment.IsPrivilegedProcess)
             security.SetOwner(admins);
         dir.SetAccessControl(security);
+        // Arquivo plantado antes (dono que não é administrador nem o sistema): posto de lado.
+        if (Environment.IsPrivilegedProcess)
+            SetAsideForeignFiles(folder, [admins, system]);
     }
 }

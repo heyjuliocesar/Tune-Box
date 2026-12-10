@@ -57,7 +57,6 @@ public static class SettingsStore
 
     public static void Save(string path, AppSettings settings)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(settings, Options));
+        SafePath.WriteText(path, JsonSerializer.Serialize(settings, Options), new System.Text.UTF8Encoding(false), append: false);
     }
 }

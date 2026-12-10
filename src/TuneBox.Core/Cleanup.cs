@@ -60,9 +60,15 @@ public static class Cleanup
     //   cutoffUtc: só entra o que foi mexido pela última vez antes deste instante.
     //   ct: "ficha de cancelamento"; quando o usuário clica Cancelar, a varredura para.
     //   pattern: o filtro do primeiro nível ("*" = tudo). As subpastas são varridas inteiras.
+    //   realRoot: com delete = true, o caminho real da pasta (SafePath.RealFolder); só se apaga o
+    //   que continua dentro dele, mesmo que alguém troque uma subpasta por um atalho no meio.
     public static SweepResult Sweep(string root, DateTime cutoffUtc, bool delete, CancellationToken ct = default,
-        string pattern = "*")
+        string pattern = "*", string? realRoot = null)
     {
+        // Na primeira chamada, descobre o caminho real. Se a própria pasta passar por um atalho (o
+        // Temp da conta trocado por uma junção, por exemplo), é null e nada é apagado.
+        if (delete && (realRoot ??= SafePath.RealFolder(root)) is null)
+            return Directory.Exists(root) ? new SweepResult(0, 0, 1) : new SweepResult();
         var total = new SweepResult();
         IEnumerable<FileSystemInfo> items;
         try
@@ -88,12 +94,11 @@ public static class Cleanup
             {
                 // A data da pasta é lida ANTES de mexer dentro dela, porque apagar arquivos a atualiza.
                 bool old = dir.LastWriteTimeUtc < cutoffUtc;
-                total += Sweep(dir.FullName, cutoffUtc, delete, ct);
+                total += Sweep(dir.FullName, cutoffUtc, delete, ct, realRoot: realRoot);
                 if (delete && old && !ct.IsCancellationRequested)
                 {
-                    // Directory.Delete sem "recursive" só apaga pasta vazia; se sobrou algo, falha e fica.
-                    try { dir.Delete(); }
-                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                    // Só apaga pasta vazia; se sobrou algo, falha e fica.
+                    SafePath.DeleteInside(dir.FullName, realRoot!, directory: true);
                 }
             }
             else if (item is FileInfo file && file.LastWriteTimeUtc < cutoffUtc)
@@ -101,7 +106,8 @@ public static class Cleanup
                 long size = file.Length;
                 try
                 {
-                    if (delete) file.Delete();
+                    if (delete && !SafePath.DeleteInside(file.FullName, realRoot!, directory: false))
+                        throw new IOException(); // em uso, protegido ou fora da pasta: conta como pulado
                     total += new SweepResult(1, size, 0);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)

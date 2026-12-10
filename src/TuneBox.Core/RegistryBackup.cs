@@ -29,9 +29,9 @@ public static class RegistryBackup
             text.Append("\r\n");
         }
 
-        Directory.CreateDirectory(folder);
         string path = Path.Combine(folder, $"{now:yyyy-MM-dd_HH-mm-ss}_{action}.reg");
-        File.WriteAllText(path, text.ToString(), Encoding.Unicode); // o formato 5.00 é UTF-16 com BOM
+        // O formato 5.00 é UTF-16 com BOM. Gravação conferida: recusa se a pasta for um atalho.
+        SafePath.WriteText(path, text.ToString(), Encoding.Unicode, append: false);
         return path;
     }
 
