@@ -9,7 +9,8 @@ namespace TuneBox.Core;
 
 // Um programa do Windows com argumentos fixos. "Arguments" é uma lista: cada item chega ao programa
 // como um argumento separado, sem passar por um interpretador de comandos.
-public sealed record SystemCommand(string Exe, string[] Arguments)
+//   OneIsOk: o código 1 também conta como "deu certo" (ver RepairCommands).
+public sealed record SystemCommand(string Exe, string[] Arguments, bool OneIsOk = false)
 {
     // Um record compara listas pelo endereço; aqui interessa o conteúdo.
     public bool Equals(SystemCommand? other) => other is not null && Exe == other.Exe && Arguments.SequenceEqual(other.Arguments);
@@ -162,7 +163,9 @@ public static class Network
     public static IReadOnlyList<SystemCommand> RepairCommands { get; } =
     [
         new(Netsh, ["winsock", "reset"]),
-        new(Netsh, ["int", "ip", "reset"]),
+        // Num Windows limpo ele redefine tudo, falha em um item protegido ("Acesso negado"),
+        // pede para reiniciar e sai com 1 (achado na VM, 10/12/2026).
+        new(Netsh, ["int", "ip", "reset"], OneIsOk: true),
         new(System32("ipconfig.exe"), ["/flushdns"]),
     ];
 
@@ -220,10 +223,12 @@ public static class Network
         foreach (SystemCommand c in commands)
         {
             int code = RunAllowFail(c);
-            if (code != 0)
+            if (!Succeeded(c, code))
                 throw new InvalidOperationException($"{Path.GetFileName(c.Exe)} {string.Join(' ', c.Arguments)} terminou com o código {code}.");
         }
     }
+
+    public static bool Succeeded(SystemCommand c, int code) => code == 0 || (code == 1 && c.OneIsOk);
 
     private static int RunAllowFail(SystemCommand c)
     {

@@ -102,6 +102,19 @@ public sealed class NetworkTests : IDisposable
         ], Network.RepairCommands);
     }
 
+    // Achado da VM (10/12/2026): num Windows limpo, "netsh int ip reset" redefine tudo, falha em
+    // um item protegido ("Acesso negado"), pede para reiniciar e sai com 1. O app dizia "não foi
+    // possível" e nem limpava o cache de DNS. Só esse comando aceita o 1; os outros, só o 0.
+    [Fact]
+    public void Na_rede_so_o_reset_do_ip_aceita_o_codigo_1()
+    {
+        Assert.Equal([false, true, false], Network.RepairCommands.Select(c => c.OneIsOk));
+        Assert.True(Network.Succeeded(new SystemCommand(Netsh, ["int", "ip", "reset"], OneIsOk: true), 1));
+        Assert.False(Network.Succeeded(new SystemCommand(Netsh, ["winsock", "reset"]), 1));
+        Assert.False(Network.Succeeded(new SystemCommand(Netsh, ["int", "ip", "reset"], OneIsOk: true), 2));
+        Assert.True(Network.Succeeded(new SystemCommand(Netsh, ["winsock", "reset"]), 0));
+    }
+
     [Fact]
     public void Redefinir_o_Update_renomeia_a_pasta_de_downloads_e_apaga_a_fila_do_BITS()
     {
