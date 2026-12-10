@@ -179,6 +179,20 @@ public static class Network
              "Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe"]),
     ];
 
+    // Roda o reparo do winget ("run" = Run no app; outro nos testes). Na VM falhou uma vez em três,
+    // logo depois de ligar (a Loja atualizando o Instalador de Aplicativos): a mensagem pede para
+    // esperar e tentar de novo, no lugar da linha de comando.
+    public static int RepairWinget(Action<IEnumerable<SystemCommand>> run)
+    {
+        try { run(WingetRepairCommands); }
+        catch (InvalidOperationException)
+        {
+            throw new InvalidOperationException("O Windows não terminou o reparo agora. Espere alguns minutos e tente de novo: " +
+                "logo depois de ligar o PC, a Loja pode estar atualizando o Instalador de Aplicativos.");
+        }
+        return AdminCode.Done;
+    }
+
     // Os serviços que o Windows Update usa, na ordem de parar (BITS baixa, wuauserv instala,
     // cryptsvc confere as assinaturas). Religam na ordem contrária.
     private static readonly string[] UpdateServices = ["bits", "wuauserv", "cryptsvc"];
@@ -289,7 +303,7 @@ public static class Network
             "Restaura as fontes de pacotes do winget (winget source reset) e registra de novo o Instalador de Aplicativos que já está no PC. Não baixa nada. Pede administrador.",
             Risk.Safe, Evidence.Plausible, RequiresAdmin: true, Reversible: false,
             "Não precisa desfazer: as fontes voltam ao padrão do winget.",
-            () => { Run(WingetRepairCommands); return AdminCode.Done; });
+            () => RepairWinget(Run));
         yield return Hosts.CatalogAction();
     }
 }

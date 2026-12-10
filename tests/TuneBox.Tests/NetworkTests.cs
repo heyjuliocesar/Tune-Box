@@ -144,6 +144,22 @@ public sealed class NetworkTests : IDisposable
         Network.ResetUpdateFolders(Path.Combine(_pasta, "nao-existe"), Path.Combine(_pasta, "tambem-nao"));
     }
 
+    // QA na VM: o reparo falhou uma vez em três (logo depois de ligar o PC). O reparo não muda;
+    // a mensagem diz para esperar e tentar de novo.
+    [Fact]
+    public void Reparar_o_winget_que_falha_pede_para_esperar_e_tentar_de_novo()
+    {
+        var e = Assert.Throws<InvalidOperationException>(() =>
+            Network.RepairWinget(_ => throw new InvalidOperationException("powershell.exe ... terminou com o código 1.")));
+        Assert.Contains("Espere", e.Message);
+        Assert.Contains("tente de novo", e.Message);
+        Assert.DoesNotContain("powershell", e.Message);
+
+        IEnumerable<SystemCommand>? rodou = null;
+        Assert.Equal(AdminCode.Done, Network.RepairWinget(c => rodou = c));
+        Assert.Same(Network.WingetRepairCommands, rodou); // o reparo em si é o mesmo
+    }
+
     [Fact]
     public void Reparar_o_winget_nao_baixa_nada()
     {
