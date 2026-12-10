@@ -144,10 +144,11 @@ public sealed class SecurityTests : IDisposable
     {
         string arquivo = Path.Combine(_pasta, "history.jsonl");
         File.WriteAllText(arquivo, "{}\n");
-        var administradores = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
-        var sistema = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        // Confiável aqui só o "Serviço local": o dono do arquivo (a conta que roda o teste, ou
+        // Administradores quando o teste roda como administrador, como no GitHub) não está na lista.
+        var servicoLocal = new SecurityIdentifier(WellKnownSidType.LocalServiceSid, null);
 
-        History.SetAsideForeignFiles(_pasta, [administradores, sistema]);
+        History.SetAsideForeignFiles(_pasta, [servicoLocal]);
 
         Assert.False(File.Exists(arquivo));
         Assert.Single(Directory.GetFiles(_pasta, "history.jsonl.*"));
