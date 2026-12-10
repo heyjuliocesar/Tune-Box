@@ -29,9 +29,14 @@ As regras que protegem isso:
   `C:\Program Files\WindowsApps`.
 - O Desfazer que roda como administrador só vale para o Histórico em `C:\ProgramData\TuneBox`,
   que só administradores alteram.
+- Variáveis de ambiente que fazem o .NET carregar código de fora ou gravar arquivos
+  (`DOTNET_*`, `COMPlus_*`, `CORECLR_*`, `COREHOST_*`, `COR_*`): com uma delas na conta, o app avisa e
+  não pede administrador; aberto já como administrador com uma delas, avisa e fecha.
+- O que o app copia para uma pasta escolhida por você (a cópia dos drivers) é copiado pela sua
+  conta comum, não como administrador.
 - O app não envia dados para fora do PC.
 
-A revisão de segurança da 2.0, com o que foi corrigido e o que ficou aberto, está em
+As duas revisões de segurança da 2.0, com o que foi corrigido e o que ficou aberto, estão em
 [docs/seguranca-2.0.md](docs/seguranca-2.0.md).
 
 **Limite conhecido:** o app é portátil. Extraia em `C:\Program Files\TuneBox`, e não numa pasta

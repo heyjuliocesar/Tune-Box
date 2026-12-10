@@ -191,9 +191,66 @@ Os caminhos normais continuam funcionando com o Histórico protegido (todos PASS
 `-Teste hosts` (gravar e Desfazer), `-Teste dns` (Cloudflare e Desfazer) e `-Teste ajustes-maquina`
 (tela azul detalhada, Recall e Otimização de Entrega, e os Desfazer).
 
+## Segunda revisão (10/12/2026)
+
+Uma segunda revisão, sem confiar no texto acima, achou 7 problemas. Todos foram corrigidos com
+o teste que reproduz o ataque escrito antes (`tests/TuneBox.Tests/SecondReviewTests.cs`, visto
+falhando) e provados na VM com `-Teste seguranca2` e `-Teste id-copiado`, antes (FALHOU) e depois
+(PASSOU) da correção.
+
+| # | Problema | Gravidade | Correção |
+|---|----------|-----------|----------|
+| R2-1 | Variáveis de ambiente da conta (`DOTNET_STARTUP_HOOKS`, profiler, rastreamento do .NET) chegavam ao app administrador: um programa comum rodava código como administrador | alta | `StartupHookSupport=false` no projeto; antes de pedir administrador o app lê o próprio ambiente e o registro da conta (`HKCU\Environment` e `Volatile Environment`) e, com uma variável suspeita, avisa e não pede; aberto já como administrador com uma delas, avisa e fecha (`SafeEnvironment`, `App.xaml.cs`) |
+| R2-2 | Registro no Histórico da conta com o Id copiado de um registro protegido ganhava Desfazer de administrador com o texto do atacante | média | `History.Read`: Id repetido vale só no arquivo mais confiável (o protegido) |
+| R2-3 | Com o app administrador, o grupo Administradores contava como "sua conta" nas tarefas agendadas: o Desfazer plantado desligava tarefa de outro programa | média | `ScheduledTasks.UserIdentities` tira esse grupo |
+| R2-4 | A cópia dos drivers para a pasta escolhida rodava como administrador num destino de nome previsível: uma junção plantada levava os arquivos para `C:\Windows` | média | A cópia é um script do PowerShell rodado pela conta comum (`DriverBackup.CopyAsUserAsync`) |
+| R2-5 | Subpasta (`logs`) plantada em `C:\ProgramData\TuneBox` antes do app continuava da conta comum: os relatórios do Reparo iam para onde ela apontasse | baixa | `SetAsideForeignFiles` põe de lado subpastas de outro dono e todo atalho de pasta |
+| R2-6 | Corrida em `SafePath.WriteText`: entre conferir a pasta e criar o arquivo, ela podia virar junção | baixa | A pasta fica aberta sem permitir renomear nem apagar até o fim da gravação |
+| R2-7 | Marca "Desfez"/"Não aconteceu" plantada na conta escondia o Desfazer de um registro protegido | baixa | Marca só vale para registro do mesmo arquivo |
+
+**Mesma família do R2-1, conferida:** o gancho (`DOTNET_STARTUP_HOOKS`) rodou na cópia publicada
+(confirmado) e agora é ignorado; o rastreamento (`DOTNET_EnableEventPipe` +
+`DOTNET_EventPipeOutputPath`) gravou 3,8 MB onde a variável mandou (confirmado: serve de prova na
+VM); o despejo de memória (`DOTNET_DbgEnableMiniDump`, o `createdump.exe` vai junto) e o profiler
+(`CORECLR_PROFILER_PATH`) não foram provados (o profiler pede uma DLL nativa, e não há compilador
+de C aqui), mas são barrados do mesmo jeito, porque o app recusa todo `DOTNET_*`, `COMPlus_*`,
+`CORECLR_*`, `COREHOST_*` e `COR_*` (menos `DOTNET_CLI_*`, `DOTNET_NOLOGO` e
+`DOTNET_SKIP_FIRST_TIME_EXPERIENCE`, do comando `dotnet`). O Windows App SDK
+(`MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY`): o próprio SDK grava essa variável com a pasta do
+app antes do nosso código, por cima de qualquer valor de fora; testado no PC sem efeito.
+
+**Achados da VM durante as correções:**
+
+- O processo administrador não recebe o ambiente do processo que pediu, e sim o da conta, lido do
+  registro. Limpar o próprio ambiente não bastava: o rastreamento ainda gravava em `C:\Windows`.
+  Por isso a etapa comum passou a ler o registro e recusar.
+- A recusa do Desfazer de tarefa (da primeira revisão) lançava um erro que a tela não tratava, e o
+  app fechava. Agora a tela diz "Esta tarefa não pode ser mudada pela sua conta".
+
+**Provas na VM (todas PASSOU depois da correção):** `seguranca2` (R2-1 a R2-7, 10 conferências),
+`id-copiado`, `abrir`, `hosts`, `dns`, `ajustes-maquina`, `drivers` (cópia normal para
+`C:\Backup`, pela conta comum) e `seguranca` (primeira revisão). Resultados de antes em
+`resultados\seguranca2-antes` e `resultados\id-copiado-antes`.
+
+**O que continua aberto:**
+
+- **Abrir direto como administrador** (o "Executar como administrador", um atalho com essa opção ou
+  a marca de compatibilidade `RUNASADMIN` que um programa comum grava em `HKCU`): o .NET lê as
+  variáveis antes do nosso código. O gancho não roda mais e o app fecha com o aviso, mas o
+  rastreamento chega a gravar o arquivo onde a variável manda (provado na VM). Fechar isso pede um
+  lançador nativo ou o app compilado em código nativo (NativeAOT), que exigem baixar ferramentas.
+- **O executável não é assinado**: um programa comum pode mostrar uma janela de administrador
+  falsa com o nome "TuneBox.App". Na mesma conta, a janela de administrador do Windows não é uma
+  barreira de segurança; assinar o app é o que deixaria o pedido verificável.
+- Itens 3 (DLL na pasta do app) e 9 (código de saída do winget no Temp), como antes.
+- Não verificado: o winget antigo de outra versão (troca por uma versão vulnerável do Instalador
+  de Aplicativo) ficou como hipótese.
 ## Pronto para a semana de uso?
 
-Sim. Os dois problemas sérios (winget e Desfazer pelo Histórico editável) estão fechados e
-provados na VM, e os Desfazer normais seguem funcionando. Para a semana: **extraia o TuneBox em
+Sim. Os problemas sérios das duas revisões (winget, Desfazer pelo Histórico editável e as
+variáveis de ambiente do .NET) estão fechados e provados na VM, e os Desfazer normais seguem funcionando. Para a semana: **extraia o TuneBox em
 `C:\Program Files\TuneBox`** (item 3), porque esse é o único caminho aberto que ainda permite a
 um programa comum rodar código como administrador.
+
+E abra o TuneBox sempre com o duplo clique, sem "Executar como administrador": é o caminho que
+confere as variáveis de ambiente antes de pedir administrador.

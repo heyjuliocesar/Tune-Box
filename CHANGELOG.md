@@ -20,6 +20,13 @@ as versões abaixo existem só no código.
 - Revisão de segurança ([docs/seguranca-2.0.md](docs/seguranca-2.0.md)): o winget só roda da pasta
   protegida do Windows; o Desfazer que roda como administrador só vale para o Histórico protegido;
   a limpeza e as gravações não seguem atalhos de pasta.
+- Segunda revisão de segurança: o .NET do app ignora a variável `DOTNET_STARTUP_HOOKS`; antes de
+  pedir administrador o app confere as variáveis da conta que mudam o .NET e, com uma delas, avisa
+  e não vira administrador; o Histórico não aceita registro com Id copiado do Histórico
+  protegido; a cópia dos drivers roda pela conta comum; as tarefas agendadas "da sua conta" não
+  contam o grupo Administradores; subpastas plantadas em `C:\ProgramData\TuneBox` são postas de
+  lado; a gravação na pasta da conta não deixa trocar a pasta no meio; a recusa do Desfazer de
+  uma tarefa de outro programa não fecha mais o app.
 
 ## 1.10 (09/12/2026)
 
