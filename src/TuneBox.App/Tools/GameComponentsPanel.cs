@@ -68,7 +68,7 @@ internal sealed class GameComponentsPanel : UserControl
     {
         List<GameComponent> chosen = Boxes.Where(b => b.IsChecked == true).Select(b => (GameComponent)b.Tag).ToList();
         if (chosen.Count == 0 || _job.Blocked || !Winget.IsInstalled) return;
-        bool common = Winget.ViaCommonAccount(App.IsAdmin, asAdmin: false, App.SameAccount);
+        bool common = GameComponents.ViaCommonAccount(App.IsAdmin, App.SameAccount);
         ActionCatalog.TryGet(GameComponents.ActionId, out CatalogAction? action);
         if (!await Ui.ConfirmAsync(XamlRoot,
                 chosen.Count == 1 ? "Instalar 1 componente?" : $"Instalar {chosen.Count} componentes?",
