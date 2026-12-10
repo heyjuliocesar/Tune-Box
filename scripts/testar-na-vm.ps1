@@ -103,7 +103,7 @@ if ($Teste -eq 'recusar-admin') {
     Rodar $s ($expandir + @"
 New-Item -ItemType Directory -Force '$saidaVm' | Out-Null
 `$a = New-ScheduledTaskAction -Execute C:\TuneBox\app\TuneBox.App.exe
-`$p = New-ScheduledTaskPrincipal -UserId tbteste -LogonType Interactive -RunLevel Limited
+`$p = New-ScheduledTaskPrincipal -UserId "`$env:COMPUTERNAME\tbteste" -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask TuneBoxComum -Action `$a -Principal `$p -Force | Out-Null
 Start-ScheduledTask TuneBoxComum
 "@) 5 | Out-Null
@@ -117,7 +117,11 @@ Start-ScheduledTask TuneBoxComum
 Set-Content `$r 'teste: recusar-admin'
 `$p = Get-Process TuneBox.App -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
 Add-Content `$r (`$(if (`$p) { 'PASSOU' } else { 'FALHOU' }) + '|depois do Nao, o app continua aberto: ' + [bool]`$p)
-Add-Content `$r (`$(if (`$p.MainWindowTitle -like '*sem administrador*') { 'PASSOU' } else { 'FALHOU' }) + '|o titulo avisa: ' + `$p.MainWindowTitle)
+# O titulo e desenhado pelo app (o da janela do Windows e so "TuneBox"): le o texto pela acessibilidade.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+`$c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), 'TuneBox (sem administrador)'
+`$t = if (`$p) { [System.Windows.Automation.AutomationElement]::FromHandle(`$p.MainWindowHandle).FindFirst([System.Windows.Automation.TreeScope]::Descendants, `$c) }
+Add-Content `$r (`$(if (`$t) { 'PASSOU' } else { 'FALHOU' }) + '|o titulo avisa: TuneBox (sem administrador)')
 Get-Process TuneBox.App -ErrorAction SilentlyContinue | Stop-Process -Force
 "@ 5
 }

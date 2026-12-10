@@ -1,10 +1,10 @@
-# Roda DENTRO da maquina virtual (pela fila, como administrador, na area de trabalho). Abre o
+﻿# Roda DENTRO da maquina virtual (pela fila, como administrador, na area de trabalho). Abre o
 # TuneBox, CONFIRMA as acoes de verdade e confere o Windows antes e depois. Nunca rode no PC de
 # verdade: este script altera o sistema. Quem chama e o scripts\testar-na-vm.ps1.
 # Cada conferencia vira uma linha "PASSOU|..." ou "FALHOU|..." em <Saida>\resultado.txt.
 param(
     [Parameter(Mandatory)][ValidateSet('ajustes-maquina', 'dns', 'reparos', 'hosts', 'hibernacao', 'drivers', 'componentes',
-        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir')][string]$Teste,
+        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir', 'ponto')][string]$Teste,
     [Parameter(Mandatory)][string]$Saida
 )
 $ErrorActionPreference = 'Stop'
@@ -175,7 +175,7 @@ try {
         'reparos' {
             Tela reparos
             Acionar 'Reparar a rede'; Confirmar 'rede-confirmacao'
-            Ok (Esperar-Texto 'Reparar a rede: feito.' 120) 'Reparar a rede: feito'
+            Ok (Esperar-Texto '*Reparar a rede: feito*' 120) "Reparar a rede: $(Texto '*Reparar a rede:*')"
             Ok ([bool](Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\WinSock2\Parameters' -ErrorAction SilentlyContinue)) 'o Winsock continua no registro'
             Acionar 'Redefinir o Windows Update'; Confirmar 'update-confirmacao'
             Ok (Esperar-Texto 'Redefinir o Windows Update: feito.' 300) 'Redefinir o Windows Update: feito'
@@ -213,8 +213,15 @@ try {
             $f = "$env:SystemDrive\hiberfil.sys"
             function Estado { "ligada=$(Reg $pw HibernateEnabled) arquivo=$(if (Test-Path $f -PathType Leaf) { [math]::Round((Get-Item $f -Force).Length / 1GB, 2) } else { 'nao' }) GB" }
             Nota "antes: $(Estado)"
-            if ((Reg $pw HibernateEnabled) -ne 1) { powercfg /hibernate on; Nota "liguei antes pelo powercfg: $(Estado)" }
+            if ((Reg $pw HibernateEnabled) -ne 1) { try { powercfg /hibernate on 2>&1 | Out-Null } catch { }; Nota "tentei ligar antes pelo powercfg: $(Estado)" }
             Tela limpeza; Foto 'tela'
+            if ($null -eq (Reg $pw HibernateEnabled)) {
+                # A VM do Hyper-V nao tem hibernacao ("o firmware do sistema nao oferece suporte").
+                $b = $null; foreach ($e in Todos) { if ($e.Current.Name -like '*hiberna*o' -and $e.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button) { $b = $e; break } }
+                Ok ($b -and -not $b.Current.IsEnabled -and (Texto '*n*o informou*hiberna*')) 'sem hibernacao no PC: o botao fica desligado e a tela avisa'
+                Nota 'sem prova na VM: desligar e ligar a hibernacao (o Hyper-V nao oferece hibernacao a maquina)'
+                break
+            }
             Acionar 'Desligar a hiberna*o'; Confirmar 'desligar-confirmacao'
             Start-Sleep -Seconds 3
             Ok ((Reg $pw HibernateEnabled) -eq 0 -and -not (Test-Path $f)) "Desligar: $(Estado)"
@@ -233,18 +240,31 @@ try {
             # A janela de escolher pasta do Windows.
             $picker = $null
             $ok = Esperar {
-                $script:picker = $UIA::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
-                    Where-Object { $_.Current.ClassName -eq '#32770' } | Select-Object -First 1
+                # Pode ser filha da area de trabalho ou da janela do app: procura em toda a arvore.
+                $cond = New-Object System.Windows.Automation.AndCondition (
+                    (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), 'Selecionar pasta'),
+                    (New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ControlTypeProperty), ([System.Windows.Automation.ControlType]::Window)))
+                $script:picker = $UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
                 $null -ne $script:picker } 180
             Foto-Tela 'janela-de-pasta'
             Ok $ok 'a janela de escolher pasta abre com o app como administrador'
             if ($ok) {
-                $campo = $script:picker.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
-                    Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit } | Select-Object -Last 1
-                $x = $null; $campo.TryGetCurrentPattern($Valor, [ref]$x) | Out-Null; $x.SetValue('C:\Backup')
+                # A janela abre com o cursor no campo "Pasta:": digita o caminho pelo teclado.
+                Start-Sleep -Seconds 2; [System.Windows.Forms.SendKeys]::SendWait('C:\Backup'); Start-Sleep -Seconds 1
                 $botao = $script:picker.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
-                    Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $_.Current.Name -like 'Selecionar*' } | Select-Object -First 1
-                $y = $null; $botao.TryGetCurrentPattern($Invoke, [ref]$y) | Out-Null; $y.Invoke()
+                    Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $_.Current.AutomationId -eq '1' } | Select-Object -First 1   # 1 = o botao OK das janelas do Windows
+                if (-not $botao) {
+                    $script:picker.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+                        Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button } |
+                        ForEach-Object { "botao na janela: '$($_.Current.Name)' id='$($_.Current.AutomationId)'" }
+                    # Sem o botao: Enter entra na pasta; Tab vai ao "Selecionar pasta" e o espaco aperta.
+                    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Seconds 2
+                    [System.Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep -Milliseconds 500
+                    [System.Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Seconds 2
+                    Foto-Tela 'depois-de-escolher'
+                }
+                else { "botao: $($botao.Current.Name)" }
+                if ($botao) { $y = $null; $botao.TryGetCurrentPattern($Invoke, [ref]$y) | Out-Null; $y.Invoke() }
                 $fim = Esperar-Texto '*Pasta: C:\Backup*' 300
                 Foto 'depois'
                 $pasta = Get-ChildItem C:\Backup -Directory | Select-Object -First 1
@@ -266,7 +286,7 @@ try {
             Foto 'depois'
             Ok ($msg -like '*Instalado.*' -or $msg -like '*J* estava instalado*') "resultado na tela: $msg"
             Ok ([bool](& $vc)) "Visual C++ x64 no Windows: $(@(& $vc).DisplayName -join '; ')"
-            Ok (Historico-Tem 'Visual C++') 'a instalacao foi para o Historico'
+            Ok (Historico-Tem 'Visual C') 'a instalacao foi para o Historico'   # o JSON grava o "+" como +
         }
 
         'aparencia-conta' {
@@ -307,6 +327,12 @@ try {
             }
             Tela limpeza
             Start-Sleep -Seconds 8
+            # Os itens de administrador vem desmarcados: marca todos.
+            foreach ($e in Todos) {
+                $x = $null
+                if ($e.Current.ControlType -eq [System.Windows.Automation.ControlType]::CheckBox -and $e.Current.IsEnabled -and
+                    $e.TryGetCurrentPattern($Toggle, [ref]$x) -and $x.Current.ToggleState -eq 'Off') { "marquei: $($e.Current.Name)"; $x.Toggle(); Start-Sleep -Milliseconds 300 }
+            }
             Foto 'medido'
             Acionar 'Limpar o que est* marcado'; Confirmar 'confirmacao'
             Esperar { (Texto '*Limpeza conclu*') -or (Texto '*liberad*') } 300 | Out-Null
@@ -350,14 +376,27 @@ try {
                 Ok (-not (Achar $Invoke 'Aplicar este perfil')) "$($nome.Split('.')[0]): aplicado ($(Estado))"
             }
             # Hipotese 2: AutoGameModeEnabled e o interruptor Modo de Jogo das Configuracoes.
-            $gm = Reg $gb AutoGameModeEnabled
-            Start-Process 'ms-settings:gaming-gamemode'; Start-Sleep -Seconds 6
-            $cfg = $UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, 'Configurações')))
-            $sw = if ($cfg) { $cfg.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $_.Current.AutomationId -like '*Toggle*' -or $_.Current.Name -like 'Modo de Jogo' } | Select-Object -First 1 }
-            $x = $null; $estadoCfg = if ($sw -and $sw.TryGetCurrentPattern($Toggle, [ref]$x)) { $x.Current.ToggleState } else { 'nao li' }
-            Foto-Tela 'configuracoes-modo-de-jogo'
-            Nota "AutoGameModeEnabled=$gm; interruptor das Configuracoes: $estadoCfg"
-            Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
+            # Le o interruptor nas Configuracoes; depois grava 0 (so na VM) e le de novo.
+            function Interruptor([string]$foto) {
+                Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2
+                Start-Process 'ms-settings:gaming-gamemode'; Start-Sleep -Seconds 8
+                $cfg = $UIA::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, 'Configurações')))
+                $estado = 'nao li'
+                if ($cfg) {
+                    foreach ($e in $cfg.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+                        $x = $null; if ($e.TryGetCurrentPattern($Toggle, [ref]$x)) { $estado = $x.Current.ToggleState; break }
+                    }
+                }
+                Foto-Tela $foto
+                Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
+                $estado
+            }
+            $antes = Interruptor 'configuracoes-modo-de-jogo'
+            Nota "AutoGameModeEnabled='$(Reg $gb AutoGameModeEnabled)'; interruptor: $antes"
+            Set-ItemProperty $gb AutoGameModeEnabled 0 -Type DWord
+            $depois = Interruptor 'configuracoes-modo-de-jogo-com-0'
+            Ok ("$antes" -eq 'On' -and "$depois" -eq 'Off') "AutoGameModeEnabled e o interruptor Modo de Jogo (sem valor: $antes; com 0: $depois)"
+            Remove-ItemProperty $gb AutoGameModeEnabled
             Desfazer '*perfil*'
             Nota "depois de desfazer o ultimo: $(Estado)"
         }
@@ -376,6 +415,21 @@ try {
             }
             $pontos = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue)
             Nota "pontos de restauracao no Windows: $($pontos.Count) $(($pontos | ForEach-Object Description) -join '; ')"
+        }
+
+        'ponto' {
+            # Windows recem-instalado vem com a Protecao do Sistema desligada: liga (so na VM) e
+            # roda o reparo mais curto, que cria o ponto de restauracao antes.
+            Enable-ComputerRestore -Drive "$env:SystemDrive\"
+            $antes = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue).Count
+            Tela reparo
+            Acionar 'Rodar: Examinar o disco do sistema'; Confirmar 'confirmacao'
+            Esperar { -not (Texto '*Rodando*') -and (Achar $Invoke 'Rodar: Examinar o disco do sistema') } 600 | Out-Null
+            Start-Sleep -Seconds 2
+            Foto 'depois'
+            $pontos = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue)
+            Ok ($pontos.Count -gt $antes) "ponto de restauracao criado: $(($pontos | ForEach-Object Description) -join '; ')"
+            Ok (-not (Texto '*N*o foi poss*vel criar o ponto*')) 'a tela nao diz que o ponto falhou'
         }
     }
 }
