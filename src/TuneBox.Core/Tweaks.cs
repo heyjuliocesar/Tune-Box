@@ -66,9 +66,6 @@ public static class Tweaks
                 new(@"Control Panel\Mouse", "MouseThreshold1", Text, "0", "6"),
                 new(@"Control Panel\Mouse", "MouseThreshold2", Text, "0", "10"),
             ], SignOut: true),
-        new("sem-widgets", "Esconder os Widgets",
-            "Tira o botão de Widgets (notícias e clima) da barra de tarefas. É uma regra do PC inteiro: vale para todas as contas.",
-            Hive.Machine, [new(@"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", DWord, 0, null)]),
         new("tela-azul-detalhada", "Tela azul detalhada",
             "Se o Windows travar com a tela azul, ela mostra o código e os detalhes do erro no lugar da carinha triste. Ajuda a pesquisar a causa.",
             Hive.Machine,
@@ -110,6 +107,12 @@ public static class Tweaks
     ];
 
     public static IEnumerable<Tweak> All => Appearance.Concat(PrivacyExtra);
+
+    // Widgets não é ajuste: o Windows proíbe gravar a regra AllowNewsAndInterests até para
+    // administrador (achado na VM, 10/12/2026). O botão só abre as Configurações da barra de tarefas.
+    public static Shortcut WidgetsShortcut { get; } = new("widgets", "Widgets na barra de tarefas",
+        "Para esconder o botão de Widgets (notícias e clima), desligue \"Widgets\" nas Configurações da barra de tarefas. O TuneBox só abre essa tela.",
+        "ms-settings:taskbar");
 
     public static IReadOnlyList<string> Keys(Tweak tweak) =>
         tweak.Values.Select(v => v.KeyToRemove ?? v.SubKey).Distinct().ToList();

@@ -31,6 +31,11 @@ internal sealed class AppearanceView : UserControl
         });
         page.Children.Add(_state);
         page.Children.Add(_list);
+        // Widgets: só abre as Configurações (não muda nada, por isso sem confirmação).
+        var widgets = new Button { Content = "Abrir as Configurações" };
+        AutomationProperties.SetName(widgets, "Abrir: " + Tweaks.WidgetsShortcut.Name);
+        widgets.Click += async (_, _) => _state.Text = await ShortcutsView.OpenAsync(Tweaks.WidgetsShortcut);
+        page.Children.Add(Ui.ActionRow(Tweaks.WidgetsShortcut.Name, Tweaks.WidgetsShortcut.What, widgets, wrap: true));
         page.Children.Add(Ui.ActionRow("Reiniciar o Explorador",
             "O menu do botão direito completo só aparece depois disso. A barra de tarefas some por alguns segundos.", restart, wrap: true));
         Content = page;
@@ -48,7 +53,7 @@ internal sealed class AppearanceView : UserControl
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
         {
-            _state.Text = "Não foi possível ler os ajustes: " + e.Message;
+            _state.Text = "Não foi possível ler os ajustes: " + Failure.Explain(e);
         }
     }
 
@@ -68,7 +73,7 @@ internal sealed class AppearanceView : UserControl
         }
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
         {
-            _state.Text = "Não foi possível reiniciar o Explorador: " + e.Message;
+            _state.Text = "Não foi possível reiniciar o Explorador: " + Failure.Explain(e);
         }
     }
 }

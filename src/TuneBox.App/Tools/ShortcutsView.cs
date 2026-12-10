@@ -32,7 +32,8 @@ internal sealed class ShortcutsView : UserControl
         Content = page;
     }
 
-    private static async Task<string> OpenAsync(Shortcut s)
+    // Também usada pela tela Aparência e uso (o botão dos Widgets).
+    internal static async Task<string> OpenAsync(Shortcut s)
     {
         try
         {
@@ -45,7 +46,7 @@ internal sealed class ShortcutsView : UserControl
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            return "Não foi possível abrir " + s.Name + ": " + e.Message;
+            return "Não foi possível abrir " + s.Name + ": " + Failure.Explain(e);
         }
     }
 }

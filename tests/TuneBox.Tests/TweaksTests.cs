@@ -36,7 +36,7 @@ public sealed class TweaksTests : IDisposable
     {
         Assert.Equal(
             ["barra-esquerda", "sem-visao-tarefas", "sem-busca", "menu-classico", "segundos-relogio",
-             "finalizar-tarefa", "menus-sem-atraso", "mouse-sem-aceleracao", "sem-widgets", "tela-azul-detalhada"],
+             "finalizar-tarefa", "menus-sem-atraso", "mouse-sem-aceleracao", "tela-azul-detalhada"],
             Tweaks.Appearance.Select(t => t.Id));
         Assert.Equal(["dicas-tela-bloqueio", "apps-sugeridos", "localizacao", "recall", "otimizacao-entrega"],
             Tweaks.PrivacyExtra.Select(t => t.Id));
@@ -49,10 +49,20 @@ public sealed class TweaksTests : IDisposable
     }
 
     [Fact]
-    public void So_widgets_tela_azul_recall_e_otimizacao_de_entrega_sao_do_PC()
+    public void So_tela_azul_recall_e_otimizacao_de_entrega_sao_do_PC()
     {
-        Assert.Equal(["sem-widgets", "tela-azul-detalhada", "recall", "otimizacao-entrega"],
+        Assert.Equal(["tela-azul-detalhada", "recall", "otimizacao-entrega"],
             Tweaks.All.Where(t => t.Hive == Hive.Machine).Select(t => t.Id));
+    }
+
+    // QA na VM (10/12/2026): o Windows proíbe gravar AllowNewsAndInterests até para administrador.
+    // O ajuste saiu; no lugar, um atalho para as Configurações da barra de tarefas.
+    [Fact]
+    public void Widgets_e_so_um_atalho_para_as_configuracoes_da_barra()
+    {
+        Assert.DoesNotContain(Tweaks.All, t => t.Values.Any(v => v.SubKey.Contains(@"Microsoft\Dsh", StringComparison.OrdinalIgnoreCase)));
+        Assert.Equal("ms-settings:taskbar", Tweaks.WidgetsShortcut.Target);
+        Assert.False(ActionCatalog.TryGet("ajuste.sem-widgets.aplicar", out _));
     }
 
     [Fact]
