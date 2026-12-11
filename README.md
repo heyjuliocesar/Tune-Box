@@ -4,6 +4,11 @@
 ajustes e os consertos do Windows, com um menu que parece o de um videogame. É grátis, de código
 aberto e em português.
 
+[![Baixar o TuneBox](https://img.shields.io/badge/Baixar_o_TuneBox-7C3AED?style=for-the-badge)](https://github.com/heyjuliocesar/Tune-Box/releases/download/v2.1.1/TuneBox-Setup.exe)
+
+**[Baixar o TuneBox 2.1.1](https://github.com/heyjuliocesar/Tune-Box/releases/download/v2.1.1/TuneBox-Setup.exe)** (63 MB, para Windows 11). É uma versão de teste; veja
+[como instalar](#como-instalar).
+
 Antes de mudar qualquer coisa, ele diz **o que vai acontecer**, **qual é o risco** e **como
 desfazer**. Quem decide é você.
 
@@ -30,10 +35,10 @@ Tudo o que o TuneBox muda fica no **Histórico**. O que tem volta mostra o botã
 
 ## Como instalar
 
-> A versão para baixar **ainda não foi publicada**: o autor está testando a 2.1. Quando sair, ela
-> vai aparecer na página [Releases](https://github.com/heyjuliocesar/Tune-Box/releases).
+> Esta é uma **versão de teste**: pode ter falhas. Guarde uma cópia do que for importante antes.
 
-1. Baixe o arquivo **TuneBox-Setup.exe** na página Releases.
+1. Baixe o arquivo **[TuneBox-Setup.exe](https://github.com/heyjuliocesar/Tune-Box/releases/download/v2.1.1/TuneBox-Setup.exe)**. Todas as versões ficam na página
+   [Releases](https://github.com/heyjuliocesar/Tune-Box/releases).
 2. Abra o arquivo, aceite o pedido do Windows e clique em **Instalar**.
 3. Abra o **TuneBox** pelo atalho na área de trabalho.
 
@@ -139,5 +144,5 @@ tasks of third-party programs on and off (with a protected Undo), updates apps w
 Windows permission prompt, and adds an installer. Full history in [CHANGELOG.md](CHANGELOG.md)
 (Portuguese).
 
-Status: 2.1.1, in testing by the author; no release published yet. The interface is in Brazilian
-Portuguese.
+Status: 2.1.1 is available as a pre-release on the [Releases](https://github.com/heyjuliocesar/Tune-Box/releases) page. The interface is in
+Brazilian Portuguese.

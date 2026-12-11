@@ -4,3 +4,6 @@ obj/
 *.user
 TestResults/
 dist/
+# Material interno de trabalho: fica só no PC do autor.
+CLAUDE.md
+docs/superpowers/

@@ -1,7 +1,7 @@
 # Mudanças
 
-O que mudou em cada versão, do mais novo para o mais antigo. Ainda não há release para baixar:
-as versões abaixo existem só no código.
+O que mudou em cada versão, do mais novo para o mais antigo. A primeira para baixar é a
+2.1.1 (versão de teste); as anteriores existem só no código.
 
 ## 2.1.1 (10/12/2026)
 
@@ -38,7 +38,7 @@ Correções das falhas vistas no PC do autor ao atualizar aplicativos.
   TuneBox já tem. Só o que recusa administrador (o Spotify, por exemplo) roda pela conta comum, e a
   tela avisa. O botão "Tentar de novo como administrador" saiu: não faz mais falta.
 - **Instalador** `TuneBox-Setup.exe`: instala em `C:\Program Files\TuneBox`, com atalhos e
-  desinstalador. Ainda não publicado.
+  desinstalador.
 - Ao começar e ao terminar uma tarefa demorada, a tela rola até o resultado.
 - README refeito. Medições em [docs/medicoes-2.1.md](docs/medicoes-2.1.md); segurança em
   [docs/seguranca-2.1.md](docs/seguranca-2.1.md).
