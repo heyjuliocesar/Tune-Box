@@ -25,12 +25,12 @@ public static class GameComponents
     // 0x8A15002B: não há versão mais nova; 0x8A150061: o pacote já está instalado.
     public static string DescribeExit(int code) => code switch
     {
-        0 => "Instalado.",
         unchecked((int)0x8A15002B) or unchecked((int)0x8A150061) => "Já estava instalado, na versão mais nova.",
-        _ => $"O winget não concluiu a instalação (código 0x{code:X8}).",
+        _ => WingetErrors.Explain(WingetStep.Install, code),
     };
 
-    public static bool Succeeded(int code) => code is 0 or unchecked((int)0x8A15002B) or unchecked((int)0x8A150061);
+    public static bool Succeeded(int code) => WingetErrors.Succeeded(WingetStep.Install, code)
+        || code is unchecked((int)0x8A15002B) or unchecked((int)0x8A150061);
 
     internal static CatalogAction CatalogAction() => new(ActionId, "Instalar componentes de jogos",
         "Instala as peças que muitos jogos pedem para abrir, pelo winget, o instalador de pacotes do próprio Windows.",

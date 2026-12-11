@@ -27,7 +27,6 @@ public sealed class GameComponentsTests
     [InlineData(0, "Instalado.")]
     [InlineData(unchecked((int)0x8A15002B), "Já estava instalado, na versão mais nova.")]
     [InlineData(unchecked((int)0x8A150061), "Já estava instalado, na versão mais nova.")]
-    [InlineData(5, "O winget não concluiu a instalação (código 0x00000005).")]
     public void Explica_o_codigo_de_saida(int codigo, string texto)
     {
         Assert.Equal(texto, GameComponents.DescribeExit(codigo));

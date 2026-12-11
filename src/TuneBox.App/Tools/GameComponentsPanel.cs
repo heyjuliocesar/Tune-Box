@@ -80,7 +80,7 @@ internal sealed class GameComponentsPanel : UserControl
                 }
                 catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
                 {
-                    result = "não foi possível (" + Failure.Explain(ex) + ")";
+                    result = "não foi possível. " + Failure.Explain(ex);
                     allOk = false;
                 }
                 lines.Add($"{c.Name}: {result}");

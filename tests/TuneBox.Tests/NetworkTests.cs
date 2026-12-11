@@ -144,6 +144,19 @@ public sealed class NetworkTests : IDisposable
         Network.ResetUpdateFolders(Path.Combine(_pasta, "nao-existe"), Path.Combine(_pasta, "tambem-nao"));
     }
 
+    // Logo depois de ligar o PC, o Windows Update ainda usa a pasta: a mensagem pede para esperar.
+    [Fact]
+    public void Redefinir_o_Update_com_a_pasta_em_uso_pede_para_esperar_e_tentar_de_novo()
+    {
+        string sd = Path.Combine(_pasta, "SD2"), baixado = Path.Combine(sd, "Download");
+        Directory.CreateDirectory(baixado);
+        using FileStream emUso = File.Create(Path.Combine(baixado, "a.cab"));
+
+        var e = Assert.Throws<InvalidOperationException>(() => Network.ResetUpdateFolders(sd, Path.Combine(_pasta, "nada")));
+        Assert.Contains("Espere alguns minutos e tente de novo", e.Message);
+        Assert.Contains("ligar o PC", e.Message);
+    }
+
     // QA na VM: o reparo falhou uma vez em três (logo depois de ligar o PC). O reparo não muda;
     // a mensagem diz para esperar e tentar de novo.
     [Fact]

@@ -196,20 +196,26 @@ public static partial class Winget
         .ToList();
 
     // Um app por vez, pelo identificador exato e conferido, como na atualização.
-    public static string[] UninstallArguments(string id) => IsValidId(id)
-        ? ["uninstall", "--id", id, "--exact", "--source", "winget", "--silent", "--disable-interactivity"]
+    //   silent: true = o desinstalador "silencioso" do programa; false = o normal, que pode abrir uma
+    //   janela (só com --interactive o winget usa esse: tirar o --silent não basta).
+    public static string[] UninstallArguments(string id, bool silent = true) => IsValidId(id)
+        ? ["uninstall", "--id", id, "--exact", "--source", "winget", silent ? "--silent" : "--interactive", "--disable-interactivity"]
         : throw new ArgumentException("Identificador de aplicativo inválido.", nameof(id));
 
-    public static string DescribeUninstall(int code) => code == 0
-        ? "Desinstalado."
-        : $"O winget não concluiu a desinstalação (código 0x{code:X8}).";
+    // 2.1.1: o MSI que sabe instalar "só para mim" ou "para todos" vem no modo "só para mim" e se
+    // recusa quando o programa já está instalado para todos. ALLUSERS=1 pede "para todos" (provado
+    // na VM; "--scope machine" não resolve). O texto é fixo: nada do que veio do winget entra aqui.
+    public static string[] UpgradeForAllArguments(string id) => [.. UpgradeArguments(id), "--custom", "ALLUSERS=1"];
 
-    public static string DescribeExit(int code) => code switch
-    {
-        0 => "Atualizado.",
-        RefusesAdmin => "Este instalador não aceita rodar como administrador. Atualize pelo próprio aplicativo.",
-        _ => $"O winget não concluiu a atualização (código 0x{code:X8}).",
-    };
+    // Só baixa o instalador e confere a impressão digital dele. Não instala.
+    public static string[] DownloadArguments(string id, string folder) => IsValidId(id)
+        ? ["download", "--id", id, "--exact", "--source", "winget", "--download-directory", folder,
+           "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"]
+        : throw new ArgumentException("Identificador de aplicativo inválido.", nameof(id));
+
+    // Um driver: enquanto é reinstalado, o que depende dele para (o ViGEmBus faz o controle virtual).
+    public static bool IsDriver(AppUpgrade app) =>
+        new[] { "driver", "ViGEm", "HidHide", "vJoy" }.Any(w => (app.Name + " " + app.Id).Contains(w, StringComparison.OrdinalIgnoreCase));
 
     // ---------- Chamadas de verdade ----------
 
@@ -222,8 +228,58 @@ public static partial class Winget
 
     // Atualiza um app. Altera o PC. Ver AdminFirstAsync.
     // Sem cancelamento de propósito: interromper um instalador no meio pode deixar o app quebrado.
-    public static Task<(int Code, bool Common)> UpgradeAsync(AppUpgrade app, bool canUseCommon, Action onCommon) =>
-        InstallerAsync(UpgradeArguments(app.Id), canUseCommon, onCommon);
+    public static async Task<(int Code, bool Common)> UpgradeAsync(AppUpgrade app, bool isAdmin, bool canUseCommon, Action onCommon)
+    {
+        (int code, bool common) = await InstallerAsync(UpgradeArguments(app.Id), canUseCommon, onCommon);
+        code = await RetryForAllUsersAsync(code, isAdmin,
+            async () => (await RunAsync(["list", "--id", app.Id, "--exact", "--source", "winget", "--scope", "machine", "--disable-interactivity"],
+                CancellationToken.None)).Exit == 0,
+            async () => (await RunAsync(UpgradeForAllArguments(app.Id), CancellationToken.None)).Exit);
+        return (code, common);
+    }
+
+    // O MSI falhou: se o programa está instalado para todos, tenta uma vez no modo "para todos".
+    public static async Task<int> RetryForAllUsersAsync(int code, bool isAdmin, Func<Task<bool>> installedForAll, Func<Task<int>> retry) =>
+        code == WingetErrors.MsiFailed && isAdmin && await installedForAll() ? await retry() : code;
+
+    // 2.1.1: desinstala e instala a versão nova, quando o winget não sabe passar de uma para a outra.
+    // Altera o PC e não tem volta. "onStep" recebe cada etapa, para a tela mostrar.
+    public static async Task<(ReinstallStage Stopped, int Code)> ReinstallAsync(AppUpgrade app, bool isAdmin, bool canUseCommon, Action<string> onStep)
+    {
+        // O instalador baixado só serve para conferir: nunca é aberto. Como administrador, fica na
+        // pasta protegida do TuneBox, onde a conta comum não mexe.
+        string root = Path.GetTempPath();
+        if (isAdmin) History.ProtectFolder(root = Path.GetDirectoryName(History.MachinePath)!);
+        string folder = Path.Combine(root, "baixado-" + Guid.NewGuid().ToString("N"));
+        void Common() => onStep("rodando pela sua conta comum");
+        try
+        {
+            return await ReinstallStepsAsync(
+                async () => { onStep("conferindo o instalador novo"); return (await RunAsync(DownloadArguments(app.Id, folder), CancellationToken.None)).Exit; },
+                async () => { onStep("desinstalando a versão atual"); return (await UninstallAsync(app.Id, canUseCommon, Common)).Code; },
+                async () => { onStep("instalando a versão nova"); return (await InstallAsync(app.Id, canUseCommon, Common)).Code; });
+        }
+        finally
+        {
+            try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // sobra um arquivo; não muda o resultado
+        }
+    }
+
+    // A ordem das etapas, separada das chamadas de verdade para os testes. Só remove o aplicativo
+    // depois que o instalador novo foi baixado e conferido; só instala se a remoção terminou.
+    public static async Task<(ReinstallStage Stopped, int Code)> ReinstallStepsAsync(Func<Task<int>> download,
+        Func<Task<int>> uninstall, Func<Task<int>> install)
+    {
+        int code = await download();
+        // Alguns pacotes proíbem baixar à parte: aí não há como conferir antes.
+        if (code != 0 && code != WingetErrors.DownloadProhibited) return (ReinstallStage.Download, code);
+        code = await uninstall();
+        // "Não achei" = já foi removido numa tentativa anterior: segue para instalar.
+        if (code != 0 && code != WingetErrors.NotFound) return (ReinstallStage.Uninstall, code);
+        code = await install();
+        return (WingetErrors.Succeeded(WingetStep.Install, code) ? ReinstallStage.Done : ReinstallStage.Install, code);
+    }
 
     // 2.0: instala um componente de jogos pelo identificador (conferido em InstallArguments).
     public static Task<(int Code, bool Common)> InstallAsync(string id, bool canUseCommon, Action onCommon) =>
@@ -241,21 +297,32 @@ public static partial class Winget
         return new WingetInstalled(Uninstallable(ParseInstalled(output)), exit);
     }
 
-    // Desinstala um app e devolve o código de saída do winget. Altera o PC e não tem volta.
-    // Sem cancelamento, pelo mesmo motivo da atualização.
-    public static async Task<int> UninstallAsync(InstalledApp app) =>
-        (await RunAsync(UninstallArguments(app.Id), CancellationToken.None)).Exit;
+    // Desinstala um app. Altera o PC e não tem volta. Sem cancelamento, pelo mesmo motivo da atualização.
+    // 2.1.1: o winget se recusa a desinstalar, como administrador, o que está instalado só na conta:
+    // passa pelo mesmo caminho da atualização.
+    public static Task<(int Code, bool Common)> UninstallAsync(InstalledApp app, bool canUseCommon, Action onCommon) =>
+        UninstallAsync(app.Id, canUseCommon, onCommon);
+
+    private static Task<(int Code, bool Common)> UninstallAsync(string id, bool canUseCommon, Action onCommon) => QuietThenNormalAsync(
+        () => InstallerAsync(UninstallArguments(id), canUseCommon, onCommon),
+        () => InstallerAsync(UninstallArguments(id, silent: false), canUseCommon, onCommon));
+
+    // Alguns programas registram um modo silencioso que o próprio desinstalador não aceita (Proton
+    // Pass, visto na VM). Se o silencioso para com erro, roda uma vez o normal, que pode abrir uma
+    // janela do programa: é a mesma coisa que desinstalar pelas Configurações do Windows.
+    public static async Task<(int Code, bool Common)> QuietThenNormalAsync(Func<Task<(int Code, bool Common)>> quiet,
+        Func<Task<(int Code, bool Common)>> normal)
+    {
+        (int Code, bool Common) result = await quiet();
+        return result.Code == WingetErrors.UninstallerFailed ? await normal() : result;
+    }
 
     // ---------- Rodar sem administrador, com o TuneBox como administrador (1.5) ----------
-
-    // O código com que o winget avisa que o instalador proíbe rodar como administrador
-    // (APPINSTALLER_CLI_ERROR_INSTALLER_PROHIBITS_ELEVATION; confira com "winget error 0x8A150056").
-    // "unchecked" = o número não cabe num int com sinal; queremos os mesmos bits, como em C.
-    private const int RefusesAdmin = unchecked((int)0x8A150056);
 
     // 2.1: o instalador roda direto, com a permissão que o TuneBox já tem: um só pedido do Windows,
     // ao abrir. Antes ele ia pela conta comum, e cada instalador abria o seu próprio pedido.
     // Só quem responde "não rodo como administrador" vai pela conta comum, e onCommon avisa na tela.
+    // São dois os códigos: o instalador proíbe, ou o pacote está instalado só para a conta (2.1.1).
     //   canUseCommon: o app é administrador da MESMA conta de quem está no PC. Com outra conta, a
     //                 área de trabalho não grava na pasta temporária do administrador (1.6).
     // Recebe as duas chamadas como funções (Func<Task<int>>) para o teste trocar por falsas.
@@ -263,7 +330,7 @@ public static partial class Winget
         Func<Task<int>> common, Action onCommon)
     {
         int code = await direct();
-        if (code != RefusesAdmin || !canUseCommon) return (code, false);
+        if (code is not (WingetErrors.RefusesAdmin or WingetErrors.UserPackage) || !canUseCommon) return (code, false);
         onCommon();
         return (await common(), true);
     }

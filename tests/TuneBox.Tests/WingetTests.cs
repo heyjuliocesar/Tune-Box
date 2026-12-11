@@ -188,13 +188,8 @@ public class WingetTests
         Assert.NotEqual(Winget.AliasPath, Winget.ExePath, StringComparer.OrdinalIgnoreCase);
     }
 
-    [Theory]
-    [InlineData(0, "Atualizado.")]
-    [InlineData(-1978335189, "O winget não concluiu a atualização (código 0x8A15002B).")]
-    public void Descreve_o_codigo_de_saida(int codigo, string esperado)
-    {
-        Assert.Equal(esperado, Winget.DescribeExit(codigo));
-    }
+    [Fact]
+    public void Descreve_o_sucesso() => Assert.Equal("Atualizado.", WingetErrors.Explain(WingetStep.Update, 0));
 
     // 2.1: o winget roda direto, como administrador (um só pedido do Windows, ao abrir o TuneBox).
     // Só quando o instalador responde "não rodo como administrador" ele roda pela conta comum.
@@ -220,6 +215,6 @@ public class WingetTests
     [Fact]
     public void Explica_o_instalador_que_recusa_administrador()
     {
-        Assert.Contains("não aceita rodar como administrador", Winget.DescribeExit(RecusaAdmin));
+        Assert.Contains("não aceita rodar como administrador", WingetErrors.Explain(WingetStep.Update, RecusaAdmin));
     }
 }

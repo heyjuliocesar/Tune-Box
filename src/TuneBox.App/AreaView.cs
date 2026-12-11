@@ -40,8 +40,8 @@ internal sealed partial class AreaView : StackPanel
         ToolInfo tool = ToolCatalog.Get(id);
         var arrow = new FontIcon { Glyph = "", FontSize = 12, Opacity = 0.7 };
         // Ferramenta que pode alterar o PC tem o triângulo de risco; a que só lê, não.
-        var row = new Row(tool.Glyph, tool.Name, tool.Hint ?? "", arrow, tool.Alters ? tool.Risk : null);
-        Button button = Ui.RowButton(row, tool.Name, () => ToolRequested?.Invoke(tool));
+        var row = new Row(tool.Glyph, tool.Title, tool.Hint ?? "", arrow, tool.Alters ? tool.Risk : null);
+        Button button = Ui.RowButton(row, tool.Title, () => ToolRequested?.Invoke(tool));
         _rows[id] = (button, row);
         return button;
     }

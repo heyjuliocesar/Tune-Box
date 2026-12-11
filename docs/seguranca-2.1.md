@@ -41,8 +41,13 @@ mudam, desliga e volta pelo Desfazer. Cinco registros plantados no Histórico da
 comum. Cada instalador que precisava de administrador abria o seu próprio pedido.
 
 **O que mudou.** O winget roda direto, com a permissão que o TuneBox já tem. Se o instalador
-responde `0x8A150056` (proíbe rodar como administrador), ele roda de novo pela conta comum, e a
-tela avisa. Outro erro não troca de conta.
+responde `0x8A150056` (proíbe rodar como administrador) ou `0x8A15007D` (pacote instalado só na
+conta, desde a 2.1.1), ele roda de novo pela conta comum, e a tela avisa. Outro erro não troca de conta.
+
+**2.1.1.** Um MSI já instalado para todos é atualizado com o argumento fixo `--custom ALLUSERS=1`. O
+TuneBox nunca usa `--ignore-security-hash` nem `--force` (há um teste para isso): instalador que não
+confere com o catálogo não é aberto. O Reinstalar baixa o instalador novo para a pasta protegida
+(`C:\ProgramData\TuneBox`) só para conferir, apaga e deixa o winget instalar.
 
 **O que continua igual.** Só o `winget.exe` da pasta protegida do Windows é aceito; os
 identificadores são conferidos; só a fonte oficial do winget é usada. O winget confere a impressão

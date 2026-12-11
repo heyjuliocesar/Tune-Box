@@ -9,12 +9,8 @@ namespace TuneBox.App;
 // tela da ferramenta só na hora de abrir. Alters diz se a ferramenta pode alterar o PC.
 //   Wide:  a tela tem duas colunas de cartões.
 //   Hint:  a frase da linha na lista da área, para as ferramentas sem situação para ler (2.1).
-//   Short: o nome na lista e na tela, quando é mais curto que o da home.
 internal sealed record ToolInfo(string Id, string Title, string Glyph, string What, string Risk,
-    Func<UserControl> CreateView, bool Alters = false, bool Wide = false, string? Hint = null, string? Short = null)
-{
-    public string Name => Short ?? Title;
-}
+    Func<UserControl> CreateView, bool Alters = false, bool Wide = false, string? Hint = null);
 
 // As ferramentas, na ordem em que aparecem na fileira.
 internal static class ToolCatalog
@@ -52,10 +48,10 @@ internal static class ToolCatalog
             "Mostra os programas que o Windows abre sozinho em horas marcadas e liga ou desliga as tarefas deles.",
             "Muda o interruptor de uma tarefa. Dá para desfazer pelo Histórico.",
             () => new TasksView(), Alters: true, Hint: "Programas que abrem em hora marcada"),
-        new("pre-instalados", "Apps pré-instalados", "",
+        new("pre-instalados", "Apps do Windows", "",
             "Remove da sua conta aplicativos que vieram com o Windows e que você não usa.",
             "Remover não tem volta pelo TuneBox: só reinstalando pela Microsoft Store.",
-            () => new PreinstalledView(), Alters: true, Hint: "Remove aplicativos que já vieram no PC", Short: "Apps do Windows"),
+            () => new PreinstalledView(), Alters: true, Hint: "Remove aplicativos que já vieram no PC"),
         new("atualizacoes", "Atualizações", "",
             "Procura versões novas dos seus aplicativos e do Windows, e instala as que você escolher.",
             "Só instala depois da sua confirmação. Usa a internet só quando você clica em Procurar.",

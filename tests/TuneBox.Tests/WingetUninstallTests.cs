@@ -108,11 +108,10 @@ public class WingetUninstallTests
         Assert.Throws<ArgumentException>(() => Winget.UninstallArguments(id));
     }
 
-    [Theory]
-    [InlineData(0, "Desinstalado.")]
-    [InlineData(unchecked((int)0x8A150030), "O winget não concluiu a desinstalação (código 0x8A150030).")]
-    public void Descreve_o_resultado_da_desinstalacao(int codigo, string esperado)
+    [Fact]
+    public void Descreve_o_resultado_da_desinstalacao()
     {
-        Assert.Equal(esperado, Winget.DescribeUninstall(codigo));
+        Assert.Equal("Desinstalado.", WingetErrors.Explain(WingetStep.Uninstall, 0));
+        Assert.Contains("desinstalador", WingetErrors.Explain(WingetStep.Uninstall, unchecked((int)0x8A150030)));
     }
 }

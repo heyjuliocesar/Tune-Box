@@ -4,7 +4,7 @@
 # Cada conferencia vira uma linha "PASSOU|..." ou "FALHOU|..." em <Saida>\resultado.txt.
 param(
     [Parameter(Mandatory)][ValidateSet('ajustes-maquina', 'dns', 'reparos', 'hosts', 'hibernacao', 'drivers', 'componentes',
-        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir', 'ponto', 'widgets', 'falha-historico', 'seguranca', 'fotos', 'seguranca2', 'id-copiado', 'tarefas', 'winget', 'instalador')][string]$Teste,
+        'aparencia-conta', 'limpeza', 'inicializacao', 'perfis', 'reparo', 'recusar-admin', 'abrir', 'ponto', 'widgets', 'falha-historico', 'seguranca', 'fotos', 'seguranca2', 'id-copiado', 'tarefas', 'winget', 'winget-falhas', 'instalador')][string]$Teste,
     [Parameter(Mandatory)][string]$Saida
 )
 $ErrorActionPreference = 'Stop'
@@ -55,7 +55,7 @@ function Ir([int]$direita, [int]$baixo) {
     if ($baixo -ge 0) { for ($i = 0; $i -lt $baixo; $i++) { Tecla ([Win32]::VK_DOWN) 400 }; Tecla ([Win32]::VK_RETURN) 600 }
     Start-Sleep -Seconds 2
 }
-$Telas = @{ processos = @(0, 0); limpeza = @(1, 0); inicializacao = @(1, 3); tarefas = @(1, 4); perfis = @(2, 0); privacidade = @(2, 1)
+$Telas = @{ processos = @(0, 0); limpeza = @(1, 0); desinstalar = @(1, 1); inicializacao = @(1, 3); tarefas = @(1, 4); perfis = @(2, 0); privacidade = @(2, 1)
     aparencia = @(3, -1); atualizacoes = @(4, 0); drivers = @(4, 1); reparo = @(4, 2)
     dns = @(5, 0); reparos = @(5, 2); hosts = @(5, 1) }
 function Tela([string]$nome) { Abrir; Ir $Telas[$nome][0] $Telas[$nome][1] }
@@ -104,6 +104,33 @@ function Foto-Tela([string]$nome) {
     $bmp.Save((Join-Path $Saida "$nome.png")); $g.Dispose(); $bmp.Dispose()
 }
 Add-Type -AssemblyName System.Windows.Forms
+
+# Roda um programa pela conta comum (tarefa sem privilegio) e devolve o codigo de saida.
+function Comum([string]$programa, [string]$argumentos) {
+    $t = Register-ScheduledTask TbComum -Force -Action (New-ScheduledTaskAction $programa $argumentos) -Principal (New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$env:USERNAME" -LogonType Interactive -RunLevel Limited)
+    Start-ScheduledTask TbComum; Start-Sleep -Seconds 4
+    Esperar { (Get-ScheduledTask TbComum).State -ne 'Running' } 300 | Out-Null
+    $r = (Get-ScheduledTaskInfo TbComum).LastTaskResult
+    Unregister-ScheduledTask TbComum -Confirm:$false
+    $r
+}
+# O winget 1.30.320, o mesmo do PC do Julio: so ele recusa, como administrador, atualizar um pacote
+# da conta (no 1.29 passa). Vem da pagina oficial da Microsoft no GitHub, com a impressao digital
+# conferida; o Windows confere a assinatura ao instalar. So aqui na VM.
+function Winget-Novo {
+    $ProgressPreference = 'SilentlyContinue'
+    $site = 'https://github.com/microsoft/winget-cli/releases/download/v1.30.320'
+    foreach ($a in @('DesktopAppInstaller_Dependencies.zip', '30201a7a84d2204ec2f22729794f86f726cde5c6f33437d1e54a2bc113b500a0'),
+                   @('Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle', 'b2e5161a4e767b18965712a709ddb1b9c01e277a315deb0e125637fa2e627a3c')) {
+        Invoke-WebRequest "$site/$($a[0])" -OutFile "$env:TEMP\$($a[0])" -UseBasicParsing
+        if ((Get-FileHash "$env:TEMP\$($a[0])").Hash -ne $a[1]) { throw "$($a[0]) baixado nao confere." }
+    }
+    Expand-Archive "$env:TEMP\DesktopAppInstaller_Dependencies.zip" "$env:TEMP\winget-pecas" -Force
+    $pecas = (Get-ChildItem "$env:TEMP\winget-pecas\x64" -Include *.appx, *.msix -Recurse).FullName
+    Add-AppxPackage "$env:TEMP\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle" -DependencyPath $pecas -ForceApplicationShutdown
+    Start-Sleep -Seconds 10
+    (Get-AppxPackage Microsoft.DesktopAppInstaller).InstallLocation + '\winget.exe'
+}
 
 # Desfaz pelo Historico a entrada mais recente cujo titulo combina com o padrao.
 function Desfazer([string]$titulo) {
@@ -196,7 +223,19 @@ try {
             Ok (Esperar-Texto '*Reparar a rede: feito*' 120) "Reparar a rede: $(Texto '*Reparar a rede:*')"
             Ok ([bool](Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\WinSock2\Parameters' -ErrorAction SilentlyContinue)) 'o Winsock continua no registro'
             Acionar 'Redefinir o Windows Update'; Confirmar 'update-confirmacao'
-            Ok (Esperar-Texto 'Redefinir o Windows Update: feito.' 300) 'Redefinir o Windows Update: feito'
+            # Logo depois de ligar, o Windows Update pode estar usando a pasta. Ai a mensagem tem de pedir
+            # para esperar, os servicos tem de ter voltado, e tentar de novo mais tarde tem de funcionar.
+            for ($vez = 1; $vez -le 4; $vez++) {
+                Esperar { (Texto 'Redefinir o Windows Update: feito.') -or (Texto '*Windows Update: n*o foi poss*vel*') } 300 | Out-Null
+                $falhou = Texto '*Windows Update: n*o foi poss*vel*'
+                if (-not $falhou) { break }
+                Foto "update-falhou-$vez"
+                Ok ($falhou -like '*Espere alguns minutos e tente de novo*') "vez ${vez}: $falhou"
+                Ok ((Get-Service cryptsvc).Status -eq 'Running') 'mesmo com a falha, a Criptografia voltou a rodar'
+                Start-Sleep -Seconds 180
+                Tela reparos; Acionar 'Redefinir o Windows Update'; Confirmar
+            }
+            Ok ([bool](Texto 'Redefinir o Windows Update: feito.')) "Redefinir o Windows Update: feito (na vez $vez)"
             Ok (Test-Path "$env:SystemRoot\SoftwareDistribution\Download.bak") 'a pasta Download virou Download.bak'
             Ok (Test-Path "$env:SystemRoot\SoftwareDistribution\Download") 'o Windows Update recriou a pasta Download (ou ela foi refeita)'
             Ok ((Get-Service bits).Status -eq 'Running' -and (Get-Service cryptsvc).Status -eq 'Running') 'BITS e Criptografia voltaram a rodar'
@@ -338,6 +377,78 @@ try {
                 Ok ((Estado) -eq 'Ready' -and $w -eq $antesWin) "ataque ${i}: nada mudou (programa: $(Estado); Windows: $w). Tela: $(Texto '*N*o foi poss*vel*')"
                 Foto "ataque-$i"
             }
+        }
+
+        'winget-falhas' {
+            # 2.1.1: as 8 falhas do PC do Julio, montadas aqui com as mesmas versoes antigas.
+            $wg = Winget-Novo
+            Nota "winget $(& $wg --version)"
+            $c = '--exact', '--source', 'winget', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'
+            function Versao([string]$id) { $l = & $wg list --id $id --exact --source winget --disable-interactivity | Select-Object -Last 1; if ($l -match "$([regex]::Escape($id))\s+(\S+)") { $Matches[1] } }
+            foreach ($i in @('ArtCraft.GridCraft', '0.19.1'), @('ArtCraft.WordCraft', '0.18.1')) { & $wg install --id $i[0] --version $i[1] --custom 'ALLUSERS=1' @c | Out-Null; Nota ('preparo: {0} {1} para todos -> 0x{2:X8}' -f $i[0], $i[1], $LASTEXITCODE) }
+            & $wg install --id ViGEm.ViGEmBus --version 1.17.333.0 @c | Out-Null; Nota ('preparo: ViGEmBus 1.17 -> 0x{0:X8}' -f $LASTEXITCODE)
+            foreach ($i in @('yt-dlp.yt-dlp', '2026.07.04'), @('jqlang.jq', '1.7.1'), @('Proton.ProtonPass', '1.37.0')) { Nota ('preparo: {0} {1} pela conta -> 0x{2:X8}' -f $i[0], $i[1], (Comum $wg "install --id $($i[0]) --version $($i[1]) $($c -join ' ')")) }
+            Get-Process *proton* -ErrorAction SilentlyContinue | Stop-Process -Force
+            # Um programa que "se atualizou sozinho": o arquivo nao e mais o que o winget instalou.
+            $jq = (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\jqlang*" -Recurse -Filter *.exe | Select-Object -First 1).FullName
+            Add-Content $jq 'x'
+            # A Rockstar velha nao da para instalar (o arquivo do site mudou): so o registro dela.
+            $r = New-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Rockstar Games Launcher' -Force
+            foreach ($v in @('DisplayName', 'Rockstar Games Launcher'), @('DisplayVersion', '1.0.110.3150'), @('Publisher', 'Rockstar Games'), @('UninstallString', 'C:\nada.exe')) { New-ItemProperty $r.PSPath $v[0] -Value $v[1] -Force | Out-Null }
+
+            # Os mesmos codigos do PC dele, direto no winget.
+            foreach ($e in @('ArtCraft.GridCraft', '8A150049'), @('yt-dlp.yt-dlp', '8A15007D'), @('Proton.ProtonPass', '8A15008E'), @('ViGEm.ViGEmBus', '8A15008E'), @('RockstarGames.Launcher', '8A150011')) {
+                & $wg upgrade --id $e[0] @c | Out-Null
+                Ok (('{0:X8}' -f $LASTEXITCODE) -eq $e[1]) ('reproduzido: {0} como administrador devolve 0x{1:X8}' -f $e[0], $LASTEXITCODE)
+            }
+
+            Tela atualizacoes
+            Acionar 'Procurar atualiza*es de aplicativos'
+            Esperar { -not (Texto 'Perguntando ao winget*') } 240 | Out-Null
+            $nomes = 'GridCraft*', 'WordCraft*', 'yt-dlp*', 'jq*', 'Proton Pass*', 'Nefarius*', 'Rockstar*'
+            foreach ($n in $nomes) { if (Achar $Toggle $n) { Alternar $n } else { Ok $false "$n nao apareceu na lista" } }
+            Foto 'lista'
+            Acionar 'Atualizar os marcados'; Confirmar
+            Esperar { -not (Texto 'Atualizando *') -and (Texto '*Rockstar*: *') } 900 | Out-Null
+            Start-Sleep -Seconds 2; Foto 'depois'
+            $t = Texto '*GridCraft: *'
+            Nota "resultado: $t"
+            Ok ($t -like '*GridCraft: Atualizado.*' -and (Versao ArtCraft.GridCraft) -eq '0.20.0') "GridCraft atualizado (versao $(Versao ArtCraft.GridCraft))"
+            Ok ($t -like '*WordCraft: Atualizado.*' -and (Versao ArtCraft.WordCraft) -eq '0.21.0') "WordCraft atualizado (versao $(Versao ArtCraft.WordCraft))"
+            Ok ($t -like '*yt-dlp: Atualizado.*conta comum*' -and (Versao yt-dlp.yt-dlp) -eq '2026.12.06') "yt-dlp atualizado pela conta comum (versao $(Versao yt-dlp.yt-dlp))"
+            Ok ($t -like '*jq*: O arquivo deste programa foi trocado*0x8A150057*') 'programa trocado por fora: explicado, nao mexido'
+            Ok ($t -like '*Rockstar*: O arquivo baixado*alguns dias*0x8A150011*') 'hash diferente: explicado, nao instalado'
+            foreach ($n in 'GridCraft*', 'WordCraft*', 'yt-dlp*') { Ok (-not (Achar $Toggle $n)) "$n saiu da lista" }
+            foreach ($n in 'jq*', 'Proton Pass*', 'Nefarius*', 'Rockstar*') { Ok ([bool](Achar $Toggle $n)) "$n continua na lista" }
+
+            foreach ($i in @('Proton Pass*', 'Proton.ProtonPass', '1.45.0'), @('Nefarius*', 'ViGEm.ViGEmBus', '1.22.0')) {
+                Acionar "Reinstalar: $($i[0])"
+                if (-not (Esperar { $null -ne (Achar $Invoke 'Cancelar') } 20)) { throw 'A confirmacao nao apareceu.' }
+                Start-Sleep -Seconds 1; Foto "reinstalar-$($i[1])"
+                Ok ([bool](Texto '*fica removido*')) "$($i[1]): a confirmacao avisa que o aplicativo pode ficar removido"
+                Ok ([bool](Texto '*Isto * um driver*') -eq ($i[1] -like 'ViGEm*')) "$($i[1]): aviso de driver so no driver"
+                Acionar 'Cancelar'; Start-Sleep -Seconds 1
+                Ok ((Versao $i[1]) -and (Versao $i[1]) -ne $i[2]) "$($i[1]): cancelar nao muda nada (versao $(Versao $i[1]))"
+                Acionar "Reinstalar: $($i[0])"; Confirmar
+                Esperar { -not (Texto '*N*o feche o TuneBox*') -and (Texto "$($i[0]): *") } 900 | Out-Null
+                Start-Sleep -Seconds 2; Foto "reinstalado-$($i[1])"
+                Ok ([bool](Texto "$($i[0]): Reinstalado*")) "$(Texto "$($i[0]): *")"
+                Ok ((Versao $i[1]) -like "$($i[2])*") "$($i[1]) na versao nova ($(Versao $i[1]))"
+            }
+            Ok (-not (Get-ChildItem "$env:ProgramData\TuneBox" -Filter 'baixado-*')) 'o instalador baixado para conferir foi apagado'
+
+            # Reinstalar com o instalador novo reprovado: o aplicativo tem de continuar no PC. O botao so
+            # aparece com a outra falha, entao aqui vale a ordem das etapas, provada nos testes.
+            Tela desinstalar
+            Esperar { -not (Texto 'Perguntando ao winget*') } 240 | Out-Null
+            Acionar 'Desinstalar: yt-dlp*'; Confirmar
+            Esperar { -not (Texto 'Desinstalando *') -and -not (Texto '*desinstalando por ela*') -and (Texto 'yt-dlp*: *') } 300 | Out-Null
+            Start-Sleep -Seconds 2; Foto 'desinstalado'
+            Ok ([bool](Texto 'yt-dlp*: Desinstalado.*') -and -not (Versao yt-dlp.yt-dlp)) "desinstalar um programa da conta: $(Texto 'yt-dlp*: *')"
+            Esperar { -not (Texto 'Perguntando ao winget*') } 240 | Out-Null
+            Acionar 'Desinstalar: jq*'; Confirmar
+            Esperar { -not (Texto 'Desinstalando *') -and -not (Texto '*desinstalando por ela*') -and (Texto 'jq*: *') } 300 | Out-Null
+            Ok ([bool](Texto 'jq*: O arquivo deste programa foi trocado*')) "desinstalar um programa trocado por fora: $(Texto 'jq*: *')"
         }
 
         'winget' {

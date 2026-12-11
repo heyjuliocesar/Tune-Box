@@ -6,7 +6,7 @@ using Windows.Management.Deployment;
 
 namespace TuneBox.App.Tools;
 
-// Tela "Apps do Windows" (na home, "Apps pré-instalados"): os aplicativos que vieram com o Windows e que o TuneBox aceita
+// Tela "Apps do Windows": os aplicativos que vieram com o Windows e que o TuneBox aceita
 // remover (a lista fechada está em Preinstalled, no Core). Não tem XAML: é montada aqui mesmo.
 //
 // Quem lista e remove é o gerenciador de pacotes do próprio Windows (PackageManager). Ele só

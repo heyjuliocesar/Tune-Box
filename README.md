@@ -139,5 +139,5 @@ tasks of third-party programs on and off (with a protected Undo), updates apps w
 Windows permission prompt, and adds an installer. Full history in [CHANGELOG.md](CHANGELOG.md)
 (Portuguese).
 
-Status: 2.1.0, in testing by the author; no release published yet. The interface is in Brazilian
+Status: 2.1.1, in testing by the author; no release published yet. The interface is in Brazilian
 Portuguese.

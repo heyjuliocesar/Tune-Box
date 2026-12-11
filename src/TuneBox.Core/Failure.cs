@@ -21,9 +21,9 @@ public static class Failure
         FileNotFoundException or DirectoryNotFoundException => "Um arquivo ou pasta que a ação usa não existe mais.",
         // 0x80070020 = arquivo em uso por outro programa.
         IOException when e.HResult == unchecked((int)0x80070020) => "Um arquivo está em uso por outro programa. Feche esse programa e tente de novo.",
-        IOException => $"O Windows não conseguiu ler ou gravar um arquivo ou pasta (código 0x{e.HResult:X8}).",
-        Win32Exception w => $"O Windows recusou o pedido (código {w.NativeErrorCode}).",
-        COMException => $"Um serviço do Windows não respondeu como esperado (código 0x{e.HResult:X8}).",
+        IOException => $"O Windows não conseguiu ler ou gravar um arquivo ou pasta. Reinicie o PC e tente de novo (código 0x{e.HResult:X8}).",
+        Win32Exception w => $"O Windows recusou o pedido. Reinicie o PC e tente de novo (código {w.NativeErrorCode}).",
+        COMException => $"Um serviço do Windows não respondeu como esperado. Confira a internet, espere alguns minutos e tente de novo (código 0x{e.HResult:X8}).",
         TimeoutException => "O Windows demorou demais para responder. Tente de novo daqui a pouco.",
         _ => "Aconteceu um erro inesperado no TuneBox.",
     };

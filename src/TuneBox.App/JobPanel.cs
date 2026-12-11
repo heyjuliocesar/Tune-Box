@@ -79,7 +79,7 @@ internal sealed class JobPanel : StackPanel
         _bar.IsIndeterminate = _job.Percent is null;
         _bar.Value = _job.Percent ?? 0;
 
-        _state.Text = _job.Percent is { } percent ? $"{percent}% · {_job.State}" : _job.State;
+        Ui.ShowResult(_state, _job.Percent is { } percent ? $"{percent}% · {_job.State}" : _job.State);
 
         // 2.1: ao começar e ao terminar, a tela rola até o painel. Sem isto, os botões desligados e
         // as linhas que saem empurram o foco para longe e o resultado ficava escondido.

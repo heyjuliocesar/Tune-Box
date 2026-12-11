@@ -164,6 +164,19 @@ internal static class Ui
     // Um texto de situação vazio some da tela e volta quando ganha texto (1.6). Num StackPanel,
     // até um texto vazio ocupa uma linha mais o espaçamento: era o buraco entre a busca e a lista.
     // RegisterPropertyChangedCallback = "me avise quando esta propriedade mudar".
+    // Mostra um resultado com os códigos de erro em letra pequena, ao lado da explicação (2.1.1).
+    public static void ShowResult(TextBlock block, string text)
+    {
+        block.Text = text;
+        if (!text.Contains(" (código 0x")) return;
+        block.Inlines.Clear();
+        // Split com parênteses na expressão devolve também os pedaços que casaram.
+        foreach (string part in System.Text.RegularExpressions.Regex.Split(text, @"(\(código 0x[0-9A-F]+\))"))
+            block.Inlines.Add(part.StartsWith("(código 0x")
+                ? new Microsoft.UI.Xaml.Documents.Run { Text = part, FontSize = 11, Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"] }
+                : new Microsoft.UI.Xaml.Documents.Run { Text = part });
+    }
+
     public static void HideWhenEmpty(params TextBlock[] texts)
     {
         foreach (TextBlock text in texts)

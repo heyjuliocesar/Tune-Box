@@ -79,13 +79,13 @@ public sealed partial class UpdatesView : UserControl
                 AppsList.Children.Add(new Row("\uE71D", app.Name, $"{app.Current} → {app.Available}", box));
             }
 
-            AppsState.Text = list.Apps.Count switch
+            Ui.ShowResult(AppsState, list.Apps.Count switch
             {
                 0 when list.ExitCode == 0 => "Nenhum aplicativo com versão nova: está tudo em dia.",
-                0 => $"O winget não respondeu como esperado (código 0x{list.ExitCode:X8}). Confira a internet e tente de novo.",
+                0 => WingetErrors.ExplainList(list.ExitCode),
                 1 => "1 aplicativo com versão nova. Marque para atualizar: o TuneBox baixa e instala sozinho.",
                 var n => $"{n} aplicativos com versão nova. Marque os que quer (ou \"Marcar todos\"): o TuneBox baixa e instala sozinho, um por vez.",
-            };
+            });
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
         {
@@ -138,8 +138,9 @@ public sealed partial class UpdatesView : UserControl
             return;
 
         AppsState.Text = "";
+        // As falhas vêm primeiro no resultado: são elas que pedem alguma coisa de quem lê.
         var lines = new List<string>();
-        bool allOk = true;
+        var failed = new List<string>();
         try
         {
             for (int i = 0; i < chosen.Count && !_job.StopRequested; i++)
@@ -151,31 +152,77 @@ public sealed partial class UpdatesView : UserControl
                     i * 100 / chosen.Count);
 
                 string result;
+                bool ok = false;
                 try
                 {
-                    (int code, bool common) = await Winget.UpgradeAsync(app, App.IsAdmin && App.SameAccount,
+                    (int code, bool common) = await Winget.UpgradeAsync(app, App.IsAdmin, App.IsAdmin && App.SameAccount,
                         () => _job.Report($"{app.Name} não aceita administrador: rodando pela sua conta comum...", i * 100 / chosen.Count));
-                    result = Winget.DescribeExit(code) + (common ? " Rodou pela sua conta comum: o instalador não aceita administrador." : "");
-                    if (code != 0) allOk = false;
-                    if (code == 0) AppsList.Children.Remove(AppsList.Children.OfType<Row>().First(r => r.Box == box)); // atualizado: sai da lista
+                    ok = WingetErrors.Succeeded(WingetStep.Update, code);
+                    result = WingetErrors.Explain(WingetStep.Update, code) + (ok && common ? " Rodou pela sua conta comum." : "");
+                    Row row = AppsList.Children.OfType<Row>().First(r => r.Box == box);
+                    if (ok) AppsList.Children.Remove(row); // atualizado: sai da lista
+                    else if (code == WingetErrors.OtherTechnology) OfferReinstall(row, app);
                     History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.UpgradeApps,
-                        (code == 0 ? "Atualizou: " : "Tentou atualizar: ") + app.Name,
+                        (ok ? "Atualizou: " : "Tentou atualizar: ") + app.Name,
                         $"{app.Current} → {app.Available}. {result}"));
                 }
                 catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
                 {
-                    result = "não foi possível (" + Failure.Explain(ex) + ")";
-                    allOk = false;
+                    result = "não foi possível. " + Failure.Explain(ex);
                 }
-                lines.Add($"{app.Name}: {result}");
+                (ok ? lines : failed).Add($"{app.Name}: {result}");
             }
             if (_job.StopRequested) lines.Add("Parado a pedido. Os aplicativos restantes não foram tocados.");
         }
         finally
         {
             // Roda mesmo que o usuário tenha saído da tela: o resultado fica guardado na ficha.
-            _job.End(string.Join("\n", lines), allOk);
+            _job.End(string.Join("\n\n", failed.Append(string.Join("\n", lines)).Where(t => t.Length > 0)), failed.Count == 0);
         }
+    }
+
+    // 2.1.1: o winget não passa deste instalador para o novo. A linha ganha o botão Reinstalar.
+    private void OfferReinstall(Row row, AppUpgrade app)
+    {
+        row.Detail.Text = $"{app.Current} → {app.Available} · só reinstalando";
+        if (row.Texts.Children.OfType<Button>().Any()) return; // já tem o botão de uma tentativa anterior
+        Button button = Ui.Button("Reinstalar", () => Reinstall(row, app), "Reinstalar: " + app.Name);
+        button.Margin = new Thickness(0, 6, 0, 0);
+        button.Tapped += (_, e) => e.Handled = true; // senão o clique também marcaria a caixa da linha
+        row.Texts.Children.Add(button);
+    }
+
+    private async void Reinstall(Row row, AppUpgrade app)
+    {
+        if (_job.Blocked) { AppsState.Text = Jobs.BusyText; return; }
+        ActionCatalog.TryGet(ActionCatalog.ReinstallApp, out CatalogAction? action);
+        if (!await Ui.ConfirmAsync(XamlRoot, $"Reinstalar {app.Name}?",
+                action!.Changes + $"\nAplicativo: {app.Name}, {app.Current} → {app.Available}.",
+                ActionCatalog.Label(action.Risk) + ". Feche o aplicativo e guarde uma cópia do que for importante nele." + (Winget.IsDriver(app)
+                    ? " Isto é um driver: o que depende dele (como o controle virtual dos jogos) para de funcionar até terminar. Feche os jogos antes. O Windows pode pedir para reiniciar."
+                    : ""),
+                action.Undo, "Reinstalar"))
+            return;
+        if (!_job.TryBegin(ActionCatalog.ReinstallApp, "Preparando...", DateTime.UtcNow)) return;
+
+        AppsState.Text = "";
+        string result;
+        bool ok = false;
+        try
+        {
+            (ReinstallStage stopped, int code) = await Winget.ReinstallAsync(app, App.IsAdmin, App.IsAdmin && App.SameAccount,
+                step => _job.Report($"{app.Name}: {step}... Não feche o TuneBox."));
+            ok = stopped == ReinstallStage.Done;
+            result = WingetErrors.ExplainReinstall(stopped, code);
+            if (ok) AppsList.Children.Remove(row);
+            History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.ReinstallApp,
+                (ok ? "Reinstalou: " : "Tentou reinstalar: ") + app.Name, $"{app.Current} → {app.Available}. {result}"));
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            result = "não foi possível. " + Failure.Explain(ex);
+        }
+        _job.End($"{app.Name}: {result}", ok);
     }
 
     private void AppsStop_Click(object sender, RoutedEventArgs e) => _job.RequestStop();
@@ -200,9 +247,10 @@ public sealed partial class UpdatesView : UserControl
         AppsAll.Visibility = AppsUpgrade.Visibility;
         AppsAll.IsEnabled = !busy;
         AppsAll.Content = boxes.Count > 0 && boxes.All(c => c.IsChecked == true) ? "Desmarcar todos" : "Marcar todos";
-        AppsStop.Visibility = _job.Running ? Visibility.Visible : Visibility.Collapsed;
+        AppsStop.Visibility = _job.Running && _job.Key != ActionCatalog.ReinstallApp ? Visibility.Visible : Visibility.Collapsed;
         AppsStop.IsEnabled = !_job.StopRequested; // depois de pedido, não há mais o que clicar
         foreach (CheckBox box in boxes) box.IsEnabled = !busy;
+        foreach (Button button in AppsList.Children.OfType<Row>().SelectMany(r => r.Texts.Children.OfType<Button>())) button.IsEnabled = !busy;
     }
 
     // ---------- Windows ----------

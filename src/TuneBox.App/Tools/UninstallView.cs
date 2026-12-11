@@ -63,13 +63,13 @@ internal sealed class UninstallView : UserControl
                     Ui.Button("Desinstalar", () => Uninstall(app), "Desinstalar: " + app.Name)), app.Name + " " + app.Id));
             }
             Ui.Filter(_list, _search.Text); // a lista é nova: aplica de novo o que está na busca
-            _state.Text = installed.Apps.Count switch
+            Ui.ShowResult(_state, installed.Apps.Count switch
                 {
                     0 when installed.ExitCode == 0 => "O winget não conhece nenhum aplicativo instalado neste PC.",
-                    0 => $"O winget não respondeu como esperado (código 0x{installed.ExitCode:X8}).",
+                    0 => WingetErrors.ExplainList(installed.ExitCode),
                     1 => "1 aplicativo.",
                     var n => $"{n} aplicativos.",
-                };
+                });
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
         {
@@ -100,9 +100,10 @@ internal sealed class UninstallView : UserControl
         bool ok = false;
         try
         {
-            int code = await Winget.UninstallAsync(app);
+            (int code, _) = await Winget.UninstallAsync(app, App.IsAdmin && App.SameAccount,
+                () => _job.Report($"{app.Name} está instalado só na sua conta: desinstalando por ela... Não feche o TuneBox."));
             ok = code == 0;
-            result = Winget.DescribeUninstall(code);
+            result = WingetErrors.Explain(WingetStep.Uninstall, code);
             // Sem volta, então não há valor anterior a guardar: o histórico registra o que aconteceu.
             History.Append(History.UserPath, HistoryEntry.New(ActionCatalog.UninstallApp,
                 (code == 0 ? "Desinstalou: " : "Tentou desinstalar: ") + app.Name,
@@ -110,7 +111,7 @@ internal sealed class UninstallView : UserControl
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
         {
-            result = "não foi possível (" + Failure.Explain(ex) + ")";
+            result = "não foi possível. " + Failure.Explain(ex);
         }
         // Roda mesmo que o usuário tenha saído da tela: o resultado fica guardado na ficha.
         _job.End($"{app.Name}: {result}", ok);

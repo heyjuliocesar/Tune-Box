@@ -26,6 +26,7 @@ public static class ActionCatalog
     public const string CleanRecycleBin = "limpeza.lixeira";
     public const string StartupToggle = "inicializacao.alternar";
     public const string UpgradeApps = "apps.atualizar";
+    public const string ReinstallApp = "apps.reinstalar";
     public const string ApplyProfile = "perfil.aplicar";
     public const string EndProcess = "processos.encerrar";
     public const string UninstallApp = "apps.desinstalar";
@@ -102,6 +103,13 @@ public static class ActionCatalog
             "Baixa e instala a versão nova de cada aplicativo marcado. Ao continuar, você aceita a licença de cada um deles.",
             Risk.Caution, Evidence.NoProvenGain, RequiresAdmin: false, Reversible: false,
             "Não dá para voltar à versão anterior pelo TuneBox. Se precisar, reinstale a versão antiga pelo site do aplicativo."),
+
+        new(ReinstallApp, "Reinstalar um aplicativo",
+            "Para quando a versão nova usa outro tipo de instalador: desinstala a atual e instala a nova, pelo winget.",
+            "Confere o instalador novo, desinstala o aplicativo e instala a versão nova. As configurações dele podem se perder. " +
+            "Se a instalação falhar, o aplicativo fica removido. Ao continuar, você aceita a licença dele.",
+            Risk.Caution, Evidence.NoProvenGain, RequiresAdmin: false, Reversible: false,
+            "Não tem desfazer pelo TuneBox. Se algo der errado, baixe o aplicativo do site oficial dele."),
 
         new(ApplyProfile, "Aplicar um perfil",
             "Ajusta de uma vez as animações e os efeitos visuais do Windows, a transparência, o plano de energia e o Modo de Jogo.",

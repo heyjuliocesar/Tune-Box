@@ -68,6 +68,10 @@ public static class WindowsUpdates
         return text + (restorePoint ? " Ponto de restauração criado antes." : " Não foi possível criar o ponto de restauração.");
     }
 
+    // Quais não instalaram e o que fazer. O motivo técnico fica no relatório.
+    public static string DescribeFailures(IReadOnlyCollection<string> names) => names.Count == 0 ? ""
+        : $" Não instalou: {string.Join("; ", names)}. Reinicie o PC e tente de novo; se repetir, use o Windows Update.";
+
     // ---------- Chamadas de verdade ----------
 
     private static dynamic NewObject(string progId)
@@ -153,7 +157,8 @@ public static class WindowsUpdates
         foreach (dynamic update in drivers ? SearchDriverUpdates(session) : SearchPending(session))
             if (drivers ? WillInstallDriver(update) : WillInstall(update)) chosen.Add(update);
 
-        int installed = 0, failed = 0;
+        int installed = 0;
+        var failed = new List<string>(); // os nomes das que não instalaram
         bool restart = false, restorePoint = false;
         if (chosen.Count > 0)
         {
@@ -188,18 +193,18 @@ public static class WindowsUpdates
 
                 int code = (int)result.ResultCode;
                 restart |= (bool)result.RebootRequired;
-                if (code is Succeeded or SucceededWithErrors) installed++; else failed++;
+                if (code is Succeeded or SucceededWithErrors) installed++; else failed.Add(title);
                 Log($"Resultado {code} (2 = instalada): {title}");
             }
             catch (Exception e) when (e is COMException or InvalidOperationException
                                           or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
             {
-                failed++;
+                failed.Add(title);
                 Log($"Falhou ({e.Message.Trim()}): {title}");
             }
         }
 
-        string summary = Describe(installed, failed, restart, restorePoint, drivers);
+        string summary = Describe(installed, failed.Count, restart, restorePoint, drivers) + DescribeFailures(failed);
         Log(summary);
         History.Append(History.MachinePath, HistoryEntry.New(drivers ? DriversActionId : ActionId,
             drivers ? "Drivers pelo Windows Update" : "Atualizações do Windows", summary));

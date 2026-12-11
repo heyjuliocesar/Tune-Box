@@ -3,6 +3,26 @@
 O que mudou em cada versão, do mais novo para o mais antigo. Ainda não há release para baixar:
 as versões abaixo existem só no código.
 
+## 2.1.1 (10/12/2026)
+
+Correções das falhas vistas no PC do autor ao atualizar aplicativos.
+
+- **Aplicativos instalados só na conta** (yt-dlp): o winget se recusa a mexer neles como
+  administrador. O TuneBox agora usa a conta comum também nesse caso, ao atualizar **e ao
+  desinstalar**: antes, desinstalar um desses falhava sempre.
+- **Aplicativos instalados para todos** cujo instalador novo vem no modo "só para mim" (GridCraft,
+  LightCraft, WordCraft): o TuneBox pede o modo "para todos" e a atualização termina.
+- **Reinstalar**: quando a versão nova usa outro tipo de instalador (Proton Pass, ViGEmBus), a linha
+  ganha esse botão. Ele confere o instalador novo antes de remover o antigo.
+- **Desinstalar** programas cujo modo silencioso vem quebrado (Proton Pass): se ele para com erro, o
+  TuneBox chama o desinstalador normal.
+- Toda falha diz o nome do aplicativo, o que houve e o que fazer. O código fica pequeno, no fim.
+  As falhas aparecem primeiro no resultado.
+- Instalador que não confere com o catálogo continua recusado, agora com explicação.
+- Um aplicativo que só falta reiniciar conta como atualizado e sai da lista.
+- "Redefinir o Windows Update" que falha logo depois de ligar o PC pede para esperar e tentar de novo.
+- "Apps do Windows" é o nome também na tela inicial (era "Apps pré-instalados").
+
 ## 2.1 (10/12/2026)
 
 - **Telas novas**: as listas e os ajustes ficam em cartões por assunto, com um ícone por item, uma

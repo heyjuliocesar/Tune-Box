@@ -203,13 +203,22 @@ public static class Network
     public static void ResetUpdateFolders(string softwareDistribution, string downloader)
     {
         string download = Path.Combine(softwareDistribution, "Download"), backup = download + ".bak";
-        if (Directory.Exists(download))
+        try
         {
-            if (Directory.Exists(backup)) Directory.Delete(backup, recursive: true);
-            Directory.Move(download, backup);
+            if (Directory.Exists(download))
+            {
+                if (Directory.Exists(backup)) Directory.Delete(backup, recursive: true);
+                Directory.Move(download, backup);
+            }
+            if (Directory.Exists(downloader))
+                foreach (string f in Directory.GetFiles(downloader, "qmgr*")) File.Delete(f);
         }
-        if (Directory.Exists(downloader))
-            foreach (string f in Directory.GetFiles(downloader, "qmgr*")) File.Delete(f);
+        // 2.1.1: visto na VM logo depois de ligar (0x80070005): o Windows ainda está usando a pasta.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException("O Windows Update está usando os arquivos agora. Espere alguns minutos e tente de novo: " +
+                "logo depois de ligar o PC, ele costuma estar procurando atualizações.");
+        }
     }
 
     private static int RunUpdateReset()

@@ -343,7 +343,7 @@ public sealed partial class MainWindow : Window
     private void ShowTool(ToolInfo tool)
     {
         _openTool = tool;
-        ToolTitle.Text = tool.Name;
+        ToolTitle.Text = tool.Title;
         ToolHeader.MaxWidth = ToolContent.MaxWidth = tool.Wide ? WideWidth : ColumnWidth;
         ToolContent.Content = tool.CreateView();
         BackButton.Focus(FocusState.Programmatic);
